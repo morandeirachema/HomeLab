@@ -17,6 +17,8 @@ spec:
   isCA: true
   commonName: lab-ca
   secretName: lab-ca-secret
+  duration: 43800h # 5 years; rotating the CA means reinstalling it on every client
+  renewBefore: 720h
   privateKey:
     algorithm: ECDSA
     size: 256

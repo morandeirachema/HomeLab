@@ -11,7 +11,8 @@ OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. Install them yours
 1. Install Proxmox VE 9.x on pve01, pve02 and pve03. Give each a static address on VLAN 10 (.11, .12, .13).
 2. Find the NIC name on each node with `ip link`. Create `ansible/host_vars/<node>.yml` with `lan_nic: <name>`. The `proxmox_base` role refuses to run while `lan_nic` is `CHANGE_ME`.
 3. Create a cloud-init Debian 12 template with VMID 9000 on each node. OpenTofu clones it.
-4. Create an API token for OpenTofu: `pveum user token add root@pam tofu --privsep 0`.
+4. Create a dedicated user and a token for OpenTofu with limited privileges: `pveum user add tofu@pve` and `pveum user token add tofu@pve tofu --privsep 1`. Give the user only the roles the bpg provider needs (see its docs). Don't use `--privsep 0`, which gives the token full root rights.
+5. Install a certificate from the lab CA on each Proxmox node, so OpenTofu and the exporter can verify TLS.
 5. Form the cluster on pve01 (`pvecm create`), then join pve02 and pve03 (`pvecm add`).
 
 ## 2. Secrets setup

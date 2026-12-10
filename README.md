@@ -105,7 +105,7 @@ Mac mini:
 ### Bootstrap
 
 1. Install Proxmox VE on each node and give each a static IP on VLAN 10.
-2. Create an API token: `pveum user token add root@pam tofu --privsep 0`, then put it in `tofu/terraform.tfvars` (git-ignored).
+2. Create an API token: `pveum user add tofu@pve && pveum user token add tofu@pve tofu --privsep 1`, then put it in `tofu/terraform.tfvars` (git-ignored).
 3. Generate an age key and put its public key in `.sops.yaml`.
 4. Put the k3s token and other secrets in SOPS-encrypted files.
 

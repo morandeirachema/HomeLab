@@ -18,6 +18,19 @@ Status after the latest fix pass. **Fixed** means the repo now handles it. **Ope
 | — | Ansible safety | `proxmox_base` and `k3s_server` refuse placeholder values; `host_vars` example added |
 | — | Keycloak namespace order | The namespace is created with the operator, so it exists before anything else in `keycloak` |
 
+## Security audit (latest pass)
+
+Fixed: k3s binary downloaded with a pinned SHA-256; `--secrets-encryption` on; kubeconfig mode 0600; kubeconform download checked against the release CHECKSUMS; GitHub Actions pinned to commit SHAs with Dependabot; ECDSA leaf certificates and a 5-year lab CA; `keycloak-initial-admin` added (the Keycloak CR had no admin); pod `securityContext` on the exporter and Uptime Kuma; `.gitignore` covers `.env`, kubeconfigs and keys; the Proxmox token is no longer `--privsep 0`; `SECURITY.md` added.
+
+Still open (see `SECURITY.md` for the accepted risks):
+- Proxmox API TLS not verified (`pve_insecure = true`, exporter `verify_ssl: false`): install a lab-CA certificate on each node, then turn verification on.
+- The k3s install script (`get.k3s.io`) is downloaded without a checksum; the binary is verified.
+- `pip install` in CI has no pinned versions.
+- The Terraform lock file isn't committed yet; commit `tofu/.terraform.lock.hcl` after the first `tofu init`.
+- Pi-hole admin over HTTP; Ollama with no auth; PAMv2 `sslmode=require`; VRRP PASS auth.
+- `runAsNonRoot` for the exporter, once the image's user is confirmed.
+- Pi-hole and Uptime Kuma image tags, as listed above.
+
 ## Open
 
 Needs you:

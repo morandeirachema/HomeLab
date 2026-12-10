@@ -5,6 +5,10 @@ metadata:
   namespace: keycloak
 spec:
   secretName: keycloak-tls
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
   dnsNames:
     - keycloak.lab.local
   issuerRef:
