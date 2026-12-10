@@ -8,7 +8,7 @@ Ordered by how much each one blocks a first deploy.
 2. **Age public key placeholder** in `.sops.yaml`.
 3. **Hardware facts unknown:** disk sizes, and the NIC names on each node.
 4. **Flux not bootstrapped.** Nothing has reconciled in a live cluster.
-5. **Pinned versions unverified** for cert-manager, Loki, OpenTofu and kubeconform. See [Versions](Versions).
+5. **Pinned versions unverified** for cert-manager, Loki, OpenTofu and kubeconform. See [Versions](Versions.md).
 
 ## Affects reliability or safety
 
@@ -28,5 +28,5 @@ Ordered by how much each one blocks a first deploy.
 16. Pi-hole image and Uptime Kuma use tags that aren't pinned.
 17. The Keycloak realm import doesn't update existing realms.
 18. The Mac mini's DHCP reservation and the NAS's static address aren't set.
-19. The GitHub wiki isn't enabled on the repo. These pages live in `wiki/` in the repo.
-20. Wallix is deferred. Where it will run is undecided. See [Deferred: Wallix](Deferred-Wallix).
+19. The documentation lives in `docs/` in the repo. The GitHub wiki was dropped in favour of this folder.
+20. Wallix is deferred. Where it will run is undecided. See [Deferred: Wallix](Deferred-Wallix.md).

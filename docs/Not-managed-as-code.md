@@ -18,4 +18,4 @@ The TV runs webOS and the YouTube app is signed by Google, so the cluster can't 
 2. **A separate streaming box** (Google TV or Android TV) running an ad-blocking YouTube client such as SmartTube. Leaves the TV untouched. No confirmed current SmartTube build for webOS was found.
 3. **Casting from a browser with uBlock Origin.** Works while a phone or PC is running.
 
-DNS blocking on the Pi-hole removes only some ads, because ads and video share YouTube's servers. See [DNS (Pi-hole)](DNS-Pi-hole).
+DNS blocking on the Pi-hole removes only some ads, because ads and video share YouTube's servers. See [DNS (Pi-hole)](DNS-Pi-hole.md).

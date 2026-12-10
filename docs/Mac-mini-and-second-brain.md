@@ -44,4 +44,4 @@ Sync: git to a private remote is the source of truth. Obsidian Sync is optional.
 
 ## AI subscriptions
 
-Claude and Google Antigravity are used through their own apps and accounts. The Brewfile installs the desktop apps; you sign in. See [Not managed as code](Not-managed-as-code).
+Claude and Google Antigravity are used through their own apps and accounts. The Brewfile installs the desktop apps; you sign in. See [Not managed as code](Not-managed-as-code.md).

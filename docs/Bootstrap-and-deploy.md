@@ -68,7 +68,7 @@ These aren't in Git. Create them in the cluster (or as SOPS files):
 
 ## 7. DNS
 
-Deploy the Pi-hole compose file on the NAS (see [DNS (Pi-hole)](DNS-Pi-hole)). Point the router's DHCP DNS at the NAS.
+Deploy the Pi-hole compose file on the NAS (see [DNS (Pi-hole)](DNS-Pi-hole.md)). Point the router's DHCP DNS at the NAS.
 
 ## 8. Mac mini
 
@@ -76,4 +76,4 @@ Deploy the Pi-hole compose file on the NAS (see [DNS (Pi-hole)](DNS-Pi-hole)). P
 ./mac-mini/bootstrap.sh
 ```
 
-The script asks before each download. See [Mac mini and second brain](Mac-mini-and-second-brain).
+The script asks before each download. See [Mac mini and second brain](Mac-mini-and-second-brain.md).

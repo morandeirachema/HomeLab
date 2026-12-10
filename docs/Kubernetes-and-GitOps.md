@@ -26,7 +26,7 @@ gitops/
 
 **Lab CA.** `issuers.yaml` makes a self-signed issuer, signs a CA certificate (`lab-ca`, ECDSA P-256), and exposes a `lab-ca` ClusterIssuer for `*.lab.local`. Export the CA certificate from the `lab-ca-secret` in the `cert-manager` namespace and install it on the devices that open these names.
 
-**CloudNativePG.** The operator for PostgreSQL clusters. The apps declare `Cluster` resources. Backups aren't configured (see [Gaps](Gaps-and-open-items)).
+**CloudNativePG.** The operator for PostgreSQL clusters. The apps declare `Cluster` resources. Backups aren't configured (see [Gaps](Gaps-and-open-items.md)).
 
 **MetalLB.** Layer 2 mode, one address pool (`10.10.30.30/32`) on VLAN 30. Traefik (built into k3s) takes that address as its LoadBalancer IP. Keep the address outside the DHCP range.
 
@@ -35,7 +35,7 @@ gitops/
 ## Ingress and names
 
 - Ingress class: `traefik` (k3s default), on the MetalLB VIP.
-- Names: `*.lab.local`, resolved by the Pi-hole (see [DNS (Pi-hole)](DNS-Pi-hole)).
+- Names: `*.lab.local`, resolved by the Pi-hole (see [DNS (Pi-hole)](DNS-Pi-hole.md)).
 - TLS: cert-manager annotation `cert-manager.io/cluster-issuer: lab-ca`.
 
 ## Upgrading

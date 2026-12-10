@@ -38,6 +38,6 @@ The ingress names only answer once MetalLB and Traefik are running.
 
 ## Limits
 
-- YouTube ads: DNS blocking removes only some. Ads and video share YouTube's servers. See [Not managed as code](Not-managed-as-code).
+- YouTube ads: DNS blocking removes only some. Ads and video share YouTube's servers. See [Not managed as code](Not-managed-as-code.md).
 - Browsers with DNS over HTTPS bypass the Pi-hole. Turn that off on the devices that rely on it.
 - The Pi-hole is a single point of failure for DNS. Keep the fallback.
