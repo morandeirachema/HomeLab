@@ -136,7 +136,7 @@ Hardware and accounts (only you can do these):
 
 Secrets to create before the first reconcile (none are in Git):
 - `k3s_server_token` (Ansible, SOPS), `lan_nic` per Proxmox host (`ansible/host_vars`).
-- `pam-secrets` (PAMv2), `grafana-oauth` (Grafana OIDC client secret), and the Keycloak client secrets.
+- Encrypted app secrets (`monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml`), from the `secrets.example.yaml` templates. Flux decrypts them with the `sops-age` secret.
 - The age key for SOPS, and its public key in `.sops.yaml`.
 
 Not built yet:

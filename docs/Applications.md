@@ -8,9 +8,9 @@ Namespace `monitoring`.
 |---|---|---|
 | kube-prometheus-stack | HelmRelease, chart `87.x` | Prometheus (15 days or 20 GB retention, 30 GB on local-path), Grafana (5 GB), Alertmanager enabled |
 | Grafana sign-in | Keycloak OIDC, client `grafana` | Client secret from the `grafana-oauth` secret. Ingress at `grafana.lab.local` with the lab CA |
-| Loki | HelmRelease, chart `6.x` (unchecked) | SingleBinary, filesystem storage, 7-day retention, 30 GB |
+| Loki | HelmRelease, chart `18.7.6` from the `grafana-community` repo (unverified URL) | Monolithic mode, filesystem storage, 7-day retention, 30 GB |
 | Uptime Kuma | Plain Deployment, PVC 2 GB | Image `louislam/uptime-kuma:1`, pin a tag. Served on port 3001 inside the cluster |
-| Proxmox exporter | HelmRelease `prometheus-pve-exporter` | Uses the `monitoring@pve` user and the `pve-exporter-credentials` secret. `verify_ssl: false` |
+| Proxmox exporter | Deployment `pve-exporter` (image 3.12.0) and a ServiceMonitor | Config from the `pve-exporter-credentials` secret (`pve.yml`). The config path and port are unverified: check the exporter README |
 
 Still missing: alert rules, Alertmanager receivers, scrape targets for the Mac mini and the NAS, and an ingress for Prometheus and Alertmanager.
 
@@ -50,7 +50,7 @@ Namespace `pamv2`. [PAMv2](https://github.com/morandeirachema/PAMv2) is your pub
 | `release.yaml` | HelmRelease from `deploy/helm/pamv2`: image pinned by digest, 5 GB persistence, ServiceMonitor, NetworkPolicy on (egress to the lab subnets), recording required |
 | `namespace.yaml` | The namespace |
 
-It needs the `pam-secrets` Secret before the first reconcile. The README in that folder has the commands.
+Its secret, `pam-secrets`, is SOPS-encrypted in `secrets.sops.yaml`. Start from `secrets.example.yaml`, as described in [Secrets](Secrets.md).
 
 Known gaps:
 - `PAM_DATABASE_URL` uses `sslmode=require`. The upstream docs recommend `verify-full`, which needs the CNPG CA mounted.

@@ -5,3 +5,4 @@ resources:
   - source.yaml
   - postgres.yaml
   - release.yaml
+  # - secrets.sops.yaml   # add after encrypting secrets.example.yaml

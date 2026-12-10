@@ -1,0 +1,26 @@
+# Managed by Ansible. Holds the Kubernetes API VIP on VLAN 20 across the k3s servers.
+# The highest priority node holds the VIP; it moves when the API health check fails.
+vrrp_script chk_apiserver {
+    script "/usr/bin/curl -sfk --max-time 2 https://127.0.0.1:6443/healthz"
+    interval 3
+    fall 3
+    rise 2
+}
+
+vrrp_instance VI_API {
+    state BACKUP
+    interface {{ k3s_nic }}
+    virtual_router_id 20
+    priority {{ 100 - (groups['k3s_servers'].index(inventory_hostname) * 10) }}
+    advert_int 1
+    authentication {
+        auth_type PASS
+        auth_pass {{ keepalived_auth_pass }}
+    }
+    virtual_ipaddress {
+        {{ k3s_vip }}/24
+    }
+    track_script {
+        chk_apiserver
+    }
+}

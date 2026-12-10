@@ -1,28 +1,71 @@
-# Scrapes the Proxmox API for VM/node/storage metrics.
-# The API token is read from a SOPS-encrypted secret (pve-exporter-credentials).
-apiVersion: helm.toolkit.fluxcd.io/v2
-kind: HelmRelease
+# Proxmox VE exporter, run as a plain Deployment (no official Helm chart was found).
+# Image tag from the upstream exporter release (3.12.0). Verify the config path and port
+# against the exporter's README before the first deploy.
+# Config comes from the encrypted secret pve-exporter-credentials (key pve.yml, in monitoring/secrets.sops.yaml).
+apiVersion: apps/v1
+kind: Deployment
 metadata:
-  name: prometheus-pve-exporter
+  name: pve-exporter
   namespace: monitoring
 spec:
-  interval: 30m
-  chart:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pve-exporter
+  template:
+    metadata:
+      labels:
+        app: pve-exporter
     spec:
-      chart: prometheus-pve-exporter
-      version: "*" # pin the exact version before first deploy
-      sourceRef:
-        kind: HelmRepository
-        name: prometheus-community
-        namespace: flux-system
-  values:
-    pveConfig:
-      default:
-        user: monitoring@pve
-        verify_ssl: false
-        token_name: exporter
-        token_value_secret:
-          name: pve-exporter-credentials
-          key: token
-    serviceMonitor:
-      enabled: true
+      containers:
+        - name: pve-exporter
+          image: ghcr.io/prometheus-pve/prometheus-pve-exporter:3.12.0
+          args: ["--config.file=/etc/pve-exporter/pve.yml"]
+          ports:
+            - name: http
+              containerPort: 9221
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pve-exporter
+              readOnly: true
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+      volumes:
+        - name: config
+          secret:
+            secretName: pve-exporter-credentials
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve-exporter
+  namespace: monitoring
+  labels:
+    app: pve-exporter
+spec:
+  selector:
+    app: pve-exporter
+  ports:
+    - name: http
+      port: 9221
+      targetPort: http
+---
+# Scrapes each Proxmox node through the exporter. Add one endpoint per node if needed.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pve-exporter
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: pve-exporter
+  endpoints:
+    - port: http
+      path: /pve
+      interval: 60s
+      params:
+        target: ["10.10.10.11"]
+        cluster: ["1"]
+        node: ["1"]

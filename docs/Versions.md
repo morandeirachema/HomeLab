@@ -9,14 +9,14 @@ Research done in December 2026. Sources conflicted in places, so confirm each pi
 | OpenTofu | `>= 1.8.0` (CI uses 1.8.5) | not checked | Check |
 | bpg/proxmox provider | `~> 0.110` | v0.110.0 (June 2026) | Check the registry before the first apply |
 | Keycloak operator | 26.6.4 (vendored) | 26.6 line | Current in the upstream docs |
-| cert-manager | `v1.x` | not checked | Pin exactly |
+| cert-manager | `v1.21.3` | v1.21.3 (latest patch found) | Confirm on charts.jetstack.io |
 | CloudNativePG | chart `0.29.x` | operator 1.30.0 (June 2026) | Pin exactly |
 | MetalLB | chart `0.16.x` | 0.16.1 (May 2026) | Current |
 | kube-prometheus-stack | chart `87.x` | 87.19.0 | Pin exactly |
-| Loki | chart `6.x` | not checked | Check |
+| Loki | chart `18.7.6` (grafana-community) | 18.7.6 (app 3.7.6) | Confirm the repo URL and chart version |
 | Flux | not pinned (CLI) | 2.10.0 per endoflife.date; sources conflict | Use the newest CLI; `flux bootstrap github` |
 | Pi-hole | `pihole/pihole:latest` | 2026 builds | Pin a tag |
-| Uptime Kuma | `louislam/uptime-kuma:1` | — | Pin a tag |
+| Uptime Kuma | `louislam/uptime-kuma:1` | — | Pin a full tag |
 | Qwen | `qwen3.5:9b` | official Ollama library tag | Confirm with `ollama pull` |
 | kubeconform | `v0.6.7` (CI) | — | Check |
 | PAMv2 | `v0.1.1` and its digest | latest release v0.1.1 | Pinned by digest |
