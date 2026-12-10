@@ -1,0 +1,18 @@
+# Pi-hole local DNS records for the lab (Pi-hole v6: Local DNS > DNS Records, or /etc/pihole/hosts/custom.list).
+# Format: <IP> <hostname>
+# Ingress VIP on the services VLAN (Traefik, set in the k3s cluster)
+10.10.30.30 keycloak.lab.local
+10.10.30.30 grafana.lab.local
+10.10.30.30 prometheus.lab.local
+10.10.30.30 alertmanager.lab.local
+10.10.30.30 loki.lab.local
+10.10.30.30 uptime.lab.local
+10.10.30.30 pam.lab.local
+# Proxmox nodes (management VLAN)
+10.10.10.11 pve01.lab.local
+10.10.10.12 pve02.lab.local
+10.10.10.13 pve03.lab.local
+# Kubernetes API VIP
+10.10.20.20 k3s.lab.local
+# Mac mini (services VLAN)
+10.10.30.50 macmini.lab.local
