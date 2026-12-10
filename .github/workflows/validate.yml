@@ -42,10 +42,10 @@ jobs:
       - name: Install kubeconform
         run: |
           base=https://github.com/yannh/kubeconform/releases/download/v0.6.7
-          curl -sSLo kc.tgz "$base/kubeconform-linux-amd64.tar.gz"
-          curl -sSLo CHECKSUMS "$base/CHECKSUMS"
+          curl -sSLO "$base/kubeconform-linux-amd64.tar.gz"
+          curl -sSLO "$base/CHECKSUMS"
           grep "linux-amd64.tar.gz$" CHECKSUMS | sha256sum -c -
-          tar -xzf kc.tgz kubeconform
+          tar -xzf kubeconform-linux-amd64.tar.gz kubeconform
           sudo mv kubeconform /usr/local/bin/
       - name: Build and validate kustomize output
         run: |
