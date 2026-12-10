@@ -1,0 +1,61 @@
+# Architecture
+
+## Hardware
+
+| Node | Model | CPU | RAM | Role |
+|---|---|---|---|---|
+| pve01 | Beelink S12 Pro | Intel N100 | 16 GB | Proxmox node, k3s-1 |
+| pve02 | Beelink S12 Pro | Intel N100 | 16 GB | Proxmox node, k3s-2 |
+| pve03 | Beelink S13 Pro | Intel N150 | 16 GB | Proxmox node, k3s-3 |
+| Mac mini | Apple silicon, 16 GB | — | 16 GB | Ollama (Qwen), Obsidian, Claude and Antigravity apps |
+| NAS | Synology | — | — | Pi-hole (Docker) |
+
+Disk sizes are not confirmed. The Terraform defaults assume 500 GB NVMe per node.
+
+## Layers
+
+| Layer | Tool | Path |
+|---|---|---|
+| Hosts | Ansible | `ansible/` |
+| VMs | OpenTofu (bpg/proxmox) | `tofu/` |
+| Cluster services and apps | Flux (GitOps) | `gitops/` |
+| Secrets | SOPS with age | `.sops.yaml`, encrypted files |
+| Mac mini | Brewfile, bootstrap script, launchd | `mac-mini/` |
+| Second brain | Obsidian vault in git | `vault/` |
+
+## Logical view
+
+```
+pve01 (N100)        pve02 (N100)        pve03 (N150)
+ └ k3s-1 VM          └ k3s-2 VM          └ k3s-3 VM
+          Proxmox cluster, quorum of 3
+
+k3s HA control plane (API VIP 10.10.20.20)
+  ├ Flux ──► infrastructure: cert-manager (lab CA), CloudNativePG, MetalLB, Keycloak operator
+  ├ monitoring: kube-prometheus-stack, Loki, Uptime Kuma, Proxmox exporter
+  └ apps: Keycloak (2 replicas, Postgres), PAM v2 (Postgres)
+
+Traefik (k3s default) on MetalLB VIP 10.10.30.30 ──► *.lab.local
+Pi-hole (NAS) resolves *.lab.local ──► the VIP above
+Mac mini (10.10.30.50) ──► Ollama :11434 for Obsidian plugins
+```
+
+## Network
+
+| VLAN | Subnet | Use | Notes |
+|---|---|---|---|
+| 10 | 10.10.10.0/24 | Proxmox management | pve01 .11, pve02 .12, pve03 .13; gateway .1 |
+| 20 | 10.10.20.0/24 | Kubernetes nodes | k3s-1 .21, k3s-2 .22, k3s-3 .23; API VIP .20 |
+| 30 | 10.10.30.0/24 | Services | Ingress VIP .30 (MetalLB); Mac mini .50; NAS (Pi-hole) address not yet set |
+| 40 | 10.10.40.0/24 | Security lab | Reserved for Wallix (deferred) |
+
+The switch or router must trunk VLANs 10, 20, 30 and 40 to the nodes. Keep the MetalLB address outside the DHCP range.
+
+## Decisions and why
+
+- **k3s with embedded etcd, 3 servers.** The control plane survives one node failure. Servicelb is disabled so MetalLB can provide the ingress IP. The local-path storage class stays enabled, because the apps use it.
+- **Flux, not Argo CD.** It reconciles the Git repo and needs no UI. Helm releases come from their upstream repos.
+- **OpenTofu for VMs, Ansible for hosts.** OpenTofu owns the VM lifecycle. Ansible owns the in-OS configuration, including the k3s install.
+- **Local-path storage, no Ceph.** Ceph needs faster networking and more RAM than these nodes have. The trade-off is that PVCs stay on one node, so a node loss loses its local data unless the app replicates it (Postgres does, through CloudNativePG).
+- **Lab CA for TLS.** The `*.lab.local` names aren't public, so cert-manager issues certificates from a lab CA. Clients must trust that CA.
+- **Pi-hole on the NAS.** It's the lab DNS and ad blocker. It's a single point of failure for DNS, so keep a fallback DNS server in DHCP.
