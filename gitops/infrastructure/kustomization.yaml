@@ -3,5 +3,7 @@ kind: Kustomization
 resources:
   - sources.yaml
   - cert-manager.yaml
+  - issuers.yaml
   - cnpg.yaml
-  - keycloak-operator.yaml
+  - metallb.yaml
+  - keycloak-operator

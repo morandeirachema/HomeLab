@@ -14,8 +14,9 @@ A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-avail
 | Kubernetes | k3s, 3 servers with embedded etcd, virtual IP for the API |
 | GitOps | Flux, reconciling `gitops/` |
 | Monitoring | kube-prometheus-stack (Prometheus, Grafana, Alertmanager), Loki, Uptime Kuma, Proxmox exporter |
-| DNS | Pi-hole on a Synology NAS: ad blocking, `lab.local` records (`dns/`) |
-| Identity | Keycloak (operator, Postgres via CloudNativePG), `lab` realm with OIDC clients |
+| DNS | Pi-hole v6 on a Synology NAS (Docker): ad blocking, `lab.local` records (`dns/`) |
+| Ingress and TLS | Traefik (k3s) on a MetalLB VIP, lab CA via cert-manager for `*.lab.local` |
+| Identity | Keycloak 26.6 (vendored operator, Postgres via CloudNativePG), `lab` realm with OIDC clients |
 | Apps | PAM v2 (placeholder for the real image) |
 | Second brain | Obsidian vault (PARA layout), Ollama running Qwen 3.5 9B, Claude and Antigravity |
 | Deferred | Wallix Bastion and Wallix AM trial (one-month trial, not on this cluster yet) |
@@ -105,7 +106,26 @@ Testing against a live cluster is not in CI yet.
 
 ## Open items
 
+Hardware and accounts (only you can do these):
 - Disk size on the S12 and S13 Pro (RAM and CPU are confirmed: N100 and N150, 16 GB each).
-- Where the Wallix trial will run.
-- The PAM v2 product and its image.
-- In-cluster testing: a self-hosted runner or Flux against a live cluster.
+- Which node is the Mac mini's LAN neighbour: its address `10.10.30.50` needs a DHCP reservation.
+- The NAS's address for Pi-hole (`PIHOLE_IP`), and the Pi-hole admin password in the NAS `.env`.
+- UPS: losing two Proxmox nodes loses quorum.
+
+Secrets to create before the first reconcile (none are in Git):
+- `k3s_server_token` (Ansible, SOPS), `lan_nic` per Proxmox host (`ansible/host_vars`).
+- `pam-secrets` (PAMv2), `grafana-oauth` (Grafana OIDC client secret), and the Keycloak client secrets.
+- The age key for SOPS, and its public key in `.sops.yaml`.
+
+Not built yet:
+- Backups: Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole config.
+- Terraform state is local; a remote backend is needed before sharing the repo.
+- Proxmox HA is not configured, so VMs don't move when a node fails.
+- Keycloak has no ingress yet: its service is HTTPS, so it needs a Traefik ServersTransport.
+- Alert rules and receivers for Alertmanager.
+- In-cluster testing: Flux isn't bootstrapped, and CI only validates manifests statically.
+
+Pinned versions to confirm before deploying (found in research):
+- k3s `v1.36.6+k3s1`, Keycloak operator `26.6.4`, MetalLB `0.16.x`, kube-prometheus-stack `87.x`, CloudNativePG chart `0.29.x`, Flux 2.9 or newer.
+- Loki chart `6.x` has not been checked.
+- Pi-hole image `latest` needs a tag.

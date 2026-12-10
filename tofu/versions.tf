@@ -4,7 +4,7 @@ terraform {
   required_providers {
     proxmox = {
       source  = "bpg/proxmox"
-      version = "~> 0.70" # pin and verify against the registry before first apply
+      version = "~> 0.110" # latest found: v0.110.0 (June 2026); verify before first apply
     }
   }
 }

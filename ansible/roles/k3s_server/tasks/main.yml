@@ -4,13 +4,20 @@
     dest: /usr/local/bin/k3s-install.sh
     mode: "0755"
 
+- name: Refuse to run with the placeholder token
+  ansible.builtin.assert:
+    that:
+      - k3s_server_token != 'CHANGE_ME'
+      - k3s_server_token | length >= 32
+    fail_msg: Set k3s_server_token (SOPS-encrypted group_vars) before running this role.
+  run_once: true
+
 - name: Install k3s first server (embedded etcd, cluster init)
   ansible.builtin.command: >-
     /usr/local/bin/k3s-install.sh server
     --cluster-init
     --tls-san {{ k3s_vip }}
     --disable servicelb
-    --disable local-storage
     --flannel-iface eth0
   environment:
     INSTALL_K3S_VERSION: "{{ k3s_server_version }}"
@@ -25,7 +32,6 @@
     --server https://{{ hostvars[groups['k3s_servers'][0]].ansible_host }}:6443
     --tls-san {{ k3s_vip }}
     --disable servicelb
-    --disable local-storage
     --flannel-iface eth0
   environment:
     INSTALL_K3S_VERSION: "{{ k3s_server_version }}"

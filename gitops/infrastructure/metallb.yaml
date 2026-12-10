@@ -1,0 +1,43 @@
+# MetalLB (Layer 2) gives Traefik a LoadBalancer IP. k3s servicelb is disabled.
+# The pool is one address on VLAN 30; keep it outside the router's DHCP range.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: metallb-system
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: metallb
+  namespace: metallb-system
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: metallb
+      version: "0.16.x"
+      sourceRef:
+        kind: HelmRepository
+        name: metallb
+        namespace: flux-system
+---
+# These CRs need the MetalLB CRDs, so the first reconcile may retry until the HelmRelease is ready.
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: services
+  namespace: metallb-system
+spec:
+  addresses:
+    - 10.10.30.30/32
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: services
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - services
