@@ -36,7 +36,7 @@
     creates: /etc/systemd/system/k3s.service
   when: inventory_hostname == groups['k3s_servers'][0]
 
-- name: Install k3s additional servers (same flags: secrets encryption must match on every server)
+- name: Install k3s additional servers (flags must match on every server, secrets encryption included)
   ansible.builtin.command: >-
     /usr/local/bin/k3s-install.sh server
     --server https://{{ hostvars[groups['k3s_servers'][0]].ansible_host }}:6443
