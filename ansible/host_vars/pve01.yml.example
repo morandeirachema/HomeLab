@@ -1,0 +1,2 @@
+# Copy to pve01.yml (the copy is what Ansible reads) and set the NIC name from `ip link` on the node.
+lan_nic: CHANGE_ME

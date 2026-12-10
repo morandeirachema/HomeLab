@@ -8,13 +8,13 @@ spec:
   chart:
     spec:
       chart: loki
-      version: "6.x" # pin before first deploy
+      version: "18.7.6" # latest found; verify in the grafana-community repo
       sourceRef:
         kind: HelmRepository
-        name: grafana
+        name: grafana-community
         namespace: flux-system
   values:
-    deploymentMode: SingleBinary
+    deploymentMode: Monolithic # SingleBinary was renamed in community chart 12.0.0
     loki:
       auth_enabled: false
       commonConfig:
@@ -23,7 +23,7 @@ spec:
         type: filesystem
       limits_config:
         retention_period: 168h # 7 days
-    singleBinary:
+    monolithic:
       replicas: 1
       persistence:
         storageClass: local-path

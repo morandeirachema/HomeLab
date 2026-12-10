@@ -15,7 +15,8 @@ Every configuration value the repo sets, in one place. Values come from the file
 | k3s-2 | 10.10.20.22 | k3s server VM on pve02 | same |
 | k3s-3 | 10.10.20.23 | k3s server VM on pve03 | same |
 | Kubernetes API VIP | 10.10.20.20 | `k3s_vip` (TLS SAN) | `ansible/inventory.yml` |
-| Ingress VIP | 10.10.30.30 | MetalLB pool (Traefik) | `gitops/infrastructure/metallb.yaml` |
+| Ingress VIP | 10.10.30.30 | MetalLB pool (Traefik) | `gitops/infrastructure/configs/metallb-pool.yaml` |
+| API VIP holder | keepalived, VRRP id 20, interface `k3s_nic: eth0`, priority 100/90/80 | keepalived on the k3s servers | `ansible/roles/keepalived/`, `ansible/group_vars/k3s_servers.yml` |
 | Mac mini | 10.10.30.50 | Ollama bind address | `mac-mini/launchd/com.lab.ollama.plist` |
 | NAS (Pi-hole) | `PIHOLE_IP` (not set) | DNS server | `dns/docker-compose.yml` |
 | Gateway, VLAN 10 | 10.10.10.1 | Management gateway | `ansible/group_vars/proxmox/main.yml` |
@@ -75,13 +76,14 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 
 | Component | Version setting | Set in |
 |---|---|---|
-| cert-manager | chart `1.x` (unpinned) | `gitops/infrastructure/cert-manager.yaml` |
-| CloudNativePG | chart `0.29.x` | `gitops/infrastructure/cnpg.yaml` |
-| MetalLB | chart `0.16.x` | `gitops/infrastructure/metallb.yaml` |
-| Keycloak operator | `26.6.4` (vendored manifests) | `gitops/infrastructure/keycloak-operator/` |
+| cert-manager | chart `v1.21.3` | `gitops/infrastructure/controllers/cert-manager.yaml` |
+| CloudNativePG | chart `0.29.x` | `gitops/infrastructure/controllers/cnpg.yaml` |
+| MetalLB | chart `0.16.x` | `gitops/infrastructure/controllers/metallb.yaml` |
+| Keycloak operator | `26.6.4` (vendored manifests) | `gitops/infrastructure/controllers/keycloak-operator/` |
 | kube-prometheus-stack | chart `87.x` | `gitops/monitoring/kube-prometheus-stack.yaml` |
-| Loki | chart `6.x` (unchecked) | `gitops/monitoring/loki.yaml` |
-| PVE exporter | chart `*` (unpinned) | `gitops/monitoring/pve-exporter.yaml` |
+| Loki | chart `18.7.6` from `grafana-community` (Monolithic mode) | `gitops/monitoring/loki.yaml` |
+| PVE exporter | image `ghcr.io/prometheus-pve/prometheus-pve-exporter:3.12.0`, Deployment | `gitops/monitoring/pve-exporter.yaml` |
+| Uptime Kuma | `louislam/uptime-kuma:1` (major tag only) | `gitops/monitoring/uptime-kuma.yaml` |
 | Uptime Kuma | `louislam/uptime-kuma:1` | `gitops/monitoring/uptime-kuma.yaml` |
 | PAMv2 | Git tag `v0.1.1`, image digest `sha256:dbed3b77…fd3d2f` | `gitops/apps/pam-v2/source.yaml`, `release.yaml` |
 | Keycloak | `k8s.keycloak.org/v2alpha1`, 2 instances | `gitops/apps/keycloak/keycloak.yaml` |
@@ -94,8 +96,8 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 |---|---|---|
 | Storage class | `local-path` (k3s built-in; kept enabled) | used by every PVC |
 | Ingress class | `traefik` | `gitops/monitoring/kube-prometheus-stack.yaml` |
-| Ingress IP | 10.10.30.30/32 (MetalLB pool `services`) | `gitops/infrastructure/metallb.yaml` |
-| Lab CA | ClusterIssuer `lab-ca`, cert `lab-ca-secret` | `gitops/infrastructure/issuers.yaml` |
+| Ingress IP | 10.10.30.30/32 (MetalLB pool `services`) | `gitops/infrastructure/configs/metallb-pool.yaml` |
+| Lab CA | ClusterIssuer `lab-ca`, cert `lab-ca-secret` | `gitops/infrastructure/configs/issuers.yaml` |
 | Keycloak TLS | secret `keycloak-tls`, DNS `keycloak.lab.local` | `gitops/apps/keycloak/certificate.yaml` |
 | Grafana TLS | secret `grafana-tls`, DNS `grafana.lab.local` | `gitops/monitoring/kube-prometheus-stack.yaml` |
 
@@ -107,7 +109,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Grafana | — | 5 GB PVC | `kube-prometheus-stack.yaml` |
 | Loki | 168 h (7 days) | 30 GB PVC, filesystem | `loki.yaml` |
 | Uptime Kuma | — | 2 GB PVC | `uptime-kuma.yaml` |
-| Proxmox exporter user | `monitoring@pve`, token name `exporter` | — | `pve-exporter.yaml` |
+| Proxmox exporter user | `monitoring@pve`, token name `exporter` (inside the `pve-exporter-credentials` secret) | — | `secrets.example.yaml` (template) |
 
 ## Identity (Keycloak)
 
@@ -129,7 +131,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Persistence | 5 GB, local-path | `release.yaml` |
 | NetworkPolicy | on; egress to 10.10.10.0/24, 10.10.20.0/24, 10.10.40.0/24 | `release.yaml` |
 | Metrics | ServiceMonitor on | `release.yaml` |
-| Secret | `pam-secrets` (you create it): `PAM_MASTER_KEY`, `PAM_API_KEY`, `PAM_DATABASE_URL` | created by you |
+| Secret | `pam-secrets`, SOPS-encrypted in `gitops/apps/pam-v2/secrets.sops.yaml` | you (from the template) |
 
 ## DNS (Pi-hole v6)
 

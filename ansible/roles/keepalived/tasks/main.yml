@@ -1,0 +1,27 @@
+- name: Refuse to run with the placeholder VRRP password
+  ansible.builtin.assert:
+    that:
+      - keepalived_auth_pass != 'CHANGE_ME'
+      - keepalived_auth_pass | length >= 8
+    fail_msg: Set keepalived_auth_pass (SOPS-encrypted group_vars) before running this role.
+  run_once: true
+
+- name: Install keepalived and curl (health check)
+  ansible.builtin.apt:
+    name: [keepalived, curl]
+    state: present
+    update_cache: true
+
+- name: Deploy keepalived configuration
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    mode: "0644"
+    validate: keepalived -t -f %s
+  notify: Restart keepalived
+
+- name: Enable and start keepalived
+  ansible.builtin.service:
+    name: keepalived
+    state: started
+    enabled: true

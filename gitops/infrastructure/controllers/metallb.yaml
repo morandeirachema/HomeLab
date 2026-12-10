@@ -23,21 +23,3 @@ spec:
         name: metallb
         namespace: flux-system
 ---
-# These CRs need the MetalLB CRDs, so the first reconcile may retry until the HelmRelease is ready.
-apiVersion: metallb.io/v1beta1
-kind: IPAddressPool
-metadata:
-  name: services
-  namespace: metallb-system
-spec:
-  addresses:
-    - 10.10.30.30/32
----
-apiVersion: metallb.io/v1beta1
-kind: L2Advertisement
-metadata:
-  name: services
-  namespace: metallb-system
-spec:
-  ipAddressPools:
-    - services

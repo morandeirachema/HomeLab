@@ -13,7 +13,7 @@ spec:
   chart:
     spec:
       chart: cert-manager
-      version: "1.x" # pin exact before first deploy
+      version: "v1.21.3" # latest patch found; confirm on charts.jetstack.io
       sourceRef:
         kind: HelmRepository
         name: jetstack

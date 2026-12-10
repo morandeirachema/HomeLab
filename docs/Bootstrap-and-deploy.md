@@ -18,7 +18,8 @@ OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. Install them yours
 
 1. Generate an age key: `age-keygen -o ~/.config/sops/age/keys.txt`. Put the public key in `.sops.yaml` in place of `REPLACE_WITH_AGE_PUBLIC_KEY`.
 2. Create `tofu/terraform.tfvars` (git-ignored) from the example, with the API token and your SSH public key.
-3. Generate the k3s token (`openssl rand -hex 32`) and store it in a SOPS-encrypted file. The k3s role refuses to run with the placeholder.
+3. Generate the k3s token (`openssl rand -hex 32`) and the keepalived password (8+ characters). Put both in `ansible/group_vars/k3s_servers.yml` and encrypt that file with SOPS. The roles refuse to run with the placeholders.
+4. Create the cluster decryption secret from the age key (see [Secrets](Secrets.md)).
 
 ## 3. VMs
 
@@ -38,7 +39,7 @@ cd ansible
 ansible-playbook site.yml
 ```
 
-`proxmox_base` configures the Proxmox hosts. `k3s_server` installs k3s on the three VMs, one at a time, with embedded etcd.
+`proxmox_base` configures the Proxmox hosts. For each k3s server, `keepalived` takes the API VIP `10.10.20.20`, then `k3s_server` installs k3s, one host at a time, with embedded etcd.
 
 Get the kubeconfig from k3s-1 (`/etc/rancher/k3s/k3s.yaml`), point it at the API VIP `10.10.20.20`, and check `kubectl get nodes`.
 
@@ -57,14 +58,9 @@ Flux then applies `gitops/clusters/lab`, which includes the infrastructure, moni
 
 On the first reconcile, some resources fail until their CRDs exist (MetalLB pools, cert-manager issuers, Keycloak realm import). Flux retries them. Check with `flux get kustomizations` and `flux get helmreleases -A`.
 
-## 6. Create the app secrets
+## 6. App secrets
 
-These aren't in Git. Create them in the cluster (or as SOPS files):
-
-- `pam-secrets` in namespace `pamv2`, with `PAM_MASTER_KEY`, `PAM_API_KEY` and `PAM_DATABASE_URL`. See `gitops/apps/pam-v2/README.md`.
-- `grafana-oauth` in namespace `monitoring`, with key `client-secret`: the Keycloak `grafana` client secret.
-- `pve-exporter-credentials` in namespace `monitoring`, with key `token`: the Proxmox API token for the exporter.
-- `grafana-admin` in namespace `monitoring`: the Grafana admin password.
+Follow [Secrets](Secrets.md) → "Adding an app secret". You need encrypted files for `monitoring` (Grafana admin, Grafana OAuth, PVE exporter) and `apps/pam-v2` (PAM keys and database URL). Nothing applies until those files are encrypted and listed in their `kustomization.yaml`.
 
 ## 7. DNS
 

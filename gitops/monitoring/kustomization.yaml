@@ -6,3 +6,4 @@ resources:
   - loki.yaml
   - uptime-kuma.yaml
   - pve-exporter.yaml
+  # - secrets.sops.yaml   # add after encrypting monitoring/secrets.example.yaml

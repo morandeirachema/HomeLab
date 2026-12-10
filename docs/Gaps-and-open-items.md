@@ -1,42 +1,46 @@
 # Gaps and open items
 
-Ordered by how much each one blocks a first deploy.
+Status after the latest fix pass. **Fixed** means the repo now handles it. **Open** means it needs your input or a live cluster to finish.
 
-## Blocks the first deploy
+## Fixed in the repo
 
-1. **Secrets not created.** k3s token, `lan_nic` per host, `pam-secrets`, `grafana-oauth`, `grafana-admin`, `pve-exporter-credentials`, the Keycloak client secrets, the age key.
-2. **Age public key placeholder** in `.sops.yaml`.
-3. **Hardware facts unknown:** disk sizes, and the NIC names on each node.
-4. **Flux not bootstrapped.** Nothing has reconciled in a live cluster.
-5. **Pinned versions unverified** for cert-manager, Loki, OpenTofu and kubeconform. See [Versions](Versions.md).
+| # | Gap | What changed |
+|---|---|---|
+| 1 | Secrets not created | Encrypted per-app secret files (SOPS) with templates; the k3s token and keepalived password are in encrypted group vars |
+| 2 | `.sops.yaml` placeholder | Still a placeholder until you generate the age key (see open items) |
+| 4 | Flux ordering | Four Flux Kustomizations with `dependsOn`: controllers → configs → monitoring and apps |
+| 5 | Versions unverified | cert-manager `v1.21.3`, Loki `18.7.6` (community chart), PVE exporter image `3.12.0`, checkout `v5` |
+| 13 | Keycloak had no ingress | Still open (see below); the TLS certificate is in place |
+| 22 | API VIP not served | keepalived role holds `10.10.20.20` on VLAN 20, with an API health check |
+| 23 | Secrets only documented | Decryption wired on the monitoring and apps Kustomizations (`sops-age`); templates in each folder |
+| 24 | Pi-hole env vars unverified | `FTLCONF_webserver_api_password` and the `FTLCONF_<section>_<key>` format are confirmed by Pi-hole's docs. `FTLCONF_dns_hosts` isn't confirmed in the docs (see open items) |
+| 26 | CI warnings | `actions/checkout` moved to `v5`; yamllint skips the vendored Keycloak manifests |
+| — | Ansible safety | `proxmox_base` and `k3s_server` refuse placeholder values; `host_vars` example added |
+| — | Keycloak namespace order | The namespace is created with the operator, so it exists before anything else in `keycloak` |
 
-## Affects reliability or safety
+## Open
 
-6. **Backups.** Proxmox Backup Server isn't set up. CloudNativePG has no backup target. The Pi-hole data isn't backed up.
-7. **Terraform state is local.** Losing the laptop loses the state.
-8. **Proxmox HA not configured.** VMs don't move when a node fails. k3s survives one node down. Two nodes down loses quorum.
-9. **No UPS.** A power cut takes down all three nodes at once.
-10. **Ollama has no authentication.** The bind address is limited, but the firewall rule is manual.
-11. **Pi-hole is a single point of failure** for DNS.
-12. **Alerting is not configured.** No alert rules, no receivers.
-13. **Keycloak has no ingress.** The service is HTTPS and needs a Traefik ServersTransport.
-14. **Grafana OIDC client secret** isn't in SOPS yet.
-15. **PAMv2 database** uses `sslmode=require`, not `verify-full`.
+Needs you:
+1. **Hardware facts:** disk sizes on the S12 and S13 Pro, and the NIC name on each node (`host_vars/<node>.yml`).
+2. **Age key:** generate it, put the public key in `.sops.yaml`, create the `sops-age` secret in `flux-system`.
+3. **Secrets:** encrypt `monitoring/secrets.sops.yaml` and `apps/pam-v2/secrets.sops.yaml`, then list them in their kustomizations. Keycloak client secrets go in the Grafana and PAM files.
+4. **NAS:** a static address for Pi-hole (`PIHOLE_IP`), and the Pi-hole password in the NAS `.env`.
+5. **UPS:** losing two Proxmox nodes loses quorum.
 
-## Housekeeping
+Needs a live cluster or a check against upstream:
+6. **Flux not bootstrapped.** Nothing has reconciled. The dependsOn order and the CRD waits are untested.
+7. **Loki repo URL** `https://grafana-community.github.io/helm-charts`: not checked against the chart index.
+8. **PVE exporter config:** the `--config.file` path, the port 9221, and the ServiceMonitor `params` are from memory. Check the exporter's README.
+9. **Pi-hole `FTLCONF_dns_hosts`:** not in Pi-hole's docs. Confirm the records load after the first deploy; if not, add the records in the web UI.
+10. **Pi-hole image** `latest`: find a full tag on Docker Hub and pin it.
+11. **Uptime Kuma** `:1`: pin a full tag.
+12. **`setup-opentofu@v1`:** the Node 20 warning remains. Check the action's releases for a Node 24 version.
+13. **Keycloak ingress:** the service is HTTPS, so it needs a Traefik ServersTransport before `keycloak.lab.local` can route to it.
+14. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted.
 
-16. Pi-hole image and Uptime Kuma use tags that aren't pinned.
-17. The Keycloak realm import doesn't update existing realms.
-18. The Mac mini's DHCP reservation and the NAS's static address aren't set.
-19. The documentation lives in `docs/` in the repo. The GitHub wiki was dropped in favour of this folder.
-20. Wallix is deferred. Where it will run is undecided. See [Deferred: Wallix](Deferred-Wallix.md).
-
-## Found in the latest audit
-
-21. **No Flux ordering.** `gitops/clusters/lab` is applied as one Flux Kustomization, with no `dependsOn`. Apps that need CRDs from infrastructure (ClusterIssuer, MetalLB pool, Keycloak CR, HelmReleases) fail until those CRDs exist, then retry. Split it into infrastructure, monitoring and apps Kustomizations, with `dependsOn` between them.
-22. **The API VIP `10.10.20.20` isn't served by anything.** The k3s config only adds it as a TLS SAN. Add kube-vip or keepalived, or the API has no failover address.
-23. **Undefined Secrets are only documented.** `grafana-admin`, `grafana-oauth`, `pve-exporter-credentials`, and `pam-secrets` have no SOPS file, and Flux has no decryption configured.
-24. **Pi-hole env var names unverified.** `FTLCONF_webserver_api_password` and `FTLCONF_dns_listeningMode` came from memory and the research snippets, not the Pi-hole docs. Check them against the v6 docs before the first deploy.
-25. **Chart pins still floating.** `cert-manager 1.x`, `loki 6.x`, `prometheus-pve-exporter *`, `pihole latest`. Only the MetalLB, CNPG and kube-prometheus-stack pins are close to exact.
-26. **Two CI warning groups** (Node 20 deprecation for `actions/checkout@v4` and `setup-opentofu@v1`; yamllint line length in the vendored Keycloak manifests). Both are warnings, not failures.
-
+Not built:
+15. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
+16. **Terraform state is local.** A remote backend is needed before sharing the repo.
+17. **Proxmox HA:** not configured, so VMs don't move when a node fails.
+18. **Alert rules and receivers** for Alertmanager.
+19. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
