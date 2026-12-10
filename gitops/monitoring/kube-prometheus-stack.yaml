@@ -8,7 +8,7 @@ spec:
   chart:
     spec:
       chart: kube-prometheus-stack
-      version: "7x.x" # pin the exact major.minor before first deploy
+      version: "87.x" # latest found: 87.19.0; pin exact before first deploy
       sourceRef:
         kind: HelmRepository
         name: prometheus-community
@@ -31,6 +31,23 @@ spec:
       persistence:
         enabled: true
         size: 5Gi
+      ingress:
+        enabled: true
+        ingressClassName: traefik
+        hosts:
+          - grafana.lab.local
+        tls:
+          - secretName: grafana-tls
+            hosts:
+              - grafana.lab.local
+        annotations:
+          cert-manager.io/cluster-issuer: lab-ca
+      # Client secret for the Keycloak 'grafana' client, from a SOPS-encrypted secret named grafana-oauth.
+      envValueFrom:
+        GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+          secretKeyRef:
+            name: grafana-oauth
+            key: client-secret
       grafana.ini:
         auth.generic_oauth:
           enabled: true

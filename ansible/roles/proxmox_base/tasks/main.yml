@@ -1,3 +1,11 @@
+- name: Refuse to change networking until the NIC name is set
+  ansible.builtin.assert:
+    that:
+      - lan_nic is defined
+      - lan_nic != 'CHANGE_ME'
+      - lan_gateway is defined
+    fail_msg: Set lan_nic and lan_gateway for this host in ansible/host_vars before running proxmox_base.
+
 - name: Use the no-subscription apt repository (lab use)
   ansible.builtin.copy:
     dest: /etc/apt/sources.list.d/pve-no-subscription.sources

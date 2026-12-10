@@ -10,7 +10,7 @@ spec:
   chart:
     spec:
       chart: prometheus-pve-exporter
-      version: "*"
+      version: "*" # pin the exact version before first deploy
       sourceRef:
         kind: HelmRepository
         name: prometheus-community

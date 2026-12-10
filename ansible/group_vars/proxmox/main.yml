@@ -1,0 +1,3 @@
+# Set per host in ansible/host_vars/<node>.yml. Check the NIC name with `ip link` on each node.
+lan_nic: CHANGE_ME
+lan_gateway: 10.10.10.1

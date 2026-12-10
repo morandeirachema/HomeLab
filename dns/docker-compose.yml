@@ -1,0 +1,31 @@
+# Pi-hole v6 on the Synology NAS (Container Manager > Project). Records come from FTLCONF_dns_hosts.
+# Pi-hole v6 regenerates custom.list from its config, so edit records here (or in the web UI), not in custom.list.
+services:
+  pihole:
+    image: pihole/pihole:latest # pin a tag before use
+    container_name: pihole
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Madrid
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD} # set in the NAS project .env, not here
+      FTLCONF_dns_listeningMode: ALL
+      # One entry per record, separated by ';'. Ingress names point at the MetalLB VIP 10.10.30.30.
+      FTLCONF_dns_hosts: >-
+        10.10.30.30 keycloak.lab.local;
+        10.10.30.30 grafana.lab.local;
+        10.10.30.30 prometheus.lab.local;
+        10.10.30.30 alertmanager.lab.local;
+        10.10.30.30 loki.lab.local;
+        10.10.30.30 uptime.lab.local;
+        10.10.30.30 pam.lab.local;
+        10.10.10.11 pve01.lab.local;
+        10.10.10.12 pve02.lab.local;
+        10.10.10.13 pve03.lab.local;
+        10.10.20.20 k3s.lab.local;
+        10.10.30.50 macmini.lab.local
+    volumes:
+      - ./etc-pihole:/etc/pihole
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "80:80/tcp"

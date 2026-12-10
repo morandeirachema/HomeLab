@@ -12,9 +12,9 @@
     </array>
     <key>EnvironmentVariables</key>
     <dict>
-        <!-- Bind to all interfaces so other LAN devices can use the model. Restrict with the firewall. -->
+        <!-- Bind to the Mac mini's VLAN 30 address only. Ollama has no auth: restrict 11434 to the admin laptop and the Obsidian machine with the firewall. -->
         <key>OLLAMA_HOST</key>
-        <string>0.0.0.0:11434</string>
+        <string>10.10.30.50:11434</string>
         <key>OLLAMA_KEEP_ALIVE</key>
         <string>10m</string>
     </dict>

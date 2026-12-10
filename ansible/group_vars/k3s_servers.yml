@@ -1,0 +1,2 @@
+# Set k3s_server_token in a SOPS-encrypted file (for example ansible/group_vars/k3s_servers/secrets.sops.yml).
+# Until it is set, the k3s role refuses to run.
