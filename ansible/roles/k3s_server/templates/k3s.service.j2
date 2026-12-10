@@ -1,0 +1,33 @@
+# Managed by Ansible. Binary is SHA-256 checked; token is read from a file.
+[Unit]
+Description=Lightweight Kubernetes (k3s server)
+Documentation=https://docs.k3s.io
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/k3s server \
+{% if inventory_hostname != groups['k3s_servers'][0] %}
+  --server https://{{ hostvars[groups['k3s_servers'][0]].ansible_host }}:6443 \
+{% else %}
+  --cluster-init \
+{% endif %}
+  --token-file /etc/rancher/k3s/token \
+  --tls-san {{ k3s_vip }} \
+  --disable servicelb \
+  --flannel-iface eth0 \
+  --secrets-encryption \
+  --write-kubeconfig-mode 0600
+KillMode=process
+Delegate=yes
+LimitNOFILE=1048576
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+TimeoutStartSec=0
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

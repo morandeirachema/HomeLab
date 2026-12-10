@@ -12,7 +12,7 @@ OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. Install them yours
 2. Find the NIC name on each node with `ip link`. Create `ansible/host_vars/<node>.yml` with `lan_nic: <name>`. The `proxmox_base` role refuses to run while `lan_nic` is `CHANGE_ME`.
 3. Create a cloud-init Debian 12 template with VMID 9000 on each node. OpenTofu clones it.
 4. Create a dedicated user and a token for OpenTofu with limited privileges: `pveum user add tofu@pve` and `pveum user token add tofu@pve tofu --privsep 1`. Give the user only the roles the bpg provider needs (see its docs). Don't use `--privsep 0`, which gives the token full root rights.
-5. Install a certificate from the lab CA on each Proxmox node, so OpenTofu and the exporter can verify TLS.
+5. Give each Proxmox node a certificate from the lab CA, so OpenTofu and the exporter can verify TLS. Until then, `pve_insecure` must be `true` in `tofu/terraform.tfvars` and the exporter's `verify_ssl` must be `false`. Steps: issue a certificate for `pveNN.lab.local` and its IP from `lab-ca` (a cert-manager `Certificate` in any namespace), copy the cert, key and CA to the node, then set them with `pvenode cert set <cert.pem> <key.pem> --force --restart`. Install the CA on the admin laptop so OpenTofu trusts it.
 5. Form the cluster on pve01 (`pvecm create`), then join pve02 and pve03 (`pvecm add`).
 
 ## 2. Secrets setup

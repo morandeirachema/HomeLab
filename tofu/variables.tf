@@ -10,9 +10,9 @@ variable "pve_api_token" {
 }
 
 variable "pve_insecure" {
-  description = "Skip TLS verification (self-signed Proxmox certs)"
+  description = "Skip TLS verification. Keep false: install a lab-CA certificate on each Proxmox node first (docs/Bootstrap-and-deploy.md)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "template_vmid" {

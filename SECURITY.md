@@ -13,7 +13,8 @@ Open a private security advisory on GitHub (Security tab > Report a vulnerabilit
 - k3s encrypts Secrets at rest (`--secrets-encryption`). The kubeconfig is mode 0600.
 - Container images are pinned by digest where the upstream provides one (PAMv2). Other images need tags; see the open items.
 - GitHub Actions are pinned to commit SHAs, and Dependabot proposes updates.
-- The Proxmox API connection is not verified yet (`pve_insecure = true`). Install a certificate from the lab CA on each node, then turn verification on.
+- The Proxmox API is verified by default (`pve_insecure = false`). This needs the lab CA on each Proxmox node first, see docs/Bootstrap-and-deploy.md.
+- The k3s binary is downloaded from its release and checked against the pinned SHA-256. No install script is run.
 
 ## Known accepted risks
 
