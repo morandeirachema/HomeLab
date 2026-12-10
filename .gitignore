@@ -5,5 +5,13 @@ tofu/.terraform.lock.hcl.bak
 ansible/**/*.retry
 *.decrypted.yaml
 age-key*.txt
+*.agekey
+keys.txt
+.env
+.env.*
+*.kubeconfig
+kubeconfig*
+*.pem
+*.key
 vault/.obsidian/workspace*.json
 vault/.obsidian/cache

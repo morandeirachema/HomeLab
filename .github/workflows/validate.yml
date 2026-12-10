@@ -15,8 +15,8 @@ jobs:
       run:
         working-directory: tofu
     steps:
-      - uses: actions/checkout@v5
-      - uses: opentofu/setup-opentofu@v1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
         with:
           tofu_version: 1.8.5 # pin; verify before use
       - run: tofu fmt -check -recursive
@@ -26,8 +26,8 @@ jobs:
   ansible:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - run: pip install ansible-core ansible-lint yamllint
@@ -38,10 +38,13 @@ jobs:
   manifests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Install kubeconform
         run: |
-          curl -sSL -o kc.tgz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          base=https://github.com/yannh/kubeconform/releases/download/v0.6.7
+          curl -sSLo kc.tgz "$base/kubeconform-linux-amd64.tar.gz"
+          curl -sSLo CHECKSUMS "$base/CHECKSUMS"
+          grep "linux-amd64.tar.gz$" CHECKSUMS | sha256sum -c -
           tar -xzf kc.tgz kubeconform
           sudo mv kubeconform /usr/local/bin/
       - name: Build and validate kustomize output
@@ -59,5 +62,5 @@ jobs:
   scripts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: shellcheck mac-mini/bootstrap.sh

@@ -54,9 +54,9 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | k3s login | `debian`, become | `ansible/inventory.yml` |
 | NIC name | `CHANGE_ME` per host | `ansible/host_vars/<node>.yml` |
 | Gateway | 10.10.10.1 | `ansible/group_vars/proxmox/main.yml` |
-| k3s version | `v1.36.6+k3s1` | `ansible/roles/k3s_server/defaults/main.yml` |
+| k3s version | `v1.36.6+k3s1`, binary SHA-256 pinned, checked on download | `ansible/roles/k3s_server/defaults/main.yml` |
 | k3s token | `CHANGE_ME` (min 32 chars; SOPS) | `ansible/roles/k3s_server/defaults/main.yml` |
-| k3s flags (servers) | `--cluster-init` (first), `--tls-san 10.10.20.20`, `--disable servicelb`, `--flannel-iface eth0` | `ansible/roles/k3s_server/tasks/main.yml` |
+| k3s flags (servers) | `--cluster-init` (first), `--tls-san 10.10.20.20`, `--disable servicelb`, `--flannel-iface eth0`, `--secrets-encryption`, `--write-kubeconfig-mode 0600` | `ansible/roles/k3s_server/tasks/main.yml` |
 | Packages on Proxmox | `vlan`, `ifupdown2`, `chrony`, `prometheus-node-exporter` | `ansible/roles/proxmox_base/tasks/main.yml` |
 | Proxmox repo | no-subscription | `ansible/roles/proxmox_base/tasks/main.yml` |
 

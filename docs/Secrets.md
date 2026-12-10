@@ -12,6 +12,7 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 | age private key | `age-keygen` | `~/.config/sops/age/keys.txt` on the laptop; copied to the cluster as `sops-age` | SOPS, Flux |
 | `grafana-admin`, `grafana-oauth`, `pve-exporter-credentials` | you | `gitops/monitoring/secrets.sops.yaml` (encrypted) | Grafana, PVE exporter |
 | `pam-secrets` (PAMv2 keys and DB URL) | you | `gitops/apps/pam-v2/secrets.sops.yaml` (encrypted) | PAMv2 chart |
+| `keycloak-initial-admin` (first Keycloak admin) | you | `gitops/apps/keycloak/secrets.sops.yaml` (encrypted) | Keycloak operator |
 | `keycloak-db-app`, `pamv2-pg-app` | CloudNativePG | cluster only (generated) | Keycloak, PAMv2 |
 | `keycloak-tls`, `grafana-tls`, `lab-ca-secret` | cert-manager | cluster only (generated) | ingress, Keycloak |
 | Keycloak client secrets | Keycloak | copied into the SOPS files above | Grafana, Proxmox |

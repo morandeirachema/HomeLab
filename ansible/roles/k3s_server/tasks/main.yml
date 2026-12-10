@@ -1,9 +1,3 @@
-- name: Download k3s install script
-  ansible.builtin.get_url:
-    url: https://get.k3s.io
-    dest: /usr/local/bin/k3s-install.sh
-    mode: "0755"
-
 - name: Refuse to run with the placeholder token
   ansible.builtin.assert:
     that:
@@ -12,30 +6,49 @@
     fail_msg: Set k3s_server_token (SOPS-encrypted group_vars) before running this role.
   run_once: true
 
-- name: Install k3s first server (embedded etcd, cluster init)
+- name: Download the pinned k3s binary and verify its SHA-256
+  ansible.builtin.get_url:
+    url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_server_version | urlencode }}/k3s"
+    dest: /usr/local/bin/k3s
+    mode: "0755"
+    checksum: "sha256:{{ k3s_server_binary_sha256 }}"
+
+- name: Download the k3s install script (version-pinned install, no network download of the binary)
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /usr/local/bin/k3s-install.sh
+    mode: "0755"
+
+- name: Install k3s first server (embedded etcd, cluster init, secrets encrypted at rest)
   ansible.builtin.command: >-
     /usr/local/bin/k3s-install.sh server
     --cluster-init
     --tls-san {{ k3s_vip }}
     --disable servicelb
     --flannel-iface eth0
+    --secrets-encryption
+    --write-kubeconfig-mode 0600
   environment:
     INSTALL_K3S_VERSION: "{{ k3s_server_version }}"
+    INSTALL_K3S_SKIP_DOWNLOAD: "true"
     K3S_TOKEN: "{{ k3s_server_token }}"
   args:
-    creates: /usr/local/bin/k3s
+    creates: /etc/systemd/system/k3s.service
   when: inventory_hostname == groups['k3s_servers'][0]
 
-- name: Install k3s additional servers
+- name: Install k3s additional servers (same flags: secrets encryption must match on every server)
   ansible.builtin.command: >-
     /usr/local/bin/k3s-install.sh server
     --server https://{{ hostvars[groups['k3s_servers'][0]].ansible_host }}:6443
     --tls-san {{ k3s_vip }}
     --disable servicelb
     --flannel-iface eth0
+    --secrets-encryption
+    --write-kubeconfig-mode 0600
   environment:
     INSTALL_K3S_VERSION: "{{ k3s_server_version }}"
+    INSTALL_K3S_SKIP_DOWNLOAD: "true"
     K3S_TOKEN: "{{ k3s_server_token }}"
   args:
-    creates: /usr/local/bin/k3s
+    creates: /etc/systemd/system/k3s.service
   when: inventory_hostname != groups['k3s_servers'][0]
