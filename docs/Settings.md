@@ -180,6 +180,6 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 |---|---|---|
 | Workflow | `validate` (push to main, pull requests) | `.github/workflows/validate.yml` |
 | OpenTofu in CI | `1.8.5` | same |
-| Python in CI | `3.12` (ansible-core, ansible-lint, yamllint) | same |
+| Python in CI | `3.13` (needed by ansible-core 2.22); ansible-core `2.22.1`, ansible-lint `26.11.1`, yamllint `1.38.0` | same |
 | kubeconform in CI | `v0.6.7` | same |
 | Skipped by kubeconform | kind `Kustomization` | same |
