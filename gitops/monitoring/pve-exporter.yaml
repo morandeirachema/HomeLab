@@ -1,0 +1,28 @@
+# Scrapes the Proxmox API for VM/node/storage metrics.
+# The API token is read from a SOPS-encrypted secret (pve-exporter-credentials).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prometheus-pve-exporter
+  namespace: monitoring
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: prometheus-pve-exporter
+      version: "*"
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  values:
+    pveConfig:
+      default:
+        user: monitoring@pve
+        verify_ssl: false
+        token_name: exporter
+        token_value_secret:
+          name: pve-exporter-credentials
+          key: token
+    serviceMonitor:
+      enabled: true

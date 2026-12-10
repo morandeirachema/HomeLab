@@ -1,0 +1,15 @@
+# Managed by Ansible — edit roles/proxmox_base/templates/interfaces.j2
+auto lo
+iface lo inet loopback
+
+iface {{ lan_nic | default('enp1s0') }} inet manual
+
+auto vmbr0
+iface vmbr0 inet static
+    address {{ ansible_host }}/24
+    gateway {{ lan_gateway | default('10.10.10.1') }}
+    bridge-ports {{ lan_nic | default('enp1s0') }}
+    bridge-stp off
+    bridge-fd 0
+    bridge-vlan-aware yes
+    bridge-vids 2-4094

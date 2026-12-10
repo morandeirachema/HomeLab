@@ -1,0 +1,9 @@
+tofu/terraform.tfvars
+tofu/.terraform/
+tofu/*.tfstate*
+tofu/.terraform.lock.hcl.bak
+ansible/**/*.retry
+*.decrypted.yaml
+age-key*.txt
+vault/.obsidian/workspace*.json
+vault/.obsidian/cache

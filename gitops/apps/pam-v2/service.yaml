@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pam-v2
+spec:
+  selector:
+    app: pam-v2
+  ports:
+    - port: 80
+      targetPort: 8080
