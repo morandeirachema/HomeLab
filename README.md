@@ -14,6 +14,7 @@ A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-avail
 | Kubernetes | k3s, 3 servers with embedded etcd, virtual IP for the API |
 | GitOps | Flux, reconciling `gitops/` |
 | Monitoring | kube-prometheus-stack (Prometheus, Grafana, Alertmanager), Loki, Uptime Kuma, Proxmox exporter |
+| DNS | Pi-hole on a Synology NAS: ad blocking, `lab.local` records (`dns/`) |
 | Identity | Keycloak (operator, Postgres via CloudNativePG), `lab` realm with OIDC clients |
 | Apps | PAM v2 (placeholder for the real image) |
 | Second brain | Obsidian vault (PARA layout), Ollama running Qwen 3.5 9B, Claude and Antigravity |
@@ -27,6 +28,7 @@ tofu/         OpenTofu: k3s VMs on the Proxmox cluster
 gitops/       Flux manifests: infrastructure, monitoring, apps
 mac-mini/     Mac mini bootstrap: Brewfile, Ollama launch agent, models
 vault/        Obsidian vault skeleton (PARA, templates)
+dns/          Pi-hole (on Synology NAS): lab.local records and DNS notes
 docs/         Subscriptions and manual setup notes
 .github/      CI validation pipeline
 ```
