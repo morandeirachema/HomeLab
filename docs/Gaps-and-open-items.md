@@ -30,3 +30,13 @@ Ordered by how much each one blocks a first deploy.
 18. The Mac mini's DHCP reservation and the NAS's static address aren't set.
 19. The documentation lives in `docs/` in the repo. The GitHub wiki was dropped in favour of this folder.
 20. Wallix is deferred. Where it will run is undecided. See [Deferred: Wallix](Deferred-Wallix.md).
+
+## Found in the latest audit
+
+21. **No Flux ordering.** `gitops/clusters/lab` is applied as one Flux Kustomization, with no `dependsOn`. Apps that need CRDs from infrastructure (ClusterIssuer, MetalLB pool, Keycloak CR, HelmReleases) fail until those CRDs exist, then retry. Split it into infrastructure, monitoring and apps Kustomizations, with `dependsOn` between them.
+22. **The API VIP `10.10.20.20` isn't served by anything.** The k3s config only adds it as a TLS SAN. Add kube-vip or keepalived, or the API has no failover address.
+23. **Undefined Secrets are only documented.** `grafana-admin`, `grafana-oauth`, `pve-exporter-credentials`, and `pam-secrets` have no SOPS file, and Flux has no decryption configured.
+24. **Pi-hole env var names unverified.** `FTLCONF_webserver_api_password` and `FTLCONF_dns_listeningMode` came from memory and the research snippets, not the Pi-hole docs. Check them against the v6 docs before the first deploy.
+25. **Chart pins still floating.** `cert-manager 1.x`, `loki 6.x`, `prometheus-pve-exporter *`, `pihole latest`. Only the MetalLB, CNPG and kube-prometheus-stack pins are close to exact.
+26. **Two CI warning groups** (Node 20 deprecation for `actions/checkout@v4` and `setup-opentofu@v1`; yamllint line length in the vendored Keycloak manifests). Both are warnings, not failures.
+
