@@ -1,0 +1,12 @@
+# PAMv2 source: the upstream repo, pinned to a release tag.
+# Repo: https://github.com/morandeirachema/PAMv2 (public, Apache-2.0, alpha).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: pamv2
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://github.com/morandeirachema/PAMv2.git
+  ref:
+    tag: v0.1.1
