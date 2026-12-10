@@ -1,0 +1,16 @@
+# PostgreSQL for PAMv2. The name pamv2-pg matters: the chart's NetworkPolicy
+# selects this cluster by the label cnpg.io/cluster: pamv2-pg.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pamv2-pg
+  namespace: pamv2
+spec:
+  instances: 2
+  storage:
+    size: 10Gi
+    storageClass: local-path
+  bootstrap:
+    initdb:
+      database: pamv2
+      owner: pamv2
