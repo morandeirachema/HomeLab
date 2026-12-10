@@ -1,0 +1,62 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tofu:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tofu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.8.5 # pin; verify before use
+      - run: tofu fmt -check -recursive
+      - run: tofu init -backend=false
+      - run: tofu validate
+
+  ansible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible-core ansible-lint yamllint
+      - run: yamllint -d relaxed ansible gitops
+      - run: ansible-lint ansible/site.yml
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kubeconform
+        run: |
+          curl -sSL -o kc.tgz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          tar -xzf kc.tgz kubeconform
+          sudo mv kubeconform /usr/local/bin/
+      - name: Build and validate kustomize output
+        run: |
+          for k in gitops/clusters/lab gitops/monitoring gitops/apps/keycloak gitops/apps/pam-v2; do
+            echo "== $k"
+            kubectl kustomize "$k" > /dev/null
+          done
+      - name: Schema check (CRDs without schemas are skipped)
+        run: |
+          kubeconform -strict -summary -ignore-missing-schemas \
+            -skip Kustomization \
+            gitops/monitoring gitops/apps gitops/infrastructure
+
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck mac-mini/bootstrap.sh
