@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: uptime-kuma
-          image: louislam/uptime-kuma:1 # pin a specific tag before use
+          image: louislam/uptime-kuma:2.5.13 # latest stable tag found on Docker Hub; check the 2.x release notes before upgrading
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
