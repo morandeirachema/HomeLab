@@ -1,25 +1,35 @@
+- name: Download k3s install script
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /usr/local/bin/k3s-install.sh
+    mode: "0755"
+
 - name: Install k3s first server (embedded etcd, cluster init)
-  ansible.builtin.shell: |
-    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="{{ k3s_version }}" \
-      K3S_TOKEN="{{ k3s_token }}" sh -s - server \
-      --cluster-init \
-      --tls-san {{ k3s_vip }} \
-      --disable servicelb \
-      --disable local-storage \
-      --flannel-iface eth0
+  ansible.builtin.command: >-
+    /usr/local/bin/k3s-install.sh server
+    --cluster-init
+    --tls-san {{ k3s_vip }}
+    --disable servicelb
+    --disable local-storage
+    --flannel-iface eth0
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_server_version }}"
+    K3S_TOKEN: "{{ k3s_server_token }}"
   args:
     creates: /usr/local/bin/k3s
   when: inventory_hostname == groups['k3s_servers'][0]
 
 - name: Install k3s additional servers
-  ansible.builtin.shell: |
-    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="{{ k3s_version }}" \
-      K3S_TOKEN="{{ k3s_token }}" sh -s - server \
-      --server https://{{ hostvars[groups['k3s_servers'][0]].ansible_host }}:6443 \
-      --tls-san {{ k3s_vip }} \
-      --disable servicelb \
-      --disable local-storage \
-      --flannel-iface eth0
+  ansible.builtin.command: >-
+    /usr/local/bin/k3s-install.sh server
+    --server https://{{ hostvars[groups['k3s_servers'][0]].ansible_host }}:6443
+    --tls-san {{ k3s_vip }}
+    --disable servicelb
+    --disable local-storage
+    --flannel-iface eth0
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_server_version }}"
+    K3S_TOKEN: "{{ k3s_server_token }}"
   args:
     creates: /usr/local/bin/k3s
   when: inventory_hostname != groups['k3s_servers'][0]
