@@ -11,9 +11,9 @@
 | `terraform.tfvars.example` | Copy to `terraform.tfvars` (git-ignored) |
 
 Notes:
-- State is local and git-ignored. A remote backend is a gap (see [Gaps](Gaps-and-open-items)).
+- State is local and git-ignored. A remote backend is a gap (see [Gaps](Gaps-and-open-items.md)).
 - `pve_insecure = true` skips TLS checks, because Proxmox uses a self-signed certificate. Replace it with a proper CA when you have one.
-- The Wallix block in `variables.tf` is commented out. It's deferred, see [Deferred: Wallix](Deferred-Wallix).
+- The Wallix block in `variables.tf` is commented out. It's deferred, see [Deferred: Wallix](Deferred-Wallix.md).
 
 Commands:
 

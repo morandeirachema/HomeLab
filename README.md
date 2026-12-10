@@ -30,7 +30,7 @@ gitops/       Flux manifests: infrastructure, monitoring, apps
 mac-mini/     Mac mini bootstrap: Brewfile, Ollama launch agent, models
 vault/        Obsidian vault skeleton (PARA, templates)
 dns/          Pi-hole (on Synology NAS): lab.local records and DNS notes
-docs/         Subscriptions and manual setup notes
+docs/         Documentation: index in the README, settings reference, all guides
 .github/      CI validation pipeline
 ```
 
@@ -63,6 +63,28 @@ docs/         Subscriptions and manual setup notes
 | Secrets | SOPS + age | `*.sops.yaml` |
 
 Secrets are never committed in plain text. `.gitignore` excludes `terraform.tfvars`, state files and decrypted secrets.
+
+## Documentation index
+
+Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/Settings.md`](docs/Settings.md).
+
+| Topic | Read |
+|---|---|
+| Overview | [Home](docs/Home.md) · [Architecture](docs/Architecture.md) |
+| All settings | [Settings](docs/Settings.md) |
+| Setup order | [Bootstrap and deploy](docs/Bootstrap-and-deploy.md) |
+| Proxmox, VMs, k3s | [Infrastructure (OpenTofu and Ansible)](docs/Infrastructure-tofu-ansible.md) |
+| Flux, ingress, TLS | [Kubernetes and GitOps](docs/Kubernetes-and-GitOps.md) |
+| Monitoring, Keycloak, PAM v2 | [Applications](docs/Applications.md) |
+| DNS | [DNS (Pi-hole)](docs/DNS-Pi-hole.md) |
+| Mac mini and Obsidian | [Mac mini and second brain](docs/Mac-mini-and-second-brain.md) |
+| Secrets | [Secrets](docs/Secrets.md) |
+| CI | [CI pipeline](docs/CI-pipeline.md) |
+| Versions | [Versions](docs/Versions.md) |
+| Open items | [Gaps and open items](docs/Gaps-and-open-items.md) |
+| Wallix (deferred) | [Deferred: Wallix](docs/Deferred-Wallix.md) |
+| Subscriptions and TV | [Not managed as code](docs/Not-managed-as-code.md) · [TV notes](docs/tv-youtube-ads.md) · [Subscriptions](docs/subscriptions.md) |
+| Other folders | [`ansible/`](ansible) · [`tofu/`](tofu) · [`gitops/`](gitops) · [`mac-mini/`](mac-mini/README.md) · [`vault/`](vault/README.md) · [`dns/`](dns/README.md) · [`gitops/apps/pam-v2/`](gitops/apps/pam-v2/README.md) |
 
 ## Deploy
 

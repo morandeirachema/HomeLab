@@ -35,7 +35,7 @@ Namespace `keycloak`.
 
 Notes:
 - The realm import only creates a realm that doesn't exist. Later changes need the admin console, or a tool such as `keycloak-config-cli`.
-- The `grafana` and `proxmox` clients have no secrets in Git. Create them in Keycloak and store the secrets (see [Secrets](Secrets)).
+- The `grafana` and `proxmox` clients have no secrets in Git. Create them in Keycloak and store the secrets (see [Secrets](Secrets.md)).
 - No ingress yet. The Keycloak service speaks HTTPS, so it needs a Traefik ServersTransport before it can be published at `keycloak.lab.local`.
 - Redirect URIs include `https://10.10.10.11:8006/*` for Proxmox's own sign-in. Adjust it if Proxmox uses another name.
 
