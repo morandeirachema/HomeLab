@@ -1,0 +1,15 @@
+# Mac mini (second brain host). Apply with: brew bundle --file=mac-mini/Brewfile
+# Verify cask names with `brew search` before the first run.
+
+tap "homebrew/bundle"
+
+# CLI tools
+brew "git"
+brew "age"
+brew "sops"
+brew "ollama"        # local LLM runtime (Qwen)
+
+# Apps
+cask "obsidian"      # second brain
+cask "claude"        # Claude desktop app (subscription, sign in manually)
+cask "antigravity-ide" # Google Antigravity IDE (verified on formulae.brew.sh)

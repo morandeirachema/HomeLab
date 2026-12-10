@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pam-v2
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: pam-v2
+  template:
+    metadata:
+      labels:
+        app: pam-v2
+    spec:
+      containers:
+        - name: pam-v2
+          image: REPLACE/pam-v2:TAG # set the real image
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080

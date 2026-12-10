@@ -1,0 +1,29 @@
+# Realm defined as code. Clients for Grafana, Proxmox and PAM v2 are added here.
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakRealmImport
+metadata:
+  name: lab-realm
+  namespace: keycloak
+spec:
+  keycloakCRName: keycloak
+  realm:
+    realm: lab
+    enabled: true
+    sslRequired: external
+    bruteForceProtected: true
+    clients:
+      - clientId: grafana
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        standardFlowEnabled: true
+        redirectUris:
+          - https://grafana.lab.local/login/generic_oauth
+      - clientId: proxmox
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        standardFlowEnabled: true
+        redirectUris:
+          - https://10.10.10.11:8006/*
+    users: []

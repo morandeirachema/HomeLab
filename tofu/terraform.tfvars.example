@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and fill in the values.
+pve_endpoint  = "https://10.10.10.11:8006/"
+pve_api_token = "root@pam!tofu=REPLACE_ME"
+pve_insecure  = true
+datastore     = "local-lvm"
+template_vmid = 9000
+ssh_public_key = "ssh-ed25519 AAAA... you@laptop"

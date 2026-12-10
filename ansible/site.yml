@@ -1,0 +1,11 @@
+- name: Configure Proxmox hosts
+  hosts: proxmox
+  roles:
+    - proxmox_base
+
+- name: Install k3s HA control plane
+  hosts: k3s_servers
+  become: true
+  serial: 1
+  roles:
+    - k3s_server

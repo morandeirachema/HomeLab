@@ -1,0 +1,44 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: monitoring
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: "7x.x" # pin the exact major.minor before first deploy
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  values:
+    prometheus:
+      prometheusSpec:
+        retention: 15d
+        retentionSize: 20GB
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              resources:
+                requests:
+                  storage: 30Gi
+    grafana:
+      admin:
+        existingSecret: grafana-admin # SOPS-encrypted secret, see gitops/apps/monitoring-secrets
+      persistence:
+        enabled: true
+        size: 5Gi
+      grafana.ini:
+        auth.generic_oauth:
+          enabled: true
+          name: Keycloak
+          client_id: grafana
+          scopes: openid profile email
+          auth_url: https://keycloak.lab.local/realms/lab/protocol/openid-connect/auth
+          token_url: https://keycloak.lab.local/realms/lab/protocol/openid-connect/token
+          api_url: https://keycloak.lab.local/realms/lab/protocol/openid-connect/userinfo
+    alertmanager:
+      enabled: true

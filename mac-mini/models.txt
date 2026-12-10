@@ -1,0 +1,4 @@
+# Local models pulled by bootstrap.sh (one Ollama tag per line).
+# qwen3.5:9b is the official Ollama library tag (Q4_K_M, fits 16 GB RAM).
+qwen3.5:9b
+nomic-embed-text   # embeddings for note search in Obsidian plugins

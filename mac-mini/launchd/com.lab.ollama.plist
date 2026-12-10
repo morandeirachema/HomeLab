@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Installed to ~/Library/LaunchAgents by bootstrap.sh. Runs Ollama on the LAN, port 11434. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.lab.ollama</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/ollama</string>
+        <string>serve</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <!-- Bind to all interfaces so other LAN devices can use the model. Restrict with the firewall. -->
+        <key>OLLAMA_HOST</key>
+        <string>0.0.0.0:11434</string>
+        <key>OLLAMA_KEEP_ALIVE</key>
+        <string>10m</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/tmp/com.lab.ollama.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/com.lab.ollama.err.log</string>
+</dict>
+</plist>
