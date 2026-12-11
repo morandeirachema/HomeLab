@@ -6,7 +6,7 @@
 |---|---|
 | `Brewfile` | `git`, `age`, `sops`, `ollama`; casks `obsidian`, `claude`, `antigravity-ide` |
 | `models.txt` | `qwen3.5:9b` (chat) and `nomic-embed-text` (embeddings) |
-| `launchd/com.lab.ollama.plist` | Keeps `ollama serve` running, bound to `10.10.30.50:11434` |
+| `launchd/com.lab.ollama.plist` | Keeps `ollama serve` running, bound to `127.0.0.1:11434` (localhost only) |
 | `bootstrap.sh` | Applies the Brewfile, loads the agent, pulls the models. Asks before each download |
 
 Setup:
@@ -17,11 +17,11 @@ Setup:
 
 Notes:
 - The plist uses `/opt/homebrew/bin/ollama`, the Apple silicon path. An Intel Mac would differ.
-- Ollama has no authentication. Restrict port 11434 to the admin laptop and the Obsidian machine with the firewall (manual, not in code).
+- Ollama has no authentication, so it listens on localhost only. Nothing on the LAN can reach it. Remote use goes through an SSH tunnel (see `mac-mini/README.md`).
 - Qwen 3.5 9B at the default Q4 quant is about 6.6 GB and fits in 16 GB. Q8 is tight with long context. Benchmark on the machine; the figures come from third-party aggregators.
 - `OLLAMA_KEEP_ALIVE=10m` unloads the model after 10 minutes idle.
 
-Using the model from Obsidian: point the AI plugin (for example Smart Connections) at `http://10.10.30.50:11434`. Use the Qwen tag for chat and `nomic-embed-text` for embeddings.
+Using the model from Obsidian: point the AI plugin (for example Smart Connections) at `http://127.0.0.1:11434`. Use the Qwen tag for chat and `nomic-embed-text` for embeddings.
 
 ## Obsidian vault (`vault/`)
 

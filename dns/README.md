@@ -8,6 +8,14 @@ Pi-hole v6 runs in Docker on the Synology NAS. It serves DNS for the LAN, blocks
 
 Ingress names point at the MetalLB VIP `10.10.30.30`. That IP only answers once MetalLB and Traefik are running in the cluster.
 
+## Admin HTTPS
+
+The admin UI is served over HTTPS (port 443) with a certificate from the lab CA. The PEM file must hold the private key and the certificate (in that order), and be readable by the container.
+
+Create it once from `lab-ca` (for example a cert-manager `Certificate` for `pihole.lab.local`), then place it at `dns/tls/pihole.pem` on the NAS. Keep it out of Git (`dns/tls/` is git-ignored). Check the result with `openssl s_client -connect <NAS-IP>:443`.
+
+The settings used: `FTLCONF_webserver_port=443s,80o` (443 with TLS, 80 optional) and `FTLCONF_webserver_tls_cert`, the environment form of `webserver.tls.cert`. Both names follow Pi-hole's `FTLCONF_<section>_<key>` rule. Confirm on the first deploy, because a wrong name leaves the UI on plain HTTP.
+
 ## Secrets and setup
 
 - Put `PIHOLE_PASSWORD` in the NAS project's `.env` file. Don't commit it.

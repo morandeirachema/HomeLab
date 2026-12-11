@@ -13,5 +13,6 @@ keys.txt
 kubeconfig*
 *.pem
 *.key
+dns/tls/
 vault/.obsidian/workspace*.json
 vault/.obsidian/cache
