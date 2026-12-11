@@ -37,7 +37,7 @@ k3s HA control plane (API VIP 10.10.20.20)
 
 Traefik (k3s default) on MetalLB VIP 10.10.30.30 ──► *.lab.local
 Pi-hole (NAS) resolves *.lab.local ──► the VIP above
-Mac mini (10.10.30.50) ──► Ollama :11434 for Obsidian plugins
+Mac mini (10.10.30.50): Ollama on 127.0.0.1:11434, used by Obsidian on the same Mac
 ```
 
 ## Network

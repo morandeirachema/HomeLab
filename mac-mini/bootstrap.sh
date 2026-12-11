@@ -27,7 +27,7 @@ mkdir -p "$HOME/Library/LaunchAgents"
 cp "$PLIST_SRC" "$PLIST_DST"
 launchctl bootout "gui/$(id -u)/com.lab.ollama" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST_DST"
-echo "Ollama agent loaded on port 11434."
+echo "Ollama agent loaded on 127.0.0.1:11434 (localhost only)."
 
 echo "== Models =="
 if confirm "Pull the models listed in mac-mini/models.txt (several GB, downloads)?"; then

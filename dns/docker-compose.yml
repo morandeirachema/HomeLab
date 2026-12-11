@@ -9,6 +9,9 @@ services:
       TZ: Europe/Madrid
       FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD} # set in the NAS project .env, not here
       FTLCONF_dns_listeningMode: ALL
+      # Admin UI over HTTPS only. Needs the PEM file in ./tls (see dns/README.md).
+      FTLCONF_webserver_port: "443s,80o"
+      FTLCONF_webserver_tls_cert: /etc/pihole/tls/pihole.pem
       # One entry per record, separated by ';'. Ingress names point at the MetalLB VIP 10.10.30.30.
       FTLCONF_dns_hosts: >-
         10.10.30.30 keycloak.lab.local;
@@ -25,7 +28,9 @@ services:
         10.10.30.50 macmini.lab.local
     volumes:
       - ./etc-pihole:/etc/pihole
+      - ./tls:/etc/pihole/tls:ro
     ports:
       - "53:53/tcp"
       - "53:53/udp"
+      - "443:443/tcp"
       - "80:80/tcp"

@@ -148,7 +148,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 
 | Setting | Value | Set in |
 |---|---|---|
-| Ollama bind | `10.10.30.50:11434` | `mac-mini/launchd/com.lab.ollama.plist` |
+| Ollama bind | `127.0.0.1:11434` (localhost only) | `mac-mini/launchd/com.lab.ollama.plist` |
 | Keep-alive | `10m` | same |
 | Binary | `/opt/homebrew/bin/ollama` (Apple silicon path) | same |
 | Chat model | `qwen3.5:9b` | `mac-mini/models.txt` |

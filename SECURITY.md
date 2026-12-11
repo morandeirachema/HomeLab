@@ -18,10 +18,10 @@ Open a private security advisory on GitHub (Security tab > Report a vulnerabilit
 
 ## Known accepted risks
 
-- VRRP (keepalived) uses PASS authentication, which is plaintext and limited to 8 characters. It runs on VLAN 20 only.
-- The Pi-hole admin page is served over HTTP. Access it only from the LAN.
-- Ollama on the Mac mini has no authentication. Restrict port 11434 to the admin laptop and the Obsidian machine.
-- PAMv2's database URL uses `sslmode=require`, not `verify-full`.
+- Pi-hole admin is HTTPS on port 443 with the lab CA. Confirm on the first deploy that HTTP is off.
+- Ollama listens on localhost only, so the LAN can't reach it. Remote use goes through an SSH tunnel.
+- VRRP (keepalived) uses PASS authentication: plaintext, exactly 8 characters. Only the three k3s servers may send VRRP (iptables on each node). This reduces the risk; it doesn't remove it.
+- PAMv2's database URL uses `sslmode=require`, not `verify-full`. The chart can't mount the database CA, so `verify-full` needs a chart change in the PAMv2 repo. Traffic stays inside the cluster behind a NetworkPolicy.
 
 ## Don't
 
