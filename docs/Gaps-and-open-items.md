@@ -24,7 +24,6 @@ Fixed: k3s binary downloaded with a pinned SHA-256; `--secrets-encryption` on; k
 
 Still open (see `SECURITY.md` for the accepted risks):
 - Proxmox TLS: verification is on by default. Until each node has a lab-CA certificate, `pve_insecure` must be `true` and the exporter's `verify_ssl` `false`.
-- The Terraform lock file isn't committed. It needs `tofu init`, which downloads the provider.
 - Pi-hole admin over HTTP; Ollama with no auth; PAMv2 `sslmode=require`; VRRP PASS auth.
 - `runAsNonRoot` for the exporter, once the image's user is confirmed.
 - Uptime Kuma moved to 2.x: check its release notes and the data volume before the first deploy.
