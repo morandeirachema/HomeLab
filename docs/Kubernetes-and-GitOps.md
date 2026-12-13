@@ -25,7 +25,7 @@ gitops/
 │  └─ configs/                    needs the CRDs above
 │     ├─ issuers.yaml             lab CA: selfsigned → lab-ca Certificate → lab-ca ClusterIssuer
 │     └─ metallb-pool.yaml        IPAddressPool 10.10.20.30/32 and L2Advertisement
-├─ monitoring/                    kube-prometheus-stack, Loki (community chart), Alloy, Uptime Kuma, PVE exporter
+├─ monitoring/                    kube-prometheus-stack, alert rules, Loki (community chart), Alloy, Uptime Kuma, PVE exporter
 └─ apps/                          Keycloak, PAM v2 (each folder has its own secrets.example.yaml template)
 ```
 

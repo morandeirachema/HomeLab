@@ -10,7 +10,7 @@ Every downloaded tool is pinned to a version and checked against a SHA-256 writt
 | `ansible` | `yamllint -d relaxed` on `ansible`, `dns` and `gitops` (vendored Keycloak manifests excluded); `ansible-lint ansible/site.yml`; installs `ansible/requirements.yml` and runs `ansible-playbook site.yml --syntax-check` from `ansible/`, so `ansible.cfg` and the SOPS vars plugin load |
 | `manifests` | `kubectl kustomize` on the kustomizations; `kubeconform -strict` on all of `gitops/`, with CRD schemas from the community catalog (datreeio/CRDs-catalog). Only kustomize files and CRD definitions are skipped; a missing schema fails |
 | `helm` | `.github/scripts/render-helmreleases.py` renders every HelmRelease with its own values (`helm template`, chart from its HelmRepository or GitRepository), then `kubeconform -strict` checks the output |
-| `checks` | `shellcheck mac-mini/bootstrap.sh`; `docker compose config` on the Pi-hole file (dummy `.env` values); `actionlint` on the workflow; `gitleaks` for committed secrets |
+| `checks` | `shellcheck mac-mini/bootstrap.sh`; `docker compose config` on the Pi-hole file (dummy `.env` values); `actionlint` on the workflow; `promtool check rules` and `promtool test rules` on the alert rules (`.github/tests/alert-rules.test.yaml`); `gitleaks` for committed secrets |
 
 ## What it doesn't check
 

@@ -48,6 +48,16 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 | `setup-opentofu@v1` ran on Node 20 | v2.0.2 runs on Node 24 (Dependabot PR) |
 | CI tools: OpenTofu 1.8.5, kubeconform v0.6.7, helm v3.19.0 | OpenTofu 1.13.11, kubeconform v0.8.0, helm v3.22.2 (SHA-256 pinned) |
 
+### Alerting and HA (December 2026, second pass)
+
+| Item | Change |
+|---|---|
+| No alert rules beyond the chart defaults | PrometheusRule `lab-alerts`: Proxmox quorum, nodes, k3s VMs, storage; cert-manager expiry and readiness; Flux reconciliation. Unit-tested with promtool in CI |
+| The default k3s setup made the controller manager, scheduler and kube-proxy alerts fire forever (k3s binds their metrics to 127.0.0.1) | Those scrapes and their rules are off; etcd is scraped through k3s `--etcd-expose-metrics` |
+| cert-manager had no metrics scrape | ServiceMonitor on (depends on `prometheus-operator-crds`) |
+| Flux state wasn't visible to Prometheus | kube-state-metrics custom resource state builds `gotk_resource_info` |
+| Proxmox HA not configured | Decided against: node-local storage can't fail over, and k3s already spreads its servers one per node. See [Architecture](Architecture.md) |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -63,15 +73,15 @@ Needs you:
 3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. Keycloak client secrets go in the Grafana and PAM files.
 4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars`.
 5. **UPS:** losing two Proxmox nodes loses quorum.
+6. **Alertmanager receiver:** choose where alerts go (email, ntfy, Telegram...). Until then they reach nobody. See [Applications: Alerts](Applications.md#alerts).
 
 Needs a live cluster:
-6. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
-7. **PVE exporter:** the config path, port 9221 and the ServiceMonitor `params` match the exporter's defaults; confirm the scrape works.
-8. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted (a chart change in PAMv2).
+7. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
+8. **PVE exporter:** the config path, port 9221 and the ServiceMonitor `params` match the exporter's defaults; confirm the scrape works.
+9. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted (a chart change in PAMv2).
+10. **Alerts:** the rules pass unit tests, but confirm the metric labels on the live cluster (Prometheus → Alerts), especially `gotk_resource_info` and the etcd scrape.
 
 Not built:
-9. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
-10. **OpenTofu state is local.** A remote backend is needed before sharing the repo.
-11. **Proxmox HA:** not configured, so VMs don't move when a node fails.
-12. **Alert rules and receivers** for Alertmanager.
+11. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
+12. **OpenTofu state is local.** A remote backend is needed before sharing the repo.
 13. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).

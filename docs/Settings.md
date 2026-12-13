@@ -60,7 +60,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | keepalived password | `CHANGE_ME` (exactly 8 chars) | default in `ansible/roles/keepalived/defaults/main.yml`; real value in the same SOPS file |
 | SOPS for Ansible | `community.sops` vars plugin, collection `2.5.2` | `ansible/ansible.cfg`, `ansible/requirements.yml` |
 | VRRP firewall | VRRP (protocol 112) only from the other k3s servers; `vrrp-firewall.service` reapplies it at boot | `ansible/roles/keepalived/` |
-| k3s unit (servers) | systemd unit from `ansible/roles/k3s_server/templates/k3s.service.j2`: `--cluster-init` (first), `--token-file`, `--tls-san 10.10.20.20`, `--disable servicelb`, `--flannel-iface {{ k3s_nic }}`, `--secrets-encryption`, `--write-kubeconfig-mode 0600` | `ansible/roles/k3s_server/tasks/main.yml` |
+| k3s unit (servers) | systemd unit from `ansible/roles/k3s_server/templates/k3s.service.j2`: `--cluster-init` (first), `--token-file`, `--tls-san 10.10.20.20`, `--disable servicelb`, `--flannel-iface {{ k3s_nic }}`, `--secrets-encryption`, `--etcd-expose-metrics` (etcd metrics on `<node IP>:2381`, scraped by Prometheus), `--write-kubeconfig-mode 0600` | `ansible/roles/k3s_server/tasks/main.yml` |
 | Packages on Proxmox | `vlan`, `ifupdown2`, `chrony`, `prometheus-node-exporter` | `ansible/roles/proxmox_base/tasks/main.yml` |
 | Proxmox repo | no-subscription; PVE and Ceph enterprise repos removed | `ansible/roles/proxmox_base/tasks/main.yml` |
 
@@ -73,19 +73,19 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | `cnpg-system` | CloudNativePG operator |
 | `metallb-system` | MetalLB |
 | `keycloak` | Keycloak operator, `keycloak` instance, `keycloak-db` |
-| `monitoring` | Prometheus, Grafana, Alertmanager, Loki, Alloy, Uptime Kuma, PVE exporter |
+| `monitoring` | Prometheus, Grafana, Alertmanager, Loki, Alloy, Uptime Kuma, PVE exporter, alert rules (`lab-alerts`) |
 | `pamv2` | PAMv2 (chart release), `pamv2-pg` |
 
 ## Kubernetes: chart and image versions
 
 | Component | Version setting | Set in |
 |---|---|---|
-| cert-manager | chart `v1.21.3` | `gitops/infrastructure/controllers/cert-manager.yaml` |
+| cert-manager | chart `v1.21.3` (ServiceMonitor on; depends on `prometheus-operator-crds`) | `gitops/infrastructure/controllers/cert-manager.yaml` |
 | CloudNativePG | chart `0.30.0` (operator 1.31.0) | `gitops/infrastructure/controllers/cnpg.yaml` |
 | MetalLB | chart `0.16.2` | `gitops/infrastructure/controllers/metallb.yaml` |
 | Keycloak operator | `26.6.4` (vendored manifests) | `gitops/infrastructure/controllers/keycloak-operator/` |
 | Prometheus Operator CRDs | chart `prometheus-operator-crds` `33.0.2` (operator v0.95.2) | `gitops/infrastructure/controllers/prometheus-operator-crds.yaml` |
-| kube-prometheus-stack | chart `96.2.1` (`crds.enabled: false`) | `gitops/monitoring/kube-prometheus-stack.yaml` |
+| kube-prometheus-stack | chart `96.2.1` (`crds.enabled: false`; controller manager, scheduler and kube-proxy scraping off for k3s; etcd scraped at `10.10.20.21-23:2381`; Flux state metrics through kube-state-metrics) | `gitops/monitoring/kube-prometheus-stack.yaml` |
 | Loki | chart `22.0.1` (Loki 3.7.11) from `grafana-community` (Monolithic mode, `singleBinary` 1 replica, caches off) | `gitops/monitoring/loki.yaml` |
 | Alloy | chart `1.16.1` from `grafana` (Alloy v1.22.1), 1 replica | `gitops/monitoring/alloy.yaml` |
 | PVE exporter | image `ghcr.io/prometheus-pve/prometheus-pve-exporter:3.12.0`, Deployment | `gitops/monitoring/pve-exporter.yaml` |
@@ -192,5 +192,6 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | kubeconform in CI | `v0.8.0`, CRD schemas from the datreeio CRDs-catalog | same |
 | helm in CI | `v3.22.2` (renders every HelmRelease) | same |
 | actionlint, gitleaks in CI | `1.7.12`, `8.30.1` | same |
+| promtool in CI | Prometheus `3.17.0` (checks and unit-tests the alert rules) | same |
 | Tool downloads | each checked against a SHA-256 in the workflow `env:` | same |
 | Skipped by kubeconform | kinds `Kustomization` (kustomize config) and `CustomResourceDefinition` | same |
