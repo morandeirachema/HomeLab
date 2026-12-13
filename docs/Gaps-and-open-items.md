@@ -48,7 +48,7 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 | `setup-opentofu@v1` ran on Node 20 | v2.0.2 runs on Node 24 (Dependabot PR) |
 | CI tools: OpenTofu 1.8.5, kubeconform v0.6.7, helm v3.19.0 | OpenTofu 1.13.11, kubeconform v0.8.0, helm v3.22.2 (SHA-256 pinned) |
 
-### Alerting and HA (December 2026, second pass)
+### Alerting, HA and more gaps (December 2026, second pass)
 
 | Item | Change |
 |---|---|
@@ -56,6 +56,14 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 | The default k3s setup made the controller manager, scheduler and kube-proxy alerts fire forever (k3s binds their metrics to 127.0.0.1) | Those scrapes and their rules are off; etcd is scraped through k3s `--etcd-expose-metrics` |
 | cert-manager had no metrics scrape | ServiceMonitor on (depends on `prometheus-operator-crds`) |
 | Flux state wasn't visible to Prometheus | kube-state-metrics custom resource state builds `gotk_resource_info` |
+| Alerts reached nobody (the chart routes everything to `null`) | Alertmanager sends to Telegram; token and chat ID from a SOPS secret through `bot_token_file` and `chat_id_file` |
+| Loki's 7-day retention was never applied: Loki 3 ignores `retention_period` unless the compactor's retention is on, so logs would fill the 30 GB volume | `compactor.retention_enabled: true` with `delete_request_store: filesystem`; the rendered config passes `loki -verify-config` (3.7.11) |
+| A k3s version change downloaded the new binary but never restarted k3s, so upgrades didn't take effect | The download notifies the restart; handlers run before the API wait, and each server must be Ready before the next (`serial: 1`) |
+| The Proxmox hosts ran node-exporter, but nothing scraped it | Prometheus scrapes `10.10.10.11-13:9100` as job `node-exporter`, so the default node alerts cover the hosts |
+| `infra-configs` didn't wait for health, so apps could request certificates before the `lab-ca` issuer was ready | `wait: true` on `infra-configs` |
+| The bootstrap guide created the `sops-age` secret before the cluster existed | Moved to step 5, before `flux bootstrap`, with the `flux-system` namespace created first |
+| The bootstrap guide's app-secret list missed Keycloak's first admin | Listed, with the Telegram bot secret |
+| The realm comment promised a PAM v2 client | Corrected; noted that realm imports don't update an existing realm |
 | Proxmox HA not configured | Decided against: node-local storage can't fail over, and k3s already spreads its servers one per node. See [Architecture](Architecture.md) |
 
 ### Checked against upstream (no change needed)
@@ -73,7 +81,7 @@ Needs you:
 3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. Keycloak client secrets go in the Grafana and PAM files.
 4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars`.
 5. **UPS:** losing two Proxmox nodes loses quorum.
-6. **Alertmanager receiver:** choose where alerts go (email, ntfy, Telegram...). Until then they reach nobody. See [Applications: Alerts](Applications.md#alerts).
+6. **Telegram bot:** create the bot and put its token and chat ID in the monitoring secrets. See [Applications: Alerts](Applications.md#alerts).
 
 Needs a live cluster:
 7. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
