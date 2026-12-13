@@ -15,10 +15,10 @@ Every configuration value the repo sets, in one place. Values come from the file
 | k3s-2 | 10.10.20.22 | k3s server VM on pve02 | same |
 | k3s-3 | 10.10.20.23 | k3s server VM on pve03 | same |
 | Kubernetes API VIP | 10.10.20.20 | `k3s_vip` (TLS SAN) | `ansible/inventory.yml` |
-| Ingress VIP | 10.10.30.30 | MetalLB pool (Traefik) | `gitops/infrastructure/configs/metallb-pool.yaml` |
-| API VIP holder | keepalived, VRRP id 20, interface `k3s_nic: eth0`, priority 100/90/80 | keepalived on the k3s servers | `ansible/roles/keepalived/`, `ansible/group_vars/k3s_servers.yml` |
+| Ingress VIP | 10.10.20.30 | MetalLB pool (Traefik), on VLAN 20 | `gitops/infrastructure/configs/metallb-pool.yaml` |
+| API VIP holder | keepalived, VRRP id 20, interface `k3s_nic: eth0`, priority 100/90/80, health check `https://127.0.0.1:6443/ping` | keepalived on the k3s servers | `ansible/roles/keepalived/`, `ansible/group_vars/k3s_servers/main.yml` |
 | Mac mini | 10.10.30.50 | Ollama bind address | `mac-mini/launchd/com.lab.ollama.plist` |
-| NAS (Pi-hole) | `PIHOLE_IP` (not set) | DNS server | `dns/docker-compose.yml` |
+| Pi-hole | `PIHOLE_IP` (not set; its own LAN address via macvlan) | DNS server | NAS project `.env`, `dns/docker-compose.yml` |
 | Gateway, VLAN 10 | 10.10.10.1 | Management gateway | `ansible/group_vars/proxmox/main.yml` |
 | Gateway, VLAN 20 | 10.10.20.1 | Kubernetes gateway | `tofu/main.tf` |
 
@@ -27,8 +27,8 @@ Every configuration value the repo sets, in one place. Values come from the file
 | VLAN | Subnet | Use | Used by |
 |---|---|---|---|
 | 10 | 10.10.10.0/24 | Proxmox management | Ansible `proxmox_base`, PAMv2 egress |
-| 20 | 10.10.20.0/24 | Kubernetes nodes | `tofu/main.tf` (k3s NIC on VLAN 20), PAMv2 egress |
-| 30 | 10.10.30.0/24 | Services: ingress VIP, Mac mini, NAS | MetalLB, Pi-hole records |
+| 20 | 10.10.20.0/24 | Kubernetes nodes, API VIP, ingress VIP | `tofu/main.tf` (k3s NIC on VLAN 20), MetalLB, Pi-hole records, PAMv2 egress |
+| 30 | 10.10.30.0/24 | Services: Mac mini | Pi-hole records |
 | 40 | 10.10.40.0/24 | Security lab (Wallix, deferred) | `tofu/main.tf` (commented), PAMv2 egress |
 
 Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/templates/interfaces.j2`).
@@ -38,9 +38,10 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Setting | Value | Set in |
 |---|---|---|
 | Provider | `bpg/proxmox` `~> 0.110` | `tofu/versions.tf` |
-| Template VMID | 9000 (Debian 12 cloud-init, must exist) | `tofu/variables.tf` |
+| Template VMIDs | 9001 (pve01), 9002 (pve02), 9003 (pve03): one Debian 12 cloud-init template per node, created after the cluster forms | `tofu/variables.tf` (`template_vmids`) |
 | Datastore | `local-lvm` (or `local-zfs`) | `tofu/variables.tf` |
-| k3s VMs | VMIDs 201–203, 2 vCPU, 4096 MB RAM, 40 GB disk, full clone | `tofu/variables.tf`, `tofu/main.tf` |
+| k3s VMs | VMIDs 201–203, 2 vCPU, 6144 MB RAM, 40 GB disk, full clone of the template on the same node | `tofu/variables.tf`, `tofu/main.tf` |
+| k3s VM DNS | `dns_servers` (set it to the Pi-hole); empty uses the Proxmox host's DNS | `tofu/terraform.tfvars` |
 | k3s VM login | user `debian`, SSH key from `ssh_public_key` | `tofu/main.tf` |
 | Wallix VMs | VMIDs 301–302, VLAN 40 (commented out, deferred) | `tofu/variables.tf` |
 | Proxmox API | `pve_endpoint` `https://10.10.10.11:8006/`, `pve_insecure = false` (needs the lab CA on the nodes) | `tofu/terraform.tfvars` (git-ignored), `tofu/variables.tf` |
@@ -55,21 +56,24 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | NIC name | `CHANGE_ME` per host | `ansible/host_vars/<node>.yml` |
 | Gateway | 10.10.10.1 | `ansible/group_vars/proxmox/main.yml` |
 | k3s version | `v1.36.6+k3s1`, binary SHA-256 pinned, checked on download; no install script | `ansible/roles/k3s_server/defaults/main.yml` |
-| k3s token | `CHANGE_ME` (min 32 chars; SOPS) | `ansible/roles/k3s_server/defaults/main.yml` |
-| k3s unit (servers) | systemd unit from `ansible/roles/k3s_server/templates/k3s.service.j2`: `--cluster-init` (first), `--token-file`, `--tls-san 10.10.20.20`, `--disable servicelb`, `--flannel-iface eth0`, `--secrets-encryption`, `--write-kubeconfig-mode 0600` | `ansible/roles/k3s_server/tasks/main.yml` |
+| k3s token | `CHANGE_ME` (min 32 chars) | default in `ansible/roles/k3s_server/defaults/main.yml`; real value in `ansible/group_vars/k3s_servers/secrets.sops.yaml` |
+| keepalived password | `CHANGE_ME` (exactly 8 chars) | default in `ansible/roles/keepalived/defaults/main.yml`; real value in the same SOPS file |
+| SOPS for Ansible | `community.sops` vars plugin, collection `2.5.2` | `ansible/ansible.cfg`, `ansible/requirements.yml` |
+| VRRP firewall | VRRP (protocol 112) only from the other k3s servers; `vrrp-firewall.service` reapplies it at boot | `ansible/roles/keepalived/` |
+| k3s unit (servers) | systemd unit from `ansible/roles/k3s_server/templates/k3s.service.j2`: `--cluster-init` (first), `--token-file`, `--tls-san 10.10.20.20`, `--disable servicelb`, `--flannel-iface {{ k3s_nic }}`, `--secrets-encryption`, `--write-kubeconfig-mode 0600` | `ansible/roles/k3s_server/tasks/main.yml` |
 | Packages on Proxmox | `vlan`, `ifupdown2`, `chrony`, `prometheus-node-exporter` | `ansible/roles/proxmox_base/tasks/main.yml` |
-| Proxmox repo | no-subscription | `ansible/roles/proxmox_base/tasks/main.yml` |
+| Proxmox repo | no-subscription; PVE and Ceph enterprise repos removed | `ansible/roles/proxmox_base/tasks/main.yml` |
 
 ## Kubernetes: namespaces
 
 | Namespace | What runs there |
 |---|---|
-| `flux-system` | Flux controllers, HelmRepositories, GitRepository |
+| `flux-system` | Flux controllers, HelmRepositories, GitRepository, Prometheus Operator CRDs release |
 | `cert-manager` | cert-manager, lab CA (`lab-ca-secret`) |
 | `cnpg-system` | CloudNativePG operator |
 | `metallb-system` | MetalLB |
 | `keycloak` | Keycloak operator, `keycloak` instance, `keycloak-db` |
-| `monitoring` | Prometheus, Grafana, Alertmanager, Loki, Uptime Kuma, PVE exporter |
+| `monitoring` | Prometheus, Grafana, Alertmanager, Loki, Alloy, Uptime Kuma, PVE exporter |
 | `pamv2` | PAMv2 (chart release), `pamv2-pg` |
 
 ## Kubernetes: chart and image versions
@@ -77,14 +81,15 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Component | Version setting | Set in |
 |---|---|---|
 | cert-manager | chart `v1.21.3` | `gitops/infrastructure/controllers/cert-manager.yaml` |
-| CloudNativePG | chart `0.29.x` | `gitops/infrastructure/controllers/cnpg.yaml` |
-| MetalLB | chart `0.16.x` | `gitops/infrastructure/controllers/metallb.yaml` |
+| CloudNativePG | chart `0.29.2` | `gitops/infrastructure/controllers/cnpg.yaml` |
+| MetalLB | chart `0.16.2` | `gitops/infrastructure/controllers/metallb.yaml` |
 | Keycloak operator | `26.6.4` (vendored manifests) | `gitops/infrastructure/controllers/keycloak-operator/` |
-| kube-prometheus-stack | chart `87.x` | `gitops/monitoring/kube-prometheus-stack.yaml` |
-| Loki | chart `18.7.6` from `grafana-community` (Monolithic mode) | `gitops/monitoring/loki.yaml` |
+| Prometheus Operator CRDs | chart `prometheus-operator-crds` `30.0.1` (operator v0.92.1) | `gitops/infrastructure/controllers/prometheus-operator-crds.yaml` |
+| kube-prometheus-stack | chart `87.19.0` (`crds.enabled: false`) | `gitops/monitoring/kube-prometheus-stack.yaml` |
+| Loki | chart `18.7.6` from `grafana-community` (Monolithic mode, `singleBinary` 1 replica, caches off) | `gitops/monitoring/loki.yaml` |
+| Alloy | chart `1.16.0` from `grafana` (Alloy v1.22.0), 1 replica | `gitops/monitoring/alloy.yaml` |
 | PVE exporter | image `ghcr.io/prometheus-pve/prometheus-pve-exporter:3.12.0`, Deployment | `gitops/monitoring/pve-exporter.yaml` |
-| Uptime Kuma | `louislam/uptime-kuma:1` (major tag only) | `gitops/monitoring/uptime-kuma.yaml` |
-| Uptime Kuma | `louislam/uptime-kuma:1` | `gitops/monitoring/uptime-kuma.yaml` |
+| Uptime Kuma | `louislam/uptime-kuma:2.5.13` | `gitops/monitoring/uptime-kuma.yaml` |
 | PAMv2 | Git tag `v0.1.1`, image digest `sha256:dbed3b77…fd3d2f` | `gitops/apps/pam-v2/source.yaml`, `release.yaml` |
 | Keycloak | `k8s.keycloak.org/v2alpha1`, 2 instances | `gitops/apps/keycloak/keycloak.yaml` |
 | Postgres (Keycloak) | CNPG `keycloak-db`, 2 instances, 10 GB | `gitops/apps/keycloak/postgres.yaml` |
@@ -95,11 +100,12 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Setting | Value | Set in |
 |---|---|---|
 | Storage class | `local-path` (k3s built-in; kept enabled) | used by every PVC |
-| Ingress class | `traefik` | `gitops/monitoring/kube-prometheus-stack.yaml` |
-| Ingress IP | 10.10.30.30/32 (MetalLB pool `services`) | `gitops/infrastructure/configs/metallb-pool.yaml` |
+| Ingress class | `traefik` (Ingress for Grafana and Uptime Kuma; IngressRoute for Keycloak) | `kube-prometheus-stack.yaml`, `uptime-kuma.yaml`, `gitops/apps/keycloak/ingressroute.yaml` |
+| Ingress IP | 10.10.20.30/32 (MetalLB pool `services`, VLAN 20) | `gitops/infrastructure/configs/metallb-pool.yaml` |
 | Lab CA | ClusterIssuer `lab-ca`, cert `lab-ca-secret` | `gitops/infrastructure/configs/issuers.yaml` |
-| Keycloak TLS | secret `keycloak-tls`, DNS `keycloak.lab.local` | `gitops/apps/keycloak/certificate.yaml` |
-| Grafana TLS | secret `grafana-tls`, DNS `grafana.lab.local` | `gitops/monitoring/kube-prometheus-stack.yaml` |
+| Keycloak TLS | secret `keycloak-tls`, DNS `keycloak.lab.local`; Traefik re-encrypts to port 8443 and checks it against the lab CA (ServersTransport `keycloak`) | `gitops/apps/keycloak/certificate.yaml`, `ingressroute.yaml` |
+| Grafana TLS | secret `grafana-tls`, DNS `grafana.lab.local`; its `ca.crt` is mounted so Grafana trusts Keycloak | `gitops/monitoring/kube-prometheus-stack.yaml` |
+| Uptime Kuma TLS | secret `uptime-kuma-tls`, DNS `uptime.lab.local` | `gitops/monitoring/uptime-kuma.yaml` |
 
 ## Monitoring retention and sizes
 
@@ -109,6 +115,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Grafana | — | 5 GB PVC | `kube-prometheus-stack.yaml` |
 | Loki | 168 h (7 days) | 30 GB PVC, filesystem | `loki.yaml` |
 | Uptime Kuma | — | 2 GB PVC | `uptime-kuma.yaml` |
+| Scraping | every ServiceMonitor, PodMonitor, Probe and rule in the cluster (`*SelectorNilUsesHelmValues: false`) | — | `kube-prometheus-stack.yaml` |
 | Proxmox exporter user | `monitoring@pve`, token name `exporter` (inside the `pve-exporter-credentials` secret) | — | `secrets.example.yaml` (template) |
 
 ## Identity (Keycloak)
@@ -137,12 +144,13 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 
 | Setting | Value | Set in |
 |---|---|---|
-| Image | `pihole/pihole:latest` (pin a tag) | `dns/docker-compose.yml` |
-| Ports | 53 TCP/UDP, 80 | `dns/docker-compose.yml` |
+| Image | `pihole/pihole:2026.11.0` | `dns/docker-compose.yml` |
+| Network | macvlan: own LAN address `PIHOLE_IP` (DSM keeps 80/443 on the NAS) | `dns/docker-compose.yml`, NAS `.env` |
+| Web | `FTLCONF_webserver_port: 80r,443s` (80 redirects to HTTPS) | `dns/docker-compose.yml` |
 | Listening | `FTLCONF_dns_listeningMode: ALL` | `dns/docker-compose.yml` |
 | Timezone | `Europe/Madrid` | `dns/docker-compose.yml` |
 | Web password | `PIHOLE_PASSWORD` (NAS `.env`) | not in repo |
-| Records | `keycloak`, `grafana`, `prometheus`, `alertmanager`, `loki`, `uptime`, `pam` → 10.10.30.30; `pve01–03` → 10.10.10.11–13; `k3s` → 10.10.20.20; `macmini` → 10.10.30.50 | `dns/docker-compose.yml` |
+| Records | `keycloak`, `grafana`, `uptime` → 10.10.20.30; `pve01–03` → 10.10.10.11–13; `k3s` → 10.10.20.20; `macmini` → 10.10.30.50 | `dns/docker-compose.yml` |
 
 ## Mac mini
 

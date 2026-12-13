@@ -1,55 +1,67 @@
 # Gaps and open items
 
-Status after the latest fix pass. **Fixed** means the repo now handles it. **Open** means it needs your input or a live cluster to finish.
+Status after the December 2026 audit and fix pass. **Fixed** means the repo now handles it. **Open** means it needs your input, a live cluster, or work that isn't built yet.
 
 ## Fixed in the repo
 
-| # | Gap | What changed |
-|---|---|---|
-| 1 | Secrets not created | Encrypted per-app secret files (SOPS) with templates; the k3s token and keepalived password are in encrypted group vars |
-| 2 | `.sops.yaml` placeholder | Still a placeholder until you generate the age key (see open items) |
-| 4 | Flux ordering | Four Flux Kustomizations with `dependsOn`: controllers → configs → monitoring and apps |
-| 5 | Versions unverified | cert-manager `v1.21.3`, Loki `18.7.6` (community chart), PVE exporter image `3.12.0`, checkout `v5` |
-| 13 | Keycloak had no ingress | Still open (see below); the TLS certificate is in place |
-| 22 | API VIP not served | keepalived role holds `10.10.20.20` on VLAN 20, with an API health check |
-| 23 | Secrets only documented | Decryption wired on the monitoring and apps Kustomizations (`sops-age`); templates in each folder |
-| 24 | Pi-hole env vars unverified | `FTLCONF_webserver_api_password` and the `FTLCONF_<section>_<key>` format are confirmed by Pi-hole's docs. `FTLCONF_dns_hosts` isn't confirmed in the docs (see open items) |
-| 26 | CI warnings | `actions/checkout` moved to `v5`; yamllint skips the vendored Keycloak manifests |
-| — | Ansible safety | `proxmox_base` and `k3s_server` refuse placeholder values; `host_vars` example added |
-| — | Keycloak namespace order | The namespace is created with the operator, so it exists before anything else in `keycloak` |
+### Deploy blockers found by the audit
 
-## Security audit (latest pass)
+| Gap | What changed |
+|---|---|
+| The API VIP never came up: keepalived checked `/healthz`, which answers 401 because k3s turns anonymous auth off | The health check uses k3s's unauthenticated `/ping` |
+| Loki couldn't install: chart 18.7.6 rejected the values (`monolithic:` isn't a values key, the scalable targets defaulted to 3 replicas, no schema) | Values use `singleBinary`, zero scalable replicas and a TSDB v13 schema. Caches, gateway and canary are off (the chunks cache alone requested about 9.8 GiB) |
+| One template VMID 9000 "on each node" is impossible (VMIDs are cluster-wide; joining nodes must be empty; local disks can't be cloned across nodes) | One template per node (9001–9003, `template_vmids`), created after the cluster forms, with a plan-time check |
+| The ingress VIP 10.10.30.30 was on VLAN 30, where the k3s VMs have no NIC, so MetalLB couldn't answer for it | The VIP is 10.10.20.30 on VLAN 20; DNS records and docs follow |
+| The `monitoring` layer would stall: its ServiceMonitor needed CRDs that only a HelmRelease in the same layer installs | `prometheus-operator-crds` installs the CRDs in `infra-controllers`; kube-prometheus-stack has `crds.enabled: false` |
+| Ansible couldn't read SOPS files, and `.sops.yaml` had no rule for the file the docs said to encrypt | `ansible.cfg` enables the `community.sops` vars plugin (`requirements.yml`); secrets go in `group_vars/k3s_servers/secrets.sops.yaml` |
 
-Fixed: k3s binary downloaded with a pinned SHA-256; `--secrets-encryption` on; kubeconfig mode 0600; kubeconform download checked against the release CHECKSUMS; GitHub Actions pinned to commit SHAs with Dependabot; ECDSA leaf certificates and a 5-year lab CA; `keycloak-initial-admin` added (the Keycloak CR had no admin); pod `securityContext` on the exporter and Uptime Kuma; `.gitignore` covers `.env`, kubeconfigs and keys; the Proxmox token is no longer `--privsep 0`; `SECURITY.md` added.
+### Other fixes
 
-Still open (see `SECURITY.md` for the accepted risks):
-- Proxmox TLS: verification is on by default. Until each node has a lab-CA certificate, `pve_insecure` must be `true` and the exporter's `verify_ssl` `false`.
-- Pi-hole admin over HTTP; Ollama with no auth; PAMv2 `sslmode=require`; VRRP PASS auth.
-- Uptime Kuma 2.x is a fresh install here; its v1-to-v2 migration notes don't apply.
+| Gap | What changed |
+|---|---|
+| The PVE exporter and PAMv2 ServiceMonitors had no `release` label, so Prometheus ignored them | Prometheus selects every ServiceMonitor, PodMonitor, Probe and rule |
+| The Keycloak operator created an NGINX-style Ingress by default | Off; a Traefik IngressRoute re-encrypts to Keycloak and checks its certificate against the lab CA |
+| Pi-hole served the admin UI over HTTP on port 80 (`80o`), and DSM already uses 80/443 on the NAS | `80r,443s` (port 80 redirects); Pi-hole gets its own LAN address on a macvlan network |
+| No logs reached Loki, and Grafana had no Loki datasource | Alloy ships pod logs; Grafana provisions a Loki datasource |
+| Grafana didn't trust the lab CA for Keycloak sign-in | The lab CA (`ca.crt` from `grafana-tls`) is mounted and set as `tls_client_ca`; `dns_servers` lets the VMs use the Pi-hole |
+| Flux wouldn't manage itself: the bootstrap path had a `kustomization.yaml` without `flux-system/` | That file is removed, so Flux generates one that includes `flux-system/` |
+| `--flannel-iface eth0` was hard-coded | Uses `k3s_nic` |
+| The VRRP firewall rules were lost on reboot | A script and `vrrp-firewall.service` reapply them at boot |
+| `keepalived.conf` (holds the VRRP password) was world-readable | Mode 0600 |
+| `/etc/network/interfaces` dropped `source /etc/network/interfaces.d/*` (Proxmox SDN) | Kept |
+| The PVE 9 Ceph enterprise repo made `apt update` fail without a subscription | The PVE and Ceph enterprise repos are removed (deb822 and legacy files) |
+| 4 GB VMs were too small for the stack | 6 GB per k3s VM (16 GB nodes) |
+| DNS names pointed at the ingress with nothing behind them | Uptime Kuma has an Ingress; the Prometheus, Alertmanager, Loki and PAM names are removed (no login, or no ingress yet) |
+| Chart ranges (`0.16.x`, `0.29.x`, `87.x`) | Exact pins: MetalLB 0.16.2, CloudNativePG 0.29.2, kube-prometheus-stack 87.19.0 |
+| CI skipped 33 of 61 resources and never rendered the Helm charts | CI checks CRDs against the community schema catalog, renders every HelmRelease with its values, and adds Ansible syntax, compose, actionlint and gitleaks checks |
+| Docs: two "step 5"s, "8+ characters" (it's exactly 8), encrypted group vars claimed to exist | Corrected |
+
+### Checked against upstream (no change needed)
+
+- Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 18.7.6.
+- `dns.hosts` is a real Pi-hole FTL setting, so `FTLCONF_dns_hosts` follows the `FTLCONF_<section>_<key>` rule.
+- Image tags exist: `pihole/pihole:2026.11.0`, `louislam/uptime-kuma:2.5.13`, `prometheus-pve-exporter:3.12.0`, and the PAMv2 digest.
+- The k3s SHA-256 matches the release's `sha256sum-amd64.txt`. The action SHAs match their tags.
 
 ## Open
 
 Needs you:
 1. **Hardware facts:** disk sizes on the S12 and S13 Pro, and the NIC name on each node (`host_vars/<node>.yml`).
 2. **Age key:** generate it, put the public key in `.sops.yaml`, create the `sops-age` secret in `flux-system`.
-3. **Secrets:** encrypt `monitoring/secrets.sops.yaml` and `apps/pam-v2/secrets.sops.yaml`, then list them in their kustomizations. Keycloak client secrets go in the Grafana and PAM files.
-4. **NAS:** a static address for Pi-hole (`PIHOLE_IP`), and the Pi-hole password in the NAS `.env`.
+3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. Keycloak client secrets go in the Grafana and PAM files.
+4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars`.
 5. **UPS:** losing two Proxmox nodes loses quorum.
 
-Needs a live cluster or a check against upstream:
-6. **Flux not bootstrapped.** Nothing has reconciled. The dependsOn order and the CRD waits are untested.
-7. **Loki repo URL** `https://grafana-community.github.io/helm-charts`: not checked against the chart index.
-8. **PVE exporter config:** the `--config.file` path, the port 9221, and the ServiceMonitor `params` are from memory. Check the exporter's README.
-9. **Pi-hole `FTLCONF_dns_hosts`:** not in Pi-hole's docs. Confirm the records load after the first deploy; if not, add the records in the web UI.
-10. **Pi-hole image** `latest`: find a full tag on Docker Hub and pin it.
-11. **Uptime Kuma** `:1`: pin a full tag.
-12. **`setup-opentofu@v1`:** the Node 20 warning remains. Check the action's releases for a Node 24 version.
-13. **Keycloak ingress:** the service is HTTPS, so it needs a Traefik ServersTransport before `keycloak.lab.local` can route to it.
-14. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted.
+Needs a live cluster:
+6. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
+7. **PVE exporter:** the config path, port 9221 and the ServiceMonitor `params` match the exporter's defaults; confirm the scrape works.
+8. **`setup-opentofu@v1`:** the Node 20 warning remains. Check the action's releases for a Node 24 version.
+9. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted (a chart change in PAMv2).
+10. **Upgrades:** kube-prometheus-stack 96.x, Loki 22.x, CloudNativePG chart 0.30 and k3s v1.36.7 are out. Move kube-prometheus-stack and `prometheus-operator-crds` together.
 
 Not built:
-15. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
-16. **Terraform state is local.** A remote backend is needed before sharing the repo.
-17. **Proxmox HA:** not configured, so VMs don't move when a node fails.
-18. **Alert rules and receivers** for Alertmanager.
-19. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
+11. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
+12. **OpenTofu state is local.** A remote backend is needed before sharing the repo.
+13. **Proxmox HA:** not configured, so VMs don't move when a node fails.
+14. **Alert rules and receivers** for Alertmanager.
+15. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).

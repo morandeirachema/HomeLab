@@ -4,6 +4,7 @@ resources:
   - namespace.yaml
   - kube-prometheus-stack.yaml
   - loki.yaml
+  - alloy.yaml
   - uptime-kuma.yaml
   - pve-exporter.yaml
   # - secrets.sops.yaml   # add after encrypting monitoring/secrets.example.yaml

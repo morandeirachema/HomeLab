@@ -13,7 +13,7 @@ spec:
   chart:
     spec:
       chart: cloudnative-pg
-      version: "0.29.x" # operator 1.30.x line; pin exact
+      version: "0.29.2" # pinned; newest in the 0.29 line
       sourceRef:
         kind: HelmRepository
         name: cnpg

@@ -1,0 +1,4 @@
+# Install with: ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: community.sops
+    version: 2.5.2 # SOPS vars plugin for the encrypted group_vars

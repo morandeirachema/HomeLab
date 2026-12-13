@@ -1,6 +1,0 @@
-# k3s and VIP settings for the three k3s servers.
-# Set these in a SOPS-encrypted file before running the roles (see docs/Bootstrap-and-deploy.md).
-# k3s_server_token: set in the SOPS file. The k3s role refuses to run with CHANGE_ME.
-# keepalived_auth_pass: set in the SOPS file (8+ characters). The keepalived role refuses CHANGE_ME.
-k3s_nic: eth0
-keepalived_auth_pass: CHANGE_ME # exactly 8 characters (keepalived ignores anything longer)

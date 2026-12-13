@@ -3,36 +3,49 @@
     that:
       - keepalived_auth_pass != 'CHANGE_ME'
       - keepalived_auth_pass | length == 8
-    fail_msg: Set keepalived_auth_pass (SOPS-encrypted group_vars) before running this role.
+    fail_msg: Set keepalived_auth_pass (exactly 8 characters) in the SOPS-encrypted group_vars.
   run_once: true
 
-- name: Install keepalived and curl (health check)
+- name: Install keepalived, curl (health check) and iptables
   ansible.builtin.apt:
-    name: [keepalived, curl]
+    name: [keepalived, curl, iptables]
     state: present
     update_cache: true
 
-- name: Allow VRRP (protocol 112) only from the other k3s servers
-  ansible.builtin.iptables:
-    chain: INPUT
-    protocol: vrrp
-    source: "{{ hostvars[item].ansible_host }}"
-    jump: ACCEPT
-    comment: vrrp-peer
-  loop: "{{ groups['k3s_servers'] | difference([inventory_hostname]) }}"
+# The rules live in a script run by a systemd unit at boot, so they survive a reboot
+# without saving the whole ruleset (which would also capture k3s's own chains).
+- name: Install the VRRP firewall script (VRRP only from the other k3s servers)
+  ansible.builtin.template:
+    src: vrrp-firewall.sh.j2
+    dest: /usr/local/sbin/vrrp-firewall
+    owner: root
+    group: root
+    mode: "0750"
+  notify: Apply VRRP firewall
 
-- name: Drop VRRP from any other source
-  ansible.builtin.iptables:
-    chain: INPUT
-    protocol: vrrp
-    jump: DROP
-    comment: vrrp-drop-others
+- name: Install the VRRP firewall unit
+  ansible.builtin.template:
+    src: vrrp-firewall.service.j2
+    dest: /etc/systemd/system/vrrp-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply VRRP firewall
 
-- name: Deploy keepalived configuration
+- name: Enable and start the VRRP firewall
+  ansible.builtin.systemd:
+    name: vrrp-firewall
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Deploy keepalived configuration (holds the VRRP password, so root only)
   ansible.builtin.template:
     src: keepalived.conf.j2
     dest: /etc/keepalived/keepalived.conf
-    mode: "0644"
+    owner: root
+    group: root
+    mode: "0600"
     validate: keepalived -t -f %s
   notify: Restart keepalived
 

@@ -1,4 +1,6 @@
 # Flux Kustomizations for the lab. Order: controllers, then configs, then monitoring and apps.
+# This folder has no kustomization.yaml on purpose: Flux generates one that also includes the
+# flux-system/ folder written by `flux bootstrap`, so Flux keeps managing its own components.
 # Encrypted secrets are decrypted with the sops-age secret in flux-system (created once by hand).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Managed by Ansible. Allows VRRP (IP protocol 112) only from the other k3s servers.
+# Run at boot by vrrp-firewall.service, before keepalived. Safe to run again:
+# the VRRP-PEERS chain is rebuilt each time.
+set -eu
+iptables -w -N VRRP-PEERS 2>/dev/null || true
+iptables -w -F VRRP-PEERS
+{% for peer in groups['k3s_servers'] | difference([inventory_hostname]) %}
+iptables -w -A VRRP-PEERS -s {{ hostvars[peer].ansible_host }} -j ACCEPT
+{% endfor %}
+iptables -w -A VRRP-PEERS -j DROP
+iptables -w -C INPUT -p 112 -j VRRP-PEERS 2>/dev/null || iptables -w -I INPUT -p 112 -j VRRP-PEERS

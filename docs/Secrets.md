@@ -7,14 +7,14 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 | Secret | Created by | Stored in | Read by |
 |---|---|---|---|
 | Proxmox API token | `pveum` on the node | `tofu/terraform.tfvars` (git-ignored) | OpenTofu |
-| k3s token, keepalived password | you | SOPS file under `ansible/group_vars/k3s_servers/` (encrypted) | Ansible roles |
+| k3s token, keepalived password | you | `ansible/group_vars/k3s_servers/secrets.sops.yaml` (encrypted; template `secrets.sops.yaml.example`) | Ansible, through the `community.sops` vars plugin |
 | `lan_nic` per Proxmox host | you | `ansible/host_vars/<node>.yml` (plain; not secret) | `proxmox_base` |
 | age private key | `age-keygen` | `~/.config/sops/age/keys.txt` on the laptop; copied to the cluster as `sops-age` | SOPS, Flux |
 | `grafana-admin`, `grafana-oauth`, `pve-exporter-credentials` | you | `gitops/monitoring/secrets.sops.yaml` (encrypted) | Grafana, PVE exporter |
 | `pam-secrets` (PAMv2 keys and DB URL) | you | `gitops/apps/pam-v2/secrets.sops.yaml` (encrypted) | PAMv2 chart |
 | `keycloak-initial-admin` (first Keycloak admin) | you | `gitops/apps/keycloak/secrets.sops.yaml` (encrypted) | Keycloak operator |
 | `keycloak-db-app`, `pamv2-pg-app` | CloudNativePG | cluster only (generated) | Keycloak, PAMv2 |
-| `keycloak-tls`, `grafana-tls`, `lab-ca-secret` | cert-manager | cluster only (generated) | ingress, Keycloak |
+| `keycloak-tls`, `grafana-tls`, `uptime-kuma-tls`, `lab-ca-secret` | cert-manager | cluster only (generated) | ingress, Keycloak, Traefik (lab CA for the Keycloak backend), Grafana (lab CA) |
 | Keycloak client secrets | Keycloak | copied into the SOPS files above | Grafana, Proxmox |
 | `PIHOLE_PASSWORD` | you | NAS project `.env` | Pi-hole |
 
@@ -28,7 +28,16 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
      --from-file=age.agekey=$HOME/.config/sops/age/keys.txt
    ```
 
-3. Encrypt the Ansible group vars that hold the k3s token and keepalived password, and use the same key for the Ansible run.
+3. Create the Ansible secrets and install the SOPS vars plugin:
+
+   ```bash
+   cp ansible/group_vars/k3s_servers/secrets.sops.yaml.example ansible/group_vars/k3s_servers/secrets.sops.yaml
+   # edit: k3s token (openssl rand -hex 32) and keepalived password (exactly 8 characters)
+   sops --encrypt --in-place ansible/group_vars/k3s_servers/secrets.sops.yaml
+   cd ansible && ansible-galaxy collection install -r requirements.yml
+   ```
+
+   `ansible/ansible.cfg` enables the `community.sops.sops` vars plugin, which decrypts the file at run time with your age key. Run Ansible from the `ansible/` folder so it reads that config.
 
 ## Adding an app secret
 
@@ -41,7 +50,7 @@ sops --encrypt --in-place gitops/monitoring/secrets.sops.yaml
 # then add the file to gitops/monitoring/kustomization.yaml, commit and push
 ```
 
-Do the same for `gitops/apps/pam-v2/`. Keep the encrypted file and delete the plain copy.
+Do the same for `gitops/apps/pam-v2/` and `gitops/apps/keycloak/`. Keep the encrypted file and delete the plain copy. For files under `gitops/`, `.sops.yaml` encrypts only `data` and `stringData`, so Flux and reviewers can still read the metadata.
 
 ## Rules
 

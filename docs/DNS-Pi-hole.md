@@ -8,7 +8,8 @@ Pi-hole v6 runs in Docker on the Synology NAS. It serves DNS for the LAN, blocks
 
 - `TZ`, the web API password (from the NAS project's `.env`), and `FTLCONF_dns_listeningMode: ALL`.
 - `FTLCONF_dns_hosts`: the local records, separated by `;`.
-- Ports 53 (TCP and UDP) and 80. Data lives in `./etc-pihole`.
+- `FTLCONF_webserver_port: 80r,443s`: the admin UI is HTTPS only; port 80 redirects.
+- A macvlan network: Pi-hole has its own LAN address (`PIHOLE_IP`), because DSM already uses ports 80 and 443 on the NAS. Data lives in `./etc-pihole`.
 
 Pi-hole v6 regenerates `custom.list` from its config, so records placed there don't persist. Change the records in the compose file, or in the web UI under Local DNS > DNS Records.
 
@@ -16,25 +17,25 @@ Pi-hole v6 regenerates `custom.list` from its config, so records placed there do
 
 | Name | Address | Points at |
 |---|---|---|
-| `keycloak`, `grafana`, `prometheus`, `alertmanager`, `loki`, `uptime`, `pam`.lab.local | 10.10.30.30 | MetalLB ingress VIP |
+| `keycloak`, `grafana`, `uptime`.lab.local | 10.10.20.30 | MetalLB ingress VIP (VLAN 20) |
 | `pve01`, `pve02`, `pve03`.lab.local | 10.10.10.11–13 | Proxmox nodes |
 | `k3s`.lab.local | 10.10.20.20 | Kubernetes API VIP |
 | `macmini`.lab.local | 10.10.30.50 | Mac mini |
 
-The ingress names only answer once MetalLB and Traefik are running.
+The ingress names only answer once MetalLB and Traefik are running. Prometheus, Alertmanager and Loki have no login, so they have no DNS name.
 
 ## Network rules
 
-- Make the NAS's address static (not yet decided, `PIHOLE_IP`).
+- Choose Pi-hole's own address (`PIHOLE_IP`, not yet decided), outside the DHCP range. The NAS itself can't reach it (a macvlan limit); every other device can.
 - In the router's DHCP settings, set the Pi-hole as the only LAN DNS server. Keep a fallback DNS server in case the NAS is down.
 - Allow TCP and UDP 53 from VLANs 10, 20, 30 and 40 to the Pi-hole only. Block other DNS.
 
 ## Setup on the NAS
 
 1. Create a Container Manager project from `dns/docker-compose.yml`.
-2. Add `PIHOLE_PASSWORD=...` to the project's `.env`.
-3. Pin the image tag (the file uses `latest`).
-4. Start the project, then check `dig @<NAS-IP> keycloak.lab.local`.
+2. Add `PIHOLE_PASSWORD`, `PIHOLE_IP`, `LAN_SUBNET`, `LAN_GATEWAY` and `NAS_PARENT_IF` to the project's `.env` (see `dns/README.md`).
+3. Start the project, then check `dig @<PIHOLE_IP> keycloak.lab.local` and that `http://<PIHOLE_IP>/admin` redirects to HTTPS.
+4. Set `dns_servers = ["<PIHOLE_IP>"]` in `tofu/terraform.tfvars`, so the k3s VMs resolve `lab.local`.
 
 ## Limits
 
