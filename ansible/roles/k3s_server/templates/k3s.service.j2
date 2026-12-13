@@ -16,7 +16,7 @@ ExecStart=/usr/local/bin/k3s server \
   --token-file /etc/rancher/k3s/token \
   --tls-san {{ k3s_vip }} \
   --disable servicelb \
-  --flannel-iface eth0 \
+  --flannel-iface {{ k3s_nic }} \
   --secrets-encryption \
   --write-kubeconfig-mode 0600
 KillMode=process

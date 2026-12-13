@@ -2,3 +2,9 @@
   ansible.builtin.service:
     name: keepalived
     state: restarted
+
+- name: Apply VRRP firewall
+  ansible.builtin.systemd:
+    name: vrrp-firewall
+    state: restarted
+    daemon_reload: true

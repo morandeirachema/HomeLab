@@ -23,3 +23,6 @@ spec:
     tlsSecret: keycloak-tls # issued by cert-manager
   proxy:
     headers: xforwarded
+  # The operator's default Ingress assumes NGINX. Traefik routes instead (ingressroute.yaml).
+  ingress:
+    enabled: false

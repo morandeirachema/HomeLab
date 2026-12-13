@@ -1,5 +1,9 @@
+# SOPS rules, first match wins. Replace REPLACE_WITH_AGE_PUBLIC_KEY with your age public key.
 creation_rules:
-  - path_regex: .*\.sops\.yaml$
+  # Kubernetes Secrets for Flux: encrypt only the values, so kind and metadata stay readable.
+  - path_regex: gitops/.*\.sops\.yaml$
+    encrypted_regex: ^(data|stringData)$
     age: REPLACE_WITH_AGE_PUBLIC_KEY
-  - path_regex: gitops/.*secret.*\.yaml$
+  # Everything else, such as ansible/group_vars/k3s_servers/secrets.sops.yaml: encrypt every value.
+  - path_regex: \.sops\.yaml$
     age: REPLACE_WITH_AGE_PUBLIC_KEY

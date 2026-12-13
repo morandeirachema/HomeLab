@@ -1,0 +1,3 @@
+# Put the real password in ansible/group_vars/k3s_servers/secrets.sops.yaml (SOPS-encrypted).
+# Exactly 8 characters: VRRP PASS authentication ignores anything longer.
+keepalived_auth_pass: CHANGE_ME

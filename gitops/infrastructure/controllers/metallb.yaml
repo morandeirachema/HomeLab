@@ -1,5 +1,5 @@
 # MetalLB (Layer 2) gives Traefik a LoadBalancer IP. k3s servicelb is disabled.
-# The pool is one address on VLAN 30; keep it outside the router's DHCP range.
+# The pool is one address on VLAN 20 (10.10.20.30), where the k3s nodes are; keep it outside the DHCP range.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -17,7 +17,7 @@ spec:
   chart:
     spec:
       chart: metallb
-      version: "0.16.x"
+      version: "0.16.2" # pinned; newest in the 0.16 line
       sourceRef:
         kind: HelmRepository
         name: metallb

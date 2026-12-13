@@ -1,26 +1,34 @@
 # Pi-hole v6 on the Synology NAS (Container Manager > Project). Records come from FTLCONF_dns_hosts.
 # Pi-hole v6 regenerates custom.list from its config, so edit records here (or in the web UI), not in custom.list.
+#
+# Pi-hole gets its own LAN address (macvlan), because DSM already uses ports 80 and 443 on the NAS.
+# Set these in the project .env next to this file (never committed):
+#   PIHOLE_PASSWORD  admin password
+#   PIHOLE_IP        Pi-hole's own address, outside the DHCP range (clients use it as their DNS server)
+#   LAN_SUBNET       the NAS LAN, e.g. 192.168.1.0/24
+#   LAN_GATEWAY      the router on that LAN
+#   NAS_PARENT_IF    the NAS interface: eth0, or ovs_eth0 when Open vSwitch is on
+# With macvlan the NAS itself can't reach PIHOLE_IP (other devices can); see dns/README.md.
 services:
   pihole:
-    image: pihole/pihole:2026.11.0 # latest stable tag found on Docker Hub
+    image: pihole/pihole:2026.11.0 # pinned; tag checked on Docker Hub
     container_name: pihole
+    hostname: pihole
     restart: unless-stopped
     environment:
       TZ: Europe/Madrid
-      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD} # set in the NAS project .env, not here
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD:?set PIHOLE_PASSWORD in .env}
       FTLCONF_dns_listeningMode: ALL
-      # Admin UI over HTTPS only. Needs the PEM file in ./tls (see dns/README.md).
-      FTLCONF_webserver_port: "443s,80o"
+      # Admin UI over HTTPS only: port 80 just redirects to 443. Needs the PEM file in ./tls (see dns/README.md).
+      FTLCONF_webserver_port: "80r,443s"
       FTLCONF_webserver_tls_cert: /etc/pihole/tls/pihole.pem
-      # One entry per record, separated by ';'. Ingress names point at the MetalLB VIP 10.10.30.30.
+      # One entry per record, separated by ';'. Ingress names point at the MetalLB VIP 10.10.20.30.
+      # Only names with an Ingress are listed: Prometheus, Alertmanager and Loki have no login,
+      # so they stay inside the cluster (use Grafana or kubectl port-forward).
       FTLCONF_dns_hosts: >-
-        10.10.30.30 keycloak.lab.local;
-        10.10.30.30 grafana.lab.local;
-        10.10.30.30 prometheus.lab.local;
-        10.10.30.30 alertmanager.lab.local;
-        10.10.30.30 loki.lab.local;
-        10.10.30.30 uptime.lab.local;
-        10.10.30.30 pam.lab.local;
+        10.10.20.30 keycloak.lab.local;
+        10.10.20.30 grafana.lab.local;
+        10.10.20.30 uptime.lab.local;
         10.10.10.11 pve01.lab.local;
         10.10.10.12 pve02.lab.local;
         10.10.10.13 pve03.lab.local;
@@ -29,8 +37,16 @@ services:
     volumes:
       - ./etc-pihole:/etc/pihole
       - ./tls:/etc/pihole/tls:ro
-    ports:
-      - "53:53/tcp"
-      - "53:53/udp"
-      - "443:443/tcp"
-      - "80:80/tcp"
+    networks:
+      lan:
+        ipv4_address: ${PIHOLE_IP:?set PIHOLE_IP in .env}
+
+networks:
+  lan:
+    driver: macvlan
+    driver_opts:
+      parent: ${NAS_PARENT_IF:-eth0}
+    ipam:
+      config:
+        - subnet: ${LAN_SUBNET:?set LAN_SUBNET in .env}
+          gateway: ${LAN_GATEWAY:?set LAN_GATEWAY in .env}

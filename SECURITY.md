@@ -11,16 +11,19 @@ Open a private security advisory on GitHub (Security tab > Report a vulnerabilit
 - Secrets are SOPS-encrypted with age. No plain-text secret is committed. See [docs/Secrets.md](docs/Secrets.md).
 - Lab names use TLS from a lab CA (ECDSA P-256). Leaf certificates last 90 days by default; the CA lasts 5 years.
 - k3s encrypts Secrets at rest (`--secrets-encryption`). The kubeconfig is mode 0600.
-- Container images are pinned by digest where the upstream provides one (PAMv2). Other images need tags; see the open items.
+- Container images are pinned by digest where the upstream provides one (PAMv2), and by full version tag otherwise. Helm charts are pinned to exact versions.
 - GitHub Actions are pinned to commit SHAs, and Dependabot proposes updates.
+- Prometheus, Alertmanager and Loki have no login, so they are not published on the LAN (no Ingress, no DNS name).
 - The Proxmox API is verified by default (`pve_insecure = false`). This needs the lab CA on each Proxmox node first, see docs/Bootstrap-and-deploy.md.
 - The k3s binary is downloaded from its release and checked against the pinned SHA-256. No install script is run.
+- Ansible secrets are SOPS-encrypted and decrypted only at run time (`community.sops` vars plugin). `keepalived.conf`, which holds the VRRP password, is mode 0600.
+- CI scans the repo for committed secrets (gitleaks).
 
 ## Known accepted risks
 
-- Pi-hole admin is HTTPS on port 443 with the lab CA. Confirm on the first deploy that HTTP is off.
+- Pi-hole admin is HTTPS on port 443 with the lab CA; port 80 only redirects to HTTPS (`80r,443s`). Confirm the redirect on the first deploy.
 - Ollama listens on localhost only, so the LAN can't reach it. Remote use goes through an SSH tunnel.
-- VRRP (keepalived) uses PASS authentication: plaintext, exactly 8 characters. Only the three k3s servers may send VRRP (iptables on each node). This reduces the risk; it doesn't remove it.
+- VRRP (keepalived) uses PASS authentication: plaintext, exactly 8 characters. Only the three k3s servers may send VRRP (iptables on each node, reapplied at boot by `vrrp-firewall.service`). This reduces the risk; it doesn't remove it.
 - PAMv2's database URL uses `sslmode=require`, not `verify-full`. The chart can't mount the database CA, so `verify-full` needs a chart change in the PAMv2 repo. Traffic stays inside the cluster behind a NetworkPolicy.
 
 ## Don't

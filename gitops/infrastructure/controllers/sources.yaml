@@ -14,7 +14,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
-  url: https://grafana-community.github.io/helm-charts # verify this URL before first reconcile
+  url: https://grafana-community.github.io/helm-charts # checked: serves the loki chart
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
@@ -42,3 +42,12 @@ metadata:
 spec:
   interval: 1h
   url: https://metallb.github.io/metallb
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: grafana
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://grafana.github.io/helm-charts # Grafana Alloy (log collector)
