@@ -1,0 +1,109 @@
+# Lab alert rules on top of the kube-prometheus-stack defaults (nodes, pods, storage, etcd, Prometheus).
+# Sources: the PVE exporter (pve_*), cert-manager (certmanager_*) and kube-state-metrics' Flux
+# custom resource metrics (gotk_resource_info, configured in kube-prometheus-stack.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: lab-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: proxmox
+      rules:
+        - alert: ProxmoxExporterDown
+          # The exporter asks pve01 for the whole cluster; if pve01 or the exporter is down, every
+          # other Proxmox alert goes quiet, so this one matters.
+          expr: up{job="pve-exporter"} == 0 or absent(up{job="pve-exporter"})
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The Proxmox exporter can't scrape the cluster
+            description: Proxmox metrics are missing, so the other Proxmox alerts can't fire. Check pve01 and the pve-exporter pod.
+        - alert: ProxmoxClusterNotQuorate
+          expr: pve_up{id=~"cluster/.*"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: The Proxmox cluster has lost quorum
+            description: "{{ $labels.id }} isn't quorate. Guests keep running, but nothing can be started, changed or migrated."
+        - alert: ProxmoxNodeOffline
+          expr: pve_up{id=~"node/.*"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: A Proxmox node is offline
+            description: "{{ $labels.id }} is offline in the cluster status. Losing a second node loses quorum."
+        - alert: ProxmoxK3sVMNotRunning
+          expr: (pve_up{id=~"qemu/.*"} == 0) and on (id) pve_guest_info{tags=~"(.*;)?k3s(;.*)?", template!="1"}
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: A k3s VM is not running
+            description: "{{ $labels.id }} is stopped. The control plane survives one missing server, not two."
+        - alert: ProxmoxStorageUnavailable
+          expr: pve_up{id=~"storage/.*"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: A Proxmox storage is unavailable
+            description: "{{ $labels.id }} isn't available."
+        - alert: ProxmoxStorageFilling
+          expr: pve_disk_usage_bytes{id=~"storage/.*"} / pve_disk_size_bytes{id=~"storage/.*"} > 0.85
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: A Proxmox storage is over 85% full
+            description: "{{ $labels.id }} is {{ $value | humanizePercentage }} full."
+        - alert: ProxmoxStorageAlmostFull
+          expr: pve_disk_usage_bytes{id=~"storage/.*"} / pve_disk_size_bytes{id=~"storage/.*"} > 0.95
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: A Proxmox storage is over 95% full
+            description: "{{ $labels.id }} is {{ $value | humanizePercentage }} full. Thin-provisioned VM disks stop when it fills."
+
+    - name: certificates
+      rules:
+        - alert: CertificateExpiringSoon
+          # cert-manager renews at two thirds of the lifetime, so 14 days left means renewal is failing.
+          expr: certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: A certificate expires in less than 14 days
+            description: "{{ $labels.namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }} and hasn't been renewed."
+        - alert: CertificateNotReady
+          expr: certmanager_certificate_ready_status{condition="False"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: A certificate isn't ready
+            description: "cert-manager can't issue {{ $labels.namespace }}/{{ $labels.name }}. Check: kubectl describe certificate -n {{ $labels.namespace }} {{ $labels.name }}"
+
+    - name: flux
+      rules:
+        - alert: FluxReconciliationFailure
+          expr: max by (exported_namespace, name, customresource_kind) (gotk_resource_info{ready="False"}) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: A Flux resource is failing to reconcile
+            description: "{{ $labels.customresource_kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} isn't ready. Check: flux get all -A"
+        - alert: FluxResourceSuspended
+          expr: max by (exported_namespace, name, customresource_kind) (gotk_resource_info{suspended="true"}) > 0
+          for: 24h
+          labels:
+            severity: info
+          annotations:
+            summary: A Flux resource has been suspended for a day
+            description: "{{ $labels.customresource_kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} is suspended, so Git changes don't reach it."

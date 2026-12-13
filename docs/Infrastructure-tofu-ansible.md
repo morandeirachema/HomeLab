@@ -63,7 +63,7 @@ tofu apply
 
 - Asserts that the token isn't `CHANGE_ME` and is at least 32 characters.
 - Downloads the pinned k3s binary with `get_url` and checks its SHA-256. No install script runs; the role writes its own systemd unit.
-- Flags: `--cluster-init` (first server), `--tls-san` (the API VIP), `--disable servicelb` (MetalLB replaces it), `--flannel-iface {{ k3s_nic }}`.
+- Flags: `--cluster-init` (first server), `--tls-san` (the API VIP), `--disable servicelb` (MetalLB replaces it), `--flannel-iface {{ k3s_nic }}`, `--etcd-expose-metrics` (etcd metrics on the node IP, port 2381, for Prometheus).
 - Local-path storage stays on. Don't add `--disable local-storage`, because the apps need it.
 - The version is set in `roles/k3s_server/defaults/main.yml`.
 

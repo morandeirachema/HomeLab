@@ -17,15 +17,15 @@ gitops/
 ├─ infrastructure/
 │  ├─ controllers/                installs operators and CRDs
 │  │  ├─ sources.yaml             HelmRepositories: prometheus-community, grafana-community, grafana, cnpg, jetstack, metallb
-│  │  ├─ prometheus-operator-crds.yaml  ServiceMonitor and other Prometheus CRDs, chart 30.0.1
+│  │  ├─ prometheus-operator-crds.yaml  ServiceMonitor and other Prometheus CRDs, chart 33.0.2
 │  │  ├─ cert-manager.yaml        cert-manager v1.21.3 (CRDs on)
-│  │  ├─ cnpg.yaml                CloudNativePG operator, chart 0.29.2
+│  │  ├─ cnpg.yaml                CloudNativePG operator, chart 0.30.0
 │  │  ├─ metallb.yaml             MetalLB controller, chart 0.16.2
 │  │  └─ keycloak-operator/       Keycloak 26.6.4 operator, vendored (namespace, CRDs, RBAC, deployment)
 │  └─ configs/                    needs the CRDs above
 │     ├─ issuers.yaml             lab CA: selfsigned → lab-ca Certificate → lab-ca ClusterIssuer
 │     └─ metallb-pool.yaml        IPAddressPool 10.10.20.30/32 and L2Advertisement
-├─ monitoring/                    kube-prometheus-stack, Loki (community chart), Alloy, Uptime Kuma, PVE exporter
+├─ monitoring/                    kube-prometheus-stack, alert rules, Loki (community chart), Alloy, Uptime Kuma, PVE exporter
 └─ apps/                          Keycloak, PAM v2 (each folder has its own secrets.example.yaml template)
 ```
 

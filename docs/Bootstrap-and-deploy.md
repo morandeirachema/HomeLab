@@ -21,7 +21,7 @@ OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. Install them yours
 1. Generate an age key: `age-keygen -o ~/.config/sops/age/keys.txt`. Put the public key in `.sops.yaml` in place of `REPLACE_WITH_AGE_PUBLIC_KEY`.
 2. Create `tofu/terraform.tfvars` (git-ignored) from the example, with the API token, your SSH public key, and the Pi-hole address in `dns_servers` once it is set.
 3. Generate the k3s token (`openssl rand -hex 32`) and the keepalived password (exactly 8 characters). Copy `ansible/group_vars/k3s_servers/secrets.sops.yaml.example` to `secrets.sops.yaml` in the same folder, put both values in it, and encrypt it with `sops --encrypt --in-place`. Install the vars plugin with `cd ansible && ansible-galaxy collection install -r requirements.yml`. The roles refuse to run with the placeholders.
-4. Create the cluster decryption secret from the age key (see [Secrets](Secrets.md)).
+4. The cluster decryption secret (`sops-age`) needs the cluster, so it's created in step 5.
 
 ## 3. VMs
 
@@ -41,11 +41,23 @@ cd ansible   # ansible.cfg here enables the SOPS vars plugin
 ansible-playbook site.yml
 ```
 
-`proxmox_base` configures the Proxmox hosts. For each k3s server, `keepalived` takes the API VIP `10.10.20.20`, then `k3s_server` installs k3s, one host at a time, with embedded etcd.
+`proxmox_base` configures the Proxmox hosts. For each k3s server, `keepalived` takes the API VIP `10.10.20.20`, then `k3s_server` installs k3s, one host at a time, with embedded etcd. Each server must be Ready before the next one starts.
+
+To upgrade k3s later, change `k3s_server_version` and `k3s_server_binary_sha256` in `ansible/roles/k3s_server/defaults/main.yml` and rerun the playbook: each server restarts on the new binary and the play waits for it to be Ready before the next, so etcd keeps quorum.
 
 Get the kubeconfig from k3s-1 (`/etc/rancher/k3s/k3s.yaml`), point it at the API VIP `10.10.20.20`, and check `kubectl get nodes`.
 
 ## 5. GitOps
+
+Create the decryption secret first, in the namespace bootstrap will use, so the `monitoring` and `apps` layers can decrypt from their first reconcile:
+
+```bash
+kubectl create namespace flux-system
+kubectl -n flux-system create secret generic sops-age \
+  --from-file=age.agekey=$HOME/.config/sops/age/keys.txt
+```
+
+Then bootstrap:
 
 ```bash
 flux bootstrap github \
@@ -62,7 +74,7 @@ Each layer waits for the one before it. CRDs (cert-manager, CloudNativePG, Metal
 
 ## 6. App secrets
 
-Follow [Secrets](Secrets.md) → "Adding an app secret". You need encrypted files for `monitoring` (Grafana admin, Grafana OAuth, PVE exporter) and `apps/pam-v2` (PAM keys and database URL). Nothing applies until those files are encrypted and listed in their `kustomization.yaml`.
+Follow [Secrets](Secrets.md) → "Adding an app secret". You need encrypted files for `monitoring` (Grafana admin, Grafana OAuth, PVE exporter, Telegram bot for Alertmanager), `apps/keycloak` (first admin) and `apps/pam-v2` (PAM keys and database URL). Nothing applies until those files are encrypted and listed in their `kustomization.yaml`.
 
 ## 7. DNS
 

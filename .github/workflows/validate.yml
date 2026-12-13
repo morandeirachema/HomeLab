@@ -11,14 +11,16 @@ permissions:
 # Tool downloads are pinned to a version and checked against a SHA-256 written here,
 # so a replaced release asset fails the job instead of running.
 env:
-  KUBECONFORM_VERSION: v0.6.7
-  KUBECONFORM_SHA256: 95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73
-  HELM_VERSION: v3.19.0
-  HELM_SHA256: a7f81ce08007091b86d8bd696eb4d86b8d0f2e1b9f6c714be62f82f96a594496
+  KUBECONFORM_VERSION: v0.8.0
+  KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+  HELM_VERSION: v3.22.2
+  HELM_SHA256: ceb5ab7ba9f8e973a79c23fe68b5932dbf4f943cb2de0679aaf54e68794a9ffd
   ACTIONLINT_VERSION: 1.7.12
   ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  PROMETHEUS_VERSION: 3.17.0
+  PROMETHEUS_SHA256: 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
   # Schemas for CRDs (Flux, cert-manager, CNPG, MetalLB, Keycloak, Prometheus Operator, Traefik).
   CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
 
@@ -32,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: 1.8.5 # pin; verify before use
+          tofu_version: 1.13.11 # pinned
       - run: tofu fmt -check -recursive
       - run: tofu init -backend=false
       - run: tofu validate
@@ -127,6 +129,16 @@ jobs:
           echo "${ACTIONLINT_SHA256}  actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" | sha256sum -c -
           tar -xzf "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" actionlint
           cd "$GITHUB_WORKSPACE" && "$RUNNER_TEMP/actionlint"
+      - name: Alert rules (promtool check and unit tests)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
+          echo "${PROMETHEUS_SHA256}  prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz" | sha256sum -c -
+          tar -xzf "prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz" --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
+          cd "$GITHUB_WORKSPACE/.github/tests"
+          yq '.spec' "$GITHUB_WORKSPACE/gitops/monitoring/alert-rules.yaml" > lab-alerts.rules.yaml
+          "$RUNNER_TEMP/promtool" check rules lab-alerts.rules.yaml
+          "$RUNNER_TEMP/promtool" test rules alert-rules.test.yaml
       - name: gitleaks (committed secrets in the working tree)
         run: |
           cd "$RUNNER_TEMP"

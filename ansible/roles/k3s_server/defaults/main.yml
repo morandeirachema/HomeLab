@@ -1,4 +1,4 @@
-k3s_server_version: v1.36.6+k3s1 # pinned; checksum below comes from the release's sha256sum-amd64.txt
-k3s_server_binary_sha256: 66ceb8e67edfa547195135d74783bfadc2ecc04a91059e90ae5f70a3dbc98c15
+k3s_server_version: v1.36.7+k3s1 # pinned; checksum below comes from the release's sha256sum-amd64.txt
+k3s_server_binary_sha256: 4fb5ac92de0e3a374e84120d2b4b593aa70e2b48a15a5f75fe5b609bf056122f
 # Put the real token in ansible/group_vars/k3s_servers/secrets.sops.yaml (SOPS-encrypted, decrypted by the community.sops vars plugin).
 k3s_server_token: CHANGE_ME

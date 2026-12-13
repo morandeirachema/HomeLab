@@ -14,6 +14,7 @@
     group: root
     mode: "0755"
     checksum: "sha256:{{ k3s_server_binary_sha256 }}"
+  notify: Restart k3s # a new version only runs after a restart
 
 - name: Create the kubectl, crictl and ctr links k3s expects
   ansible.builtin.file:
@@ -55,8 +56,23 @@
     enabled: true
     state: started
 
+# Restart now (new binary or unit), not at the end of the play, so the wait below covers it.
+# With serial: 1 in site.yml, the next server only restarts once this one is back, and etcd
+# keeps quorum during an upgrade.
+- name: Apply a pending k3s restart
+  ansible.builtin.meta: flush_handlers
+
 - name: Wait for the local API server
   ansible.builtin.wait_for:
     port: 6443
     host: 127.0.0.1
     timeout: 300
+
+- name: Wait until this node is Ready
+  ansible.builtin.command:
+    cmd: k3s kubectl wait --for=condition=Ready node/{{ ansible_facts['hostname'] }} --timeout=10s
+  register: k3s_server_node_ready
+  until: k3s_server_node_ready.rc == 0
+  retries: 30
+  delay: 10
+  changed_when: false

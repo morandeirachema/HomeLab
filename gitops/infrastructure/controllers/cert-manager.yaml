@@ -10,6 +10,9 @@ metadata:
   namespace: cert-manager
 spec:
   interval: 30m
+  dependsOn:
+    - name: prometheus-operator-crds # the chart's ServiceMonitor needs the CRD
+      namespace: flux-system
   chart:
     spec:
       chart: cert-manager
@@ -21,3 +24,6 @@ spec:
   values:
     crds:
       enabled: true
+    prometheus:
+      servicemonitor:
+        enabled: true # certificate expiry and readiness metrics for the lab alert rules

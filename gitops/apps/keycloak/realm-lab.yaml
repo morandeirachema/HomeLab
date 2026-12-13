@@ -1,4 +1,6 @@
-# Realm defined as code. Clients for Grafana, Proxmox and PAM v2 are added here.
+# Realm defined as code: clients for Grafana and Proxmox (PAM v2 has no OIDC sign-in yet).
+# The operator imports a realm only if it doesn't exist; later edits here aren't applied to a
+# running Keycloak. Keycloak generates the client secrets: copy them into the SOPS files.
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakRealmImport
 metadata:
