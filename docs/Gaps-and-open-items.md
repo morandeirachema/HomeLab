@@ -36,9 +36,21 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 | CI skipped 33 of 61 resources and never rendered the Helm charts | CI checks CRDs against the community schema catalog, renders every HelmRelease with its values, and adds Ansible syntax, compose, actionlint and gitleaks checks |
 | Docs: two "step 5"s, "8+ characters" (it's exactly 8), encrypted group vars claimed to exist | Corrected |
 
+### Upgrades (December 2026, second pass)
+
+| Item | Change |
+|---|---|
+| kube-prometheus-stack 87.19.0 and `prometheus-operator-crds` 30.0.1 | 96.2.1 and 33.0.2, both operator v0.95.2. The UPGRADE.md notes for 88–96 touch no value this repo sets; Alertmanager and Prometheus now use distroless images |
+| Loki chart 18.7.6 | 22.0.1 (Loki 3.7.11). The breaking changes in 19–22 cover the gateway (off here), MinIO (unused) and unknown top-level keys (none) |
+| CloudNativePG chart 0.29.2 | 0.30.0 (operator 1.31.0). Each cluster rolls once on upgrade. New databases revoke `CONNECT` from `PUBLIC`; Keycloak connects as the database owner, so it isn't affected |
+| Alloy chart 1.16.0 | 1.16.1 (Alloy v1.22.1) |
+| k3s v1.36.6+k3s1 | v1.36.7+k3s1, SHA-256 from the release's `sha256sum-amd64.txt`. v1.37 is a minor upgrade and isn't done |
+| `setup-opentofu@v1` ran on Node 20 | v2.0.2 runs on Node 24 (Dependabot PR) |
+| CI tools: OpenTofu 1.8.5, kubeconform v0.6.7, helm v3.19.0 | OpenTofu 1.13.11, kubeconform v0.8.0, helm v3.22.2 (SHA-256 pinned) |
+
 ### Checked against upstream (no change needed)
 
-- Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 18.7.6.
+- Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
 - `dns.hosts` is a real Pi-hole FTL setting, so `FTLCONF_dns_hosts` follows the `FTLCONF_<section>_<key>` rule.
 - Image tags exist: `pihole/pihole:2026.11.0`, `louislam/uptime-kuma:2.5.13`, `prometheus-pve-exporter:3.12.0`, and the PAMv2 digest.
 - The k3s SHA-256 matches the release's `sha256sum-amd64.txt`. The action SHAs match their tags.
@@ -55,13 +67,11 @@ Needs you:
 Needs a live cluster:
 6. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
 7. **PVE exporter:** the config path, port 9221 and the ServiceMonitor `params` match the exporter's defaults; confirm the scrape works.
-8. **`setup-opentofu@v1`:** the Node 20 warning remains. Check the action's releases for a Node 24 version.
-9. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted (a chart change in PAMv2).
-10. **Upgrades:** kube-prometheus-stack 96.x, Loki 22.x, CloudNativePG chart 0.30 and k3s v1.36.7 are out. Move kube-prometheus-stack and `prometheus-operator-crds` together.
+8. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted (a chart change in PAMv2).
 
 Not built:
-11. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
-12. **OpenTofu state is local.** A remote backend is needed before sharing the repo.
-13. **Proxmox HA:** not configured, so VMs don't move when a node fails.
-14. **Alert rules and receivers** for Alertmanager.
-15. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
+9. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
+10. **OpenTofu state is local.** A remote backend is needed before sharing the repo.
+11. **Proxmox HA:** not configured, so VMs don't move when a node fails.
+12. **Alert rules and receivers** for Alertmanager.
+13. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
