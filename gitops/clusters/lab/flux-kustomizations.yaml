@@ -28,6 +28,8 @@ spec:
   interval: 10m
   path: ./gitops/infrastructure/configs
   prune: true
+  wait: true # monitoring and apps request certificates: the lab-ca issuer must be ready first
+  timeout: 5m
   sourceRef:
     kind: GitRepository
     name: flux-system

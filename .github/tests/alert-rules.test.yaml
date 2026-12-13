@@ -1,0 +1,139 @@
+# promtool unit tests for gitops/monitoring/alert-rules.yaml.
+# CI extracts the PrometheusRule's spec to lab-alerts.rules.yaml next to this file, then runs
+# promtool test rules (see .github/workflows/validate.yml).
+rule_files:
+  - lab-alerts.rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: Proxmox node, quorum and k3s VM
+    interval: 1m
+    input_series:
+      - series: 'up{job="pve-exporter"}'
+        values: "1x30"
+      - series: 'pve_up{id="cluster/lab"}'
+        values: "1 1 0x20"
+      - series: 'pve_up{id="node/pve02"}'
+        values: "1 1 0x20"
+      - series: 'pve_up{id="node/pve01"}'
+        values: "1x30"
+      # k3s-2 stopped: tagged k3s, not a template
+      - series: 'pve_up{id="qemu/102"}'
+        values: "0x30"
+      - series: 'pve_guest_info{id="qemu/102", name="k3s-2", node="pve02", type="qemu", template="0", tags="k3s;terraform"}'
+        values: "1x30"
+      # the template on pve02 is stopped by design and must not alert
+      - series: 'pve_up{id="qemu/9002"}'
+        values: "0x30"
+      - series: 'pve_guest_info{id="qemu/9002", name="debian12-tmpl", node="pve02", type="qemu", template="1", tags="k3s"}'
+        values: "1x30"
+      # a Wallix trial VM is stopped by design and must not alert
+      - series: 'pve_up{id="qemu/201"}'
+        values: "0x30"
+      - series: 'pve_guest_info{id="qemu/201", name="wallix-bastion", node="pve03", type="qemu", template="0", tags="pam-lab;terraform;wallix"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ProxmoxClusterNotQuorate
+        exp_alerts:
+          - exp_labels: { severity: critical, id: cluster/lab }
+            exp_annotations:
+              summary: The Proxmox cluster has lost quorum
+              description: "cluster/lab isn't quorate. Guests keep running, but nothing can be started, changed or migrated."
+      - eval_time: 10m
+        alertname: ProxmoxNodeOffline
+        exp_alerts:
+          - exp_labels: { severity: critical, id: node/pve02 }
+            exp_annotations:
+              summary: A Proxmox node is offline
+              description: "node/pve02 is offline in the cluster status. Losing a second node loses quorum."
+      - eval_time: 10m
+        alertname: ProxmoxK3sVMNotRunning
+        exp_alerts:
+          - exp_labels: { severity: critical, id: qemu/102 }
+            exp_annotations:
+              summary: A k3s VM is not running
+              description: "qemu/102 is stopped. The control plane survives one missing server, not two."
+      - eval_time: 10m
+        alertname: ProxmoxExporterDown
+        exp_alerts: []
+
+  - name: Exporter missing entirely
+    interval: 1m
+    input_series:
+      - series: 'up{job="other"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ProxmoxExporterDown
+        exp_alerts:
+          - exp_labels: { severity: warning, job: pve-exporter }
+            exp_annotations:
+              summary: The Proxmox exporter can't scrape the cluster
+              description: Proxmox metrics are missing, so the other Proxmox alerts can't fire. Check pve01 and the pve-exporter pod.
+
+  - name: Storage filling
+    interval: 1m
+    input_series:
+      - series: 'pve_disk_usage_bytes{id="storage/pve01/local-zfs"}'
+        values: "90x30"
+      - series: 'pve_disk_size_bytes{id="storage/pve01/local-zfs"}'
+        values: "100x30"
+      - series: 'pve_disk_usage_bytes{id="storage/pve02/local-zfs"}'
+        values: "50x30"
+      - series: 'pve_disk_size_bytes{id="storage/pve02/local-zfs"}'
+        values: "100x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ProxmoxStorageFilling
+        exp_alerts:
+          - exp_labels: { severity: warning, id: storage/pve01/local-zfs }
+            exp_annotations:
+              summary: A Proxmox storage is over 85% full
+              description: "storage/pve01/local-zfs is 90% full."
+      - eval_time: 20m
+        alertname: ProxmoxStorageAlmostFull
+        exp_alerts: []
+
+  - name: Certificates
+    interval: 1m
+    input_series:
+      # expires 10 days after the start of the test, so under 14 days left
+      - series: 'certmanager_certificate_expiration_timestamp_seconds{namespace="monitoring", name="grafana-tls"}'
+        values: "864000x180"
+      # expires in 60 days
+      - series: 'certmanager_certificate_expiration_timestamp_seconds{namespace="keycloak", name="keycloak-tls"}'
+        values: "5184000x180"
+      - series: 'certmanager_certificate_ready_status{namespace="keycloak", name="keycloak-tls", condition="False"}'
+        values: "0x180"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: CertificateExpiringSoon
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: monitoring, name: grafana-tls }
+            exp_annotations:
+              summary: A certificate expires in less than 14 days
+              description: "monitoring/grafana-tls expires in 9d 22h 0m 0s and hasn't been renewed."
+      - eval_time: 2h
+        alertname: CertificateNotReady
+        exp_alerts: []
+
+  - name: Flux
+    interval: 1m
+    input_series:
+      - series: 'gotk_resource_info{customresource_kind="HelmRelease", exported_namespace="monitoring", name="loki", ready="False", suspended=""}'
+        values: "1x30"
+      - series: 'gotk_resource_info{customresource_kind="Kustomization", exported_namespace="flux-system", name="apps", ready="True", suspended=""}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: FluxReconciliationFailure
+        exp_alerts:
+          - exp_labels: { severity: warning, customresource_kind: HelmRelease, exported_namespace: monitoring, name: loki }
+            exp_annotations:
+              summary: A Flux resource is failing to reconcile
+              description: "HelmRelease monitoring/loki isn't ready. Check: flux get all -A"
+      - eval_time: 20m
+        alertname: FluxResourceSuspended
+        exp_alerts: []

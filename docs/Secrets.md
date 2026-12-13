@@ -10,7 +10,7 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 | k3s token, keepalived password | you | `ansible/group_vars/k3s_servers/secrets.sops.yaml` (encrypted; template `secrets.sops.yaml.example`) | Ansible, through the `community.sops` vars plugin |
 | `lan_nic` per Proxmox host | you | `ansible/host_vars/<node>.yml` (plain; not secret) | `proxmox_base` |
 | age private key | `age-keygen` | `~/.config/sops/age/keys.txt` on the laptop; copied to the cluster as `sops-age` | SOPS, Flux |
-| `grafana-admin`, `grafana-oauth`, `pve-exporter-credentials` | you | `gitops/monitoring/secrets.sops.yaml` (encrypted) | Grafana, PVE exporter |
+| `grafana-admin`, `grafana-oauth`, `pve-exporter-credentials`, `alertmanager-telegram` (bot token, chat ID) | you (the bot token from @BotFather) | `gitops/monitoring/secrets.sops.yaml` (encrypted) | Grafana, PVE exporter, Alertmanager |
 | `pam-secrets` (PAMv2 keys and DB URL) | you | `gitops/apps/pam-v2/secrets.sops.yaml` (encrypted) | PAMv2 chart |
 | `keycloak-initial-admin` (first Keycloak admin) | you | `gitops/apps/keycloak/secrets.sops.yaml` (encrypted) | Keycloak operator |
 | `keycloak-db-app`, `pamv2-pg-app` | CloudNativePG | cluster only (generated) | Keycloak, PAMv2 |

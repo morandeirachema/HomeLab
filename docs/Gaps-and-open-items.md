@@ -36,9 +36,39 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 | CI skipped 33 of 61 resources and never rendered the Helm charts | CI checks CRDs against the community schema catalog, renders every HelmRelease with its values, and adds Ansible syntax, compose, actionlint and gitleaks checks |
 | Docs: two "step 5"s, "8+ characters" (it's exactly 8), encrypted group vars claimed to exist | Corrected |
 
+### Upgrades (December 2026, second pass)
+
+| Item | Change |
+|---|---|
+| kube-prometheus-stack 87.19.0 and `prometheus-operator-crds` 30.0.1 | 96.2.1 and 33.0.2, both operator v0.95.2. The UPGRADE.md notes for 88–96 touch no value this repo sets; Alertmanager and Prometheus now use distroless images |
+| Loki chart 18.7.6 | 22.0.1 (Loki 3.7.11). The breaking changes in 19–22 cover the gateway (off here), MinIO (unused) and unknown top-level keys (none) |
+| CloudNativePG chart 0.29.2 | 0.30.0 (operator 1.31.0). Each cluster rolls once on upgrade. New databases revoke `CONNECT` from `PUBLIC`; Keycloak connects as the database owner, so it isn't affected |
+| Alloy chart 1.16.0 | 1.16.1 (Alloy v1.22.1) |
+| k3s v1.36.6+k3s1 | v1.36.7+k3s1, SHA-256 from the release's `sha256sum-amd64.txt`. v1.37 is a minor upgrade and isn't done |
+| `setup-opentofu@v1` ran on Node 20 | v2.0.2 runs on Node 24 (Dependabot PR) |
+| CI tools: OpenTofu 1.8.5, kubeconform v0.6.7, helm v3.19.0 | OpenTofu 1.13.11, kubeconform v0.8.0, helm v3.22.2 (SHA-256 pinned) |
+
+### Alerting, HA and more gaps (December 2026, second pass)
+
+| Item | Change |
+|---|---|
+| No alert rules beyond the chart defaults | PrometheusRule `lab-alerts`: Proxmox quorum, nodes, k3s VMs, storage; cert-manager expiry and readiness; Flux reconciliation. Unit-tested with promtool in CI |
+| The default k3s setup made the controller manager, scheduler and kube-proxy alerts fire forever (k3s binds their metrics to 127.0.0.1) | Those scrapes and their rules are off; etcd is scraped through k3s `--etcd-expose-metrics` |
+| cert-manager had no metrics scrape | ServiceMonitor on (depends on `prometheus-operator-crds`) |
+| Flux state wasn't visible to Prometheus | kube-state-metrics custom resource state builds `gotk_resource_info` |
+| Alerts reached nobody (the chart routes everything to `null`) | Alertmanager sends to Telegram; token and chat ID from a SOPS secret through `bot_token_file` and `chat_id_file` |
+| Loki's 7-day retention was never applied: Loki 3 ignores `retention_period` unless the compactor's retention is on, so logs would fill the 30 GB volume | `compactor.retention_enabled: true` with `delete_request_store: filesystem`; the rendered config passes `loki -verify-config` (3.7.11) |
+| A k3s version change downloaded the new binary but never restarted k3s, so upgrades didn't take effect | The download notifies the restart; handlers run before the API wait, and each server must be Ready before the next (`serial: 1`) |
+| The Proxmox hosts ran node-exporter, but nothing scraped it | Prometheus scrapes `10.10.10.11-13:9100` as job `node-exporter`, so the default node alerts cover the hosts |
+| `infra-configs` didn't wait for health, so apps could request certificates before the `lab-ca` issuer was ready | `wait: true` on `infra-configs` |
+| The bootstrap guide created the `sops-age` secret before the cluster existed | Moved to step 5, before `flux bootstrap`, with the `flux-system` namespace created first |
+| The bootstrap guide's app-secret list missed Keycloak's first admin | Listed, with the Telegram bot secret |
+| The realm comment promised a PAM v2 client | Corrected; noted that realm imports don't update an existing realm |
+| Proxmox HA not configured | Decided against: node-local storage can't fail over, and k3s already spreads its servers one per node. See [Architecture](Architecture.md) |
+
 ### Checked against upstream (no change needed)
 
-- Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 18.7.6.
+- Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
 - `dns.hosts` is a real Pi-hole FTL setting, so `FTLCONF_dns_hosts` follows the `FTLCONF_<section>_<key>` rule.
 - Image tags exist: `pihole/pihole:2026.11.0`, `louislam/uptime-kuma:2.5.13`, `prometheus-pve-exporter:3.12.0`, and the PAMv2 digest.
 - The k3s SHA-256 matches the release's `sha256sum-amd64.txt`. The action SHAs match their tags.
@@ -51,17 +81,15 @@ Needs you:
 3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. Keycloak client secrets go in the Grafana and PAM files.
 4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars`.
 5. **UPS:** losing two Proxmox nodes loses quorum.
+6. **Telegram bot:** create the bot and put its token and chat ID in the monitoring secrets. See [Applications: Alerts](Applications.md#alerts).
 
 Needs a live cluster:
-6. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
-7. **PVE exporter:** the config path, port 9221 and the ServiceMonitor `params` match the exporter's defaults; confirm the scrape works.
-8. **`setup-opentofu@v1`:** the Node 20 warning remains. Check the action's releases for a Node 24 version.
+7. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
+8. **PVE exporter:** the config path, port 9221 and the ServiceMonitor `params` match the exporter's defaults; confirm the scrape works.
 9. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted (a chart change in PAMv2).
-10. **Upgrades:** kube-prometheus-stack 96.x, Loki 22.x, CloudNativePG chart 0.30 and k3s v1.36.7 are out. Move kube-prometheus-stack and `prometheus-operator-crds` together.
+10. **Alerts:** the rules pass unit tests, but confirm the metric labels on the live cluster (Prometheus → Alerts), especially `gotk_resource_info` and the etcd scrape.
 
 Not built:
 11. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
 12. **OpenTofu state is local.** A remote backend is needed before sharing the repo.
-13. **Proxmox HA:** not configured, so VMs don't move when a node fails.
-14. **Alert rules and receivers** for Alertmanager.
-15. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
+13. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
