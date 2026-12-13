@@ -55,7 +55,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | k3s login | `debian`, become | `ansible/inventory.yml` |
 | NIC name | `CHANGE_ME` per host | `ansible/host_vars/<node>.yml` |
 | Gateway | 10.10.10.1 | `ansible/group_vars/proxmox/main.yml` |
-| k3s version | `v1.36.6+k3s1`, binary SHA-256 pinned, checked on download; no install script | `ansible/roles/k3s_server/defaults/main.yml` |
+| k3s version | `v1.36.7+k3s1`, binary SHA-256 pinned, checked on download; no install script | `ansible/roles/k3s_server/defaults/main.yml` |
 | k3s token | `CHANGE_ME` (min 32 chars) | default in `ansible/roles/k3s_server/defaults/main.yml`; real value in `ansible/group_vars/k3s_servers/secrets.sops.yaml` |
 | keepalived password | `CHANGE_ME` (exactly 8 chars) | default in `ansible/roles/keepalived/defaults/main.yml`; real value in the same SOPS file |
 | SOPS for Ansible | `community.sops` vars plugin, collection `2.5.2` | `ansible/ansible.cfg`, `ansible/requirements.yml` |
@@ -81,13 +81,13 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Component | Version setting | Set in |
 |---|---|---|
 | cert-manager | chart `v1.21.3` | `gitops/infrastructure/controllers/cert-manager.yaml` |
-| CloudNativePG | chart `0.29.2` | `gitops/infrastructure/controllers/cnpg.yaml` |
+| CloudNativePG | chart `0.30.0` (operator 1.31.0) | `gitops/infrastructure/controllers/cnpg.yaml` |
 | MetalLB | chart `0.16.2` | `gitops/infrastructure/controllers/metallb.yaml` |
 | Keycloak operator | `26.6.4` (vendored manifests) | `gitops/infrastructure/controllers/keycloak-operator/` |
-| Prometheus Operator CRDs | chart `prometheus-operator-crds` `30.0.1` (operator v0.92.1) | `gitops/infrastructure/controllers/prometheus-operator-crds.yaml` |
-| kube-prometheus-stack | chart `87.19.0` (`crds.enabled: false`) | `gitops/monitoring/kube-prometheus-stack.yaml` |
-| Loki | chart `18.7.6` from `grafana-community` (Monolithic mode, `singleBinary` 1 replica, caches off) | `gitops/monitoring/loki.yaml` |
-| Alloy | chart `1.16.0` from `grafana` (Alloy v1.22.0), 1 replica | `gitops/monitoring/alloy.yaml` |
+| Prometheus Operator CRDs | chart `prometheus-operator-crds` `33.0.2` (operator v0.95.2) | `gitops/infrastructure/controllers/prometheus-operator-crds.yaml` |
+| kube-prometheus-stack | chart `96.2.1` (`crds.enabled: false`) | `gitops/monitoring/kube-prometheus-stack.yaml` |
+| Loki | chart `22.0.1` (Loki 3.7.11) from `grafana-community` (Monolithic mode, `singleBinary` 1 replica, caches off) | `gitops/monitoring/loki.yaml` |
+| Alloy | chart `1.16.1` from `grafana` (Alloy v1.22.1), 1 replica | `gitops/monitoring/alloy.yaml` |
 | PVE exporter | image `ghcr.io/prometheus-pve/prometheus-pve-exporter:3.12.0`, Deployment | `gitops/monitoring/pve-exporter.yaml` |
 | Uptime Kuma | `louislam/uptime-kuma:2.5.13` | `gitops/monitoring/uptime-kuma.yaml` |
 | PAMv2 | Git tag `v0.1.1`, image digest `sha256:dbed3b77…fd3d2f` | `gitops/apps/pam-v2/source.yaml`, `release.yaml` |
@@ -187,7 +187,10 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Setting | Value | Set in |
 |---|---|---|
 | Workflow | `validate` (push to main, pull requests) | `.github/workflows/validate.yml` |
-| OpenTofu in CI | `1.8.5` | same |
+| OpenTofu in CI | `1.13.11` (`opentofu/setup-opentofu` v2.0.2) | same |
 | Python in CI | `3.13` (needed by ansible-core 2.22); ansible-core `2.22.1`, ansible-lint `26.11.1`, yamllint `1.38.0` | same |
-| kubeconform in CI | `v0.6.7` | same |
-| Skipped by kubeconform | kind `Kustomization` | same |
+| kubeconform in CI | `v0.8.0`, CRD schemas from the datreeio CRDs-catalog | same |
+| helm in CI | `v3.22.2` (renders every HelmRelease) | same |
+| actionlint, gitleaks in CI | `1.7.12`, `8.30.1` | same |
+| Tool downloads | each checked against a SHA-256 in the workflow `env:` | same |
+| Skipped by kubeconform | kinds `Kustomization` (kustomize config) and `CustomResourceDefinition` | same |

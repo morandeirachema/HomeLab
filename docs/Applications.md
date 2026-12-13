@@ -6,10 +6,10 @@ Namespace `monitoring`.
 
 | Component | How | Notes |
 |---|---|---|
-| kube-prometheus-stack | HelmRelease, chart `87.19.0` | Prometheus (15 days or 20 GB retention, 30 GB on local-path; scrapes every ServiceMonitor), Grafana (5 GB, Prometheus and Loki datasources), Alertmanager enabled |
+| kube-prometheus-stack | HelmRelease, chart `96.2.1` | Prometheus (15 days or 20 GB retention, 30 GB on local-path; scrapes every ServiceMonitor), Grafana (5 GB, Prometheus and Loki datasources), Alertmanager enabled |
 | Grafana sign-in | Keycloak OIDC, client `grafana` | Client secret from the `grafana-oauth` secret. Ingress at `grafana.lab.local` with the lab CA. Grafana trusts the lab CA (`tls_client_ca`) for the token calls, and resolves `keycloak.lab.local` through CoreDNS, so the k3s VMs must use the Pi-hole (`dns_servers`) |
-| Loki | HelmRelease, chart `18.7.6` from the `grafana-community` repo | Monolithic mode (`singleBinary`, 1 replica), filesystem storage, TSDB schema v13, 7-day retention, 30 GB. Caches, gateway and canary off to fit the VMs |
-| Alloy | HelmRelease, chart `1.16.0` from the `grafana` repo | Reads pod logs through the Kubernetes API and pushes them to Loki. One replica |
+| Loki | HelmRelease, chart `22.0.1` from the `grafana-community` repo | Monolithic mode (`singleBinary`, 1 replica), filesystem storage, TSDB schema v13, 7-day retention, 30 GB. Caches, gateway and canary off to fit the VMs |
+| Alloy | HelmRelease, chart `1.16.1` from the `grafana` repo | Reads pod logs through the Kubernetes API and pushes them to Loki. One replica |
 | Uptime Kuma | Plain Deployment, PVC 2 GB | Image `louislam/uptime-kuma:2.5.13`. Ingress at `uptime.lab.local` (its own login) |
 | Proxmox exporter | Deployment `pve-exporter` (image 3.12.0) and a ServiceMonitor | Config from the `pve-exporter-credentials` secret (`pve.yml`). The config path and port are unverified: check the exporter README |
 

@@ -10,7 +10,7 @@ spec:
   chart:
     spec:
       chart: loki
-      version: "18.7.6" # pinned; rendered and checked with these values
+      version: "22.0.1" # pinned (Loki 3.7.11); rendered and checked with these values
       sourceRef:
         kind: HelmRepository
         name: grafana-community

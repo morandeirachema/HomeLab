@@ -5,23 +5,24 @@ Research done in December 2026. Sources conflicted in places, so confirm each pi
 | Component | Pin in repo | Latest found | Status |
 |---|---|---|---|
 | Proxmox VE | 9.x (not pinned) | 9.3 | Current. 8 is end-of-life |
-| k3s | `v1.36.6+k3s1` (SHA-256 checked against the release) | v1.36.7, v1.37.3 | Patch v1.36.7 available |
-| OpenTofu | `>= 1.8.0` (CI uses 1.8.5) | not checked | Check |
+| k3s | `v1.36.7+k3s1` (SHA-256 checked against the release) | v1.36.7 (v1.36 channel), v1.37.3 (stable) | Current patch; v1.37 is a minor upgrade, not done |
+| OpenTofu | `>= 1.8.0` (CI uses 1.13.11) | 1.13.11 | Current in CI |
 | bpg/proxmox provider | `~> 0.110`, locked to `0.125.2` in `tofu/.terraform.lock.hcl` | 0.125.2 resolved by `tofu init` | Re-check the locked version before upgrading |
 | Keycloak operator | 26.6.4 (vendored) | 26.6 line | Current in the upstream docs |
 | cert-manager | `v1.21.3` | v1.21.3 (in the charts.jetstack.io index) | Current |
-| CloudNativePG | chart `0.29.2` | 0.30.0 | Pinned |
+| CloudNativePG | chart `0.30.0` (operator 1.31.0) | 0.30.0 | Current |
 | MetalLB | chart `0.16.2` | 0.16.2 | Current |
-| kube-prometheus-stack | chart `87.19.0` | 96.2.1 | Pinned; major upgrades pending |
-| Prometheus Operator CRDs | chart `30.0.1` (operator v0.92.1, matches kube-prometheus-stack 87.19.0) | 33.0.1 | Move with kube-prometheus-stack |
-| Loki | chart `18.7.6` (grafana-community) | 22.0.1 | Repo URL and version checked; rendered in CI |
-| Alloy | chart `1.16.0` (grafana) | 1.16.0 (Alloy v1.22.0) | Current |
+| kube-prometheus-stack | chart `96.2.1` (operator v0.95.2) | 96.2.1 | Current |
+| Prometheus Operator CRDs | chart `33.0.2` (operator v0.95.2, matches kube-prometheus-stack 96.2.1) | 33.0.2 | Current; move with kube-prometheus-stack |
+| Loki | chart `22.0.1` (grafana-community, Loki 3.7.11) | 22.0.1 | Current; rendered in CI |
+| Alloy | chart `1.16.1` (grafana) | 1.16.1 (Alloy v1.22.1) | Current |
 | Flux | not pinned (CLI) | 2.10.0 per endoflife.date; sources conflict | Use the newest CLI; `flux bootstrap github` |
 | Pi-hole | `pihole/pihole:2026.11.0` | tag exists on Docker Hub | Pinned |
 | Uptime Kuma | `louislam/uptime-kuma:2.5.13` | tag exists on Docker Hub | Pinned |
 | PVE exporter | `prometheus-pve-exporter:3.12.0` | tag exists on ghcr.io | Pinned |
 | Qwen | `qwen3.5:9b` | official Ollama library tag | Confirm with `ollama pull` |
-| kubeconform | `v0.6.7` (CI) | — | Check |
+| kubeconform | `v0.8.0` (CI) | v0.8.0 | Current |
+| helm | `v3.22.2` (CI) | v3.22.2 (v4.3.3 is the next major) | Current in the v3 line |
 | PAMv2 | `v0.1.1` and its digest | latest release v0.1.1 | Pinned by digest |
 
 ## Checking a pin
