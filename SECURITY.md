@@ -18,12 +18,14 @@ Open a private security advisory on GitHub (Security tab > Report a vulnerabilit
 - The k3s binary is downloaded from its release and checked against the pinned SHA-256. No install script is run.
 - Ansible secrets are SOPS-encrypted and decrypted only at run time (`community.sops` vars plugin). `keepalived.conf`, which holds the VRRP password, is mode 0600.
 - CI scans the repo for committed secrets (gitleaks).
+- Alertmanager reads the Telegram bot token and chat ID from files mounted from a SOPS-encrypted Secret (`bot_token_file`, `chat_id_file`), never from its config.
 
 ## Known accepted risks
 
 - Pi-hole admin is HTTPS on port 443 with the lab CA; port 80 only redirects to HTTPS (`80r,443s`). Confirm the redirect on the first deploy.
 - Ollama listens on localhost only, so the LAN can't reach it. Remote use goes through an SSH tunnel.
 - VRRP (keepalived) uses PASS authentication: plaintext, exactly 8 characters. Only the three k3s servers may send VRRP (iptables on each node, reapplied at boot by `vrrp-firewall.service`). This reduces the risk; it doesn't remove it.
+- etcd metrics are served over plain HTTP on each k3s VM (`<node IP>:2381`, `--etcd-expose-metrics`) so Prometheus can scrape them. They're read-only and on VLAN 20; the etcd client and peer ports stay TLS with client certificates.
 - PAMv2's database URL uses `sslmode=require`, not `verify-full`. The chart can't mount the database CA, so `verify-full` needs a chart change in the PAMv2 repo. Traffic stays inside the cluster behind a NetworkPolicy.
 
 ## Don't

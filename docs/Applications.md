@@ -8,13 +8,13 @@ Namespace `monitoring`.
 |---|---|---|
 | kube-prometheus-stack | HelmRelease, chart `96.2.1` | Prometheus (15 days or 20 GB retention, 30 GB on local-path; scrapes every ServiceMonitor), Grafana (5 GB, Prometheus and Loki datasources), Alertmanager enabled |
 | Grafana sign-in | Keycloak OIDC, client `grafana` | Client secret from the `grafana-oauth` secret. Ingress at `grafana.lab.local` with the lab CA. Grafana trusts the lab CA (`tls_client_ca`) for the token calls, and resolves `keycloak.lab.local` through CoreDNS, so the k3s VMs must use the Pi-hole (`dns_servers`) |
-| Loki | HelmRelease, chart `22.0.1` from the `grafana-community` repo | Monolithic mode (`singleBinary`, 1 replica), filesystem storage, TSDB schema v13, 7-day retention, 30 GB. Caches, gateway and canary off to fit the VMs |
+| Loki | HelmRelease, chart `22.0.1` from the `grafana-community` repo | Monolithic mode (`singleBinary`, 1 replica), filesystem storage, TSDB schema v13, 7-day retention (enforced by the compactor), 30 GB. Caches, gateway and canary off to fit the VMs |
 | Alloy | HelmRelease, chart `1.16.1` from the `grafana` repo | Reads pod logs through the Kubernetes API and pushes them to Loki. One replica |
 | Uptime Kuma | Plain Deployment, PVC 2 GB | Image `louislam/uptime-kuma:2.5.13`. Ingress at `uptime.lab.local` (its own login) |
 | Alert rules | PrometheusRule `lab-alerts` (`alert-rules.yaml`) plus the chart's default rules | See [Alerts](#alerts) |
 | Proxmox exporter | Deployment `pve-exporter` (image 3.12.0) and a ServiceMonitor | Config from the `pve-exporter-credentials` secret (`pve.yml`). The config path and port are unverified: check the exporter README |
 
-Still missing: an Alertmanager receiver (see below), and scrape targets for the Mac mini and the NAS. Prometheus and Alertmanager have no login, so they get no ingress: use Grafana or `kubectl port-forward`.
+The Proxmox hosts' own node-exporter (installed by `proxmox_base`) is scraped as job `node-exporter` (`role=proxmox-host`), so the chart's node alerts cover their disks and memory too. Still missing: scrape targets for the Mac mini and the NAS. Prometheus and Alertmanager have no login, so they get no ingress: use Grafana or `kubectl port-forward`.
 
 ### Alerts
 
@@ -37,30 +37,16 @@ The chart's default rules cover nodes, pods, volumes, kube-state-metrics, Promet
 
 The Flux alerts use `gotk_resource_info`, which kube-state-metrics builds from the Flux objects (custom resource state, set in `kube-prometheus-stack.yaml`). The certificate alerts use cert-manager's ServiceMonitor. CI checks the rules and runs unit tests on them (`.github/tests/alert-rules.test.yaml`).
 
-**Receivers are not set.** The chart's default Alertmanager config sends every alert to `null`, so alerts show in Alertmanager and Grafana but notify nobody. To add email, put the SMTP password in the SOPS-encrypted monitoring secrets as a secret named `alertmanager-smtp` (key `password`) and add to the kube-prometheus-stack values:
+**Receiver: Telegram.** Alertmanager sends every alert (except `Watchdog` and `InfoInhibitor`) to one Telegram chat, grouped by alert name and namespace, with resolved notices. The bot token and chat ID come from the secret `alertmanager-telegram` (keys `bot-token` and `chat-id`) in the SOPS-encrypted monitoring secrets, read through `bot_token_file` and `chat_id_file`, so neither is in Git in clear text.
 
-```yaml
-alertmanager:
-  alertmanagerSpec:
-    secrets: [alertmanager-smtp] # mounted at /etc/alertmanager/secrets/alertmanager-smtp/
-  config:
-    route:
-      receiver: email
-      routes:
-        - receiver: "null"
-          matchers: ['alertname =~ "Watchdog|InfoInhibitor"']
-    receivers:
-      - name: "null"
-      - name: email
-        email_configs:
-          - to: you@example.com
-            from: alertmanager@example.com
-            smarthost: smtp.example.com:587
-            auth_username: alertmanager@example.com
-            auth_password_file: /etc/alertmanager/secrets/alertmanager-smtp/password
-```
+To set it up:
 
-Other receivers (ntfy, Telegram, Slack, a webhook) follow the same pattern with their `*_file` settings.
+1. In Telegram, talk to @BotFather, run `/newbot`, and keep the token.
+2. Send your new bot a message (or add it to a group), then open `https://api.telegram.org/bot<token>/getUpdates` and read `message.chat.id`. Group IDs are negative.
+3. Put both in `monitoring/secrets.sops.yaml` (template: `monitoring/secrets.example.yaml`) and encrypt it.
+4. Test after deploying: `kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093` and send a test alert with `amtool alert add test severity=warning --alertmanager.url=http://localhost:9093`.
+
+Alertmanager won't start without the secret, like Grafana without its own.
 
 Check:
 

@@ -121,6 +121,7 @@ Every push and pull request runs `.github/workflows/validate.yml`:
 - every HelmRelease rendered with `helm template` and its values, then schema-checked
 - `docker compose config` on the Pi-hole file, `actionlint` on the workflow, `gitleaks` for secrets
 - `shellcheck` on the Mac mini bootstrap script
+- `promtool` checks and unit tests for the alert rules
 
 Testing against a live cluster is not in CI yet.
 
@@ -140,14 +141,14 @@ Hardware and accounts (only you can do these):
 
 Secrets to create before the first reconcile (none are in Git):
 - `k3s_server_token` and `keepalived_auth_pass` in `ansible/group_vars/k3s_servers/secrets.sops.yaml` (from the `.example`), and `lan_nic` per Proxmox host (`ansible/host_vars`).
-- Encrypted app secrets (`monitoring/`, `apps/pam-v2/`, `apps/keycloak/` `secrets.sops.yaml`), from the `secrets.example.yaml` templates. Flux decrypts them with the `sops-age` secret.
+- Encrypted app secrets (`monitoring/`, `apps/pam-v2/`, `apps/keycloak/` `secrets.sops.yaml`), from the `secrets.example.yaml` templates, including the Telegram bot token and chat ID for alerts. Flux decrypts them with the `sops-age` secret.
 - The age key for SOPS, and its public key in `.sops.yaml`.
 
 Not built yet:
 - Backups: Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole config.
-- Terraform state is local; a remote backend is needed before sharing the repo.
-- Proxmox HA is not configured, so VMs don't move when a node fails.
-- Alert rules and receivers for Alertmanager.
+- OpenTofu state is local; a remote backend is needed before sharing the repo.
 - In-cluster testing: Flux isn't bootstrapped, and CI only validates manifests statically.
 
-Versions: every chart and image is pinned exactly and checked against upstream (see [Versions](docs/Versions.md)). Newer majors are out for kube-prometheus-stack (96.x) and Loki (22.x).
+Decided: no Proxmox HA. VMs are on node-local storage and k3s already spreads its servers one per node (see [Architecture](docs/Architecture.md)). Alerts go to Telegram once the bot secret exists (see [Applications](docs/Applications.md#alerts)).
+
+Versions: every chart and image is pinned exactly and checked against upstream (see [Versions](docs/Versions.md)).
