@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - kube-prometheus-stack.yaml
+  - alert-rules.yaml
   - loki.yaml
   - alloy.yaml
   - uptime-kuma.yaml

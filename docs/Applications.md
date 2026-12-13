@@ -11,9 +11,56 @@ Namespace `monitoring`.
 | Loki | HelmRelease, chart `22.0.1` from the `grafana-community` repo | Monolithic mode (`singleBinary`, 1 replica), filesystem storage, TSDB schema v13, 7-day retention, 30 GB. Caches, gateway and canary off to fit the VMs |
 | Alloy | HelmRelease, chart `1.16.1` from the `grafana` repo | Reads pod logs through the Kubernetes API and pushes them to Loki. One replica |
 | Uptime Kuma | Plain Deployment, PVC 2 GB | Image `louislam/uptime-kuma:2.5.13`. Ingress at `uptime.lab.local` (its own login) |
+| Alert rules | PrometheusRule `lab-alerts` (`alert-rules.yaml`) plus the chart's default rules | See [Alerts](#alerts) |
 | Proxmox exporter | Deployment `pve-exporter` (image 3.12.0) and a ServiceMonitor | Config from the `pve-exporter-credentials` secret (`pve.yml`). The config path and port are unverified: check the exporter README |
 
-Still missing: alert rules, Alertmanager receivers, and scrape targets for the Mac mini and the NAS. Prometheus and Alertmanager have no login, so they get no ingress: use Grafana or `kubectl port-forward`.
+Still missing: an Alertmanager receiver (see below), and scrape targets for the Mac mini and the NAS. Prometheus and Alertmanager have no login, so they get no ingress: use Grafana or `kubectl port-forward`.
+
+### Alerts
+
+The chart's default rules cover nodes, pods, volumes, kube-state-metrics, Prometheus, Alertmanager and etcd. The defaults for the controller manager, scheduler and kube-proxy are off: k3s runs them inside its own process with metrics on 127.0.0.1, so they'd always look down. etcd is scraped on each k3s VM at port 2381 (k3s `--etcd-expose-metrics`).
+
+`lab-alerts` adds:
+
+| Alert | Fires when | Severity |
+|---|---|---|
+| `ProxmoxExporterDown` | the exporter can't scrape pve01 for 10 minutes (the other Proxmox alerts go quiet then) | warning |
+| `ProxmoxClusterNotQuorate` | the Proxmox cluster loses quorum | critical |
+| `ProxmoxNodeOffline` | a Proxmox node is offline for 2 minutes | critical |
+| `ProxmoxK3sVMNotRunning` | a VM tagged `k3s` (not a template) is stopped for 5 minutes | critical |
+| `ProxmoxStorageUnavailable` | a storage is unavailable for 10 minutes | warning |
+| `ProxmoxStorageFilling` / `ProxmoxStorageAlmostFull` | a storage is over 85% / 95% full | warning / critical |
+| `CertificateExpiringSoon` | a cert-manager certificate has under 14 days left (renewal is failing) | warning |
+| `CertificateNotReady` | a certificate isn't ready for 15 minutes | warning |
+| `FluxReconciliationFailure` | a Kustomization, HelmRelease, GitRepository or HelmRepository isn't ready for 15 minutes | warning |
+| `FluxResourceSuspended` | a Flux resource has been suspended for a day | info |
+
+The Flux alerts use `gotk_resource_info`, which kube-state-metrics builds from the Flux objects (custom resource state, set in `kube-prometheus-stack.yaml`). The certificate alerts use cert-manager's ServiceMonitor. CI checks the rules and runs unit tests on them (`.github/tests/alert-rules.test.yaml`).
+
+**Receivers are not set.** The chart's default Alertmanager config sends every alert to `null`, so alerts show in Alertmanager and Grafana but notify nobody. To add email, put the SMTP password in the SOPS-encrypted monitoring secrets as a secret named `alertmanager-smtp` (key `password`) and add to the kube-prometheus-stack values:
+
+```yaml
+alertmanager:
+  alertmanagerSpec:
+    secrets: [alertmanager-smtp] # mounted at /etc/alertmanager/secrets/alertmanager-smtp/
+  config:
+    route:
+      receiver: email
+      routes:
+        - receiver: "null"
+          matchers: ['alertname =~ "Watchdog|InfoInhibitor"']
+    receivers:
+      - name: "null"
+      - name: email
+        email_configs:
+          - to: you@example.com
+            from: alertmanager@example.com
+            smarthost: smtp.example.com:587
+            auth_username: alertmanager@example.com
+            auth_password_file: /etc/alertmanager/secrets/alertmanager-smtp/password
+```
+
+Other receivers (ntfy, Telegram, Slack, a webhook) follow the same pattern with their `*_file` settings.
 
 Check:
 
