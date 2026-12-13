@@ -8,6 +8,20 @@ on:
 permissions:
   contents: read
 
+# Tool downloads are pinned to a version and checked against a SHA-256 written here,
+# so a replaced release asset fails the job instead of running.
+env:
+  KUBECONFORM_VERSION: v0.6.7
+  KUBECONFORM_SHA256: 95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73
+  HELM_VERSION: v3.19.0
+  HELM_SHA256: a7f81ce08007091b86d8bd696eb4d86b8d0f2e1b9f6c714be62f82f96a594496
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  # Schemas for CRDs (Flux, cert-manager, CNPG, MetalLB, Keycloak, Prometheus Operator, Traefik).
+  CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+
 jobs:
   tofu:
     runs-on: ubuntu-latest
@@ -22,6 +36,8 @@ jobs:
       - run: tofu fmt -check -recursive
       - run: tofu init -backend=false
       - run: tofu validate
+      - name: tofu test (plan-only, mocked Proxmox provider)
+        run: tofu test
 
   ansible:
     runs-on: ubuntu-latest
@@ -32,8 +48,14 @@ jobs:
           python-version: "3.13"
       - run: pip install ansible-core==2.22.1 ansible-lint==26.11.1 yamllint==1.38.0
       - name: yamllint (vendored Keycloak manifests excluded)
-        run: yamllint -d relaxed ansible $(find gitops -name '*.yaml' -not -path '*/keycloak-operator/*')
+        run: find gitops -name '*.yaml' -not -path '*/keycloak-operator/*' -print0 | xargs -0 yamllint -d relaxed ansible dns
       - run: ansible-lint ansible/site.yml
+      - name: Install the collections (community.sops vars plugin)
+        working-directory: ansible
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Syntax check with ansible.cfg (inventory, SOPS vars plugin)
+        working-directory: ansible
+        run: ansible-playbook site.yml --syntax-check
 
   manifests:
     runs-on: ubuntu-latest
@@ -41,26 +63,74 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Install kubeconform
         run: |
-          base=https://github.com/yannh/kubeconform/releases/download/v0.6.7
-          curl -sSLO "$base/kubeconform-linux-amd64.tar.gz"
-          curl -sSLO "$base/CHECKSUMS"
-          grep "linux-amd64.tar.gz$" CHECKSUMS | sha256sum -c -
+          curl -sSfLO "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform-linux-amd64.tar.gz" | sha256sum -c -
           tar -xzf kubeconform-linux-amd64.tar.gz kubeconform
           sudo mv kubeconform /usr/local/bin/
       - name: Build and validate kustomize output
         run: |
-          for k in gitops/clusters/lab gitops/infrastructure/controllers gitops/infrastructure/configs gitops/monitoring gitops/apps; do
+          for k in gitops/infrastructure/controllers gitops/infrastructure/configs gitops/monitoring gitops/apps; do
             echo "== $k"
             kubectl kustomize "$k" > /dev/null
           done
-      - name: Schema check (CRDs without schemas are skipped)
+      - name: Schema check, CRDs included (missing schemas fail)
         run: |
-          kubeconform -strict -summary -ignore-missing-schemas \
-            -skip Kustomization \
-            gitops/monitoring gitops/apps gitops/infrastructure
+          kubeconform -strict -summary \
+            -schema-location default -schema-location "$CRD_SCHEMAS" \
+            -skip kustomize.config.k8s.io/v1beta1/Kustomization,apiextensions.k8s.io/v1/CustomResourceDefinition \
+            gitops
 
-  scripts:
+  helm:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - run: shellcheck mac-mini/bootstrap.sh
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml==6.0.3
+      - name: Install helm and kubeconform
+        run: |
+          curl -sSfLO "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  helm-${HELM_VERSION}-linux-amd64.tar.gz" | sha256sum -c -
+          tar -xzf "helm-${HELM_VERSION}-linux-amd64.tar.gz" linux-amd64/helm
+          sudo mv linux-amd64/helm /usr/local/bin/helm
+          curl -sSfLO "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform-linux-amd64.tar.gz" | sha256sum -c -
+          tar -xzf kubeconform-linux-amd64.tar.gz kubeconform
+          sudo mv kubeconform /usr/local/bin/
+      - name: Render every HelmRelease with its values
+        run: python .github/scripts/render-helmreleases.py . rendered
+      - name: Schema check the rendered charts
+        run: |
+          kubeconform -strict -summary \
+            -schema-location default -schema-location "$CRD_SCHEMAS" \
+            -skip CustomResourceDefinition \
+            rendered
+
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: shellcheck
+        run: shellcheck mac-mini/bootstrap.sh
+      - name: Pi-hole compose file (dummy values for the required .env variables)
+        env:
+          PIHOLE_PASSWORD: ci
+          PIHOLE_IP: 192.0.2.53
+          LAN_SUBNET: 192.0.2.0/24
+          LAN_GATEWAY: 192.0.2.1
+        run: docker compose -f dns/docker-compose.yml config -q
+      - name: actionlint
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" | sha256sum -c -
+          tar -xzf "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" actionlint
+          cd "$GITHUB_WORKSPACE" && "$RUNNER_TEMP/actionlint"
+      - name: gitleaks (committed secrets in the working tree)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | sha256sum -c -
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir "$GITHUB_WORKSPACE" --redact --no-banner

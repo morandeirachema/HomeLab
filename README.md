@@ -13,8 +13,8 @@ A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-avail
 | Hypervisor | Proxmox VE cluster on 3 mini PCs (2× Beelink S12 Pro, 1× Beelink S13 Pro) |
 | Kubernetes | k3s, 3 servers with embedded etcd, virtual IP for the API |
 | GitOps | Flux, reconciling `gitops/` |
-| Monitoring | kube-prometheus-stack (Prometheus, Grafana, Alertmanager), Loki, Uptime Kuma, Proxmox exporter |
-| DNS | Pi-hole v6 on a Synology NAS (Docker): ad blocking, `lab.local` records (`dns/`) |
+| Monitoring | kube-prometheus-stack (Prometheus, Grafana, Alertmanager), Loki with Alloy, Uptime Kuma, Proxmox exporter |
+| DNS | Pi-hole v6 on a Synology NAS (Docker, own LAN address): ad blocking, `lab.local` records (`dns/`) |
 | Ingress and TLS | Traefik (k3s) on a MetalLB VIP, lab CA via cert-manager for `*.lab.local` |
 | Identity | Keycloak 26.6 (vendored operator, Postgres via CloudNativePG), `lab` realm with OIDC clients |
 | Apps | PAM v2 (placeholder for the real image) |
@@ -49,8 +49,8 @@ docs/         Documentation: index in the README, settings reference, all guides
 | VLAN | Subnet | Purpose |
 |---|---|---|
 | 10 | 10.10.10.0/24 | Proxmox management |
-| 20 | 10.10.20.0/24 | Kubernetes nodes |
-| 30 | 10.10.30.0/24 | Services (ingress, Mac mini) |
+| 20 | 10.10.20.0/24 | Kubernetes nodes, API VIP (.20), ingress VIP (.30) |
+| 30 | 10.10.30.0/24 | Services (Mac mini) |
 | 40 | 10.10.40.0/24 | Security/PAM lab (reserved for Wallix) |
 
 ## Layers
@@ -92,7 +92,7 @@ Prerequisites: OpenTofu, Ansible, Flux CLI, SOPS and age, and the Proxmox API to
 
 ```bash
 cd tofu && tofu init && tofu apply          # VMs
-cd ansible && ansible-playbook site.yml     # hosts and k3s
+cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml   # hosts and k3s
 flux bootstrap github --path=gitops/clusters/lab   # GitOps
 ```
 
@@ -107,15 +107,19 @@ Mac mini:
 1. Install Proxmox VE on each node and give each a static IP on VLAN 10.
 2. Create an API token: `pveum user add tofu@pve && pveum user token add tofu@pve tofu --privsep 1`, then put it in `tofu/terraform.tfvars` (git-ignored).
 3. Generate an age key and put its public key in `.sops.yaml`.
-4. Put the k3s token and other secrets in SOPS-encrypted files.
+4. Put the k3s token and keepalived password in `ansible/group_vars/k3s_servers/secrets.sops.yaml`, and the app secrets in the `secrets.sops.yaml` files next to each template, all SOPS-encrypted.
+
+The full order (templates per node, DNS, secrets) is in [Bootstrap and deploy](docs/Bootstrap-and-deploy.md).
 
 ## CI
 
 Every push and pull request runs `.github/workflows/validate.yml`:
 
-- `tofu fmt` and `tofu validate`
-- `ansible-lint` and `yamllint`
-- `kubectl kustomize` and `kubeconform` on the manifests
+- `tofu fmt`, `tofu validate`, and `tofu test` (mocked Proxmox provider)
+- `ansible-lint`, `yamllint`, and an Ansible syntax check with the SOPS vars plugin installed
+- `kubectl kustomize`, and `kubeconform` on the manifests, CRDs included (community schema catalog)
+- every HelmRelease rendered with `helm template` and its values, then schema-checked
+- `docker compose config` on the Pi-hole file, `actionlint` on the workflow, `gitleaks` for secrets
 - `shellcheck` on the Mac mini bootstrap script
 
 Testing against a live cluster is not in CI yet.
@@ -131,23 +135,19 @@ Testing against a live cluster is not in CI yet.
 Hardware and accounts (only you can do these):
 - Disk size on the S12 and S13 Pro (RAM and CPU are confirmed: N100 and N150, 16 GB each).
 - Which node is the Mac mini's LAN neighbour: its address `10.10.30.50` needs a DHCP reservation.
-- The NAS's address for Pi-hole (`PIHOLE_IP`), and the Pi-hole admin password in the NAS `.env`.
+- Pi-hole's own address (`PIHOLE_IP`) and the rest of the NAS `.env` (see `dns/README.md`); then `dns_servers` in `tofu/terraform.tfvars`.
 - UPS: losing two Proxmox nodes loses quorum.
 
 Secrets to create before the first reconcile (none are in Git):
-- `k3s_server_token` (Ansible, SOPS), `lan_nic` per Proxmox host (`ansible/host_vars`).
-- Encrypted app secrets (`monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml`), from the `secrets.example.yaml` templates. Flux decrypts them with the `sops-age` secret.
+- `k3s_server_token` and `keepalived_auth_pass` in `ansible/group_vars/k3s_servers/secrets.sops.yaml` (from the `.example`), and `lan_nic` per Proxmox host (`ansible/host_vars`).
+- Encrypted app secrets (`monitoring/`, `apps/pam-v2/`, `apps/keycloak/` `secrets.sops.yaml`), from the `secrets.example.yaml` templates. Flux decrypts them with the `sops-age` secret.
 - The age key for SOPS, and its public key in `.sops.yaml`.
 
 Not built yet:
 - Backups: Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole config.
 - Terraform state is local; a remote backend is needed before sharing the repo.
 - Proxmox HA is not configured, so VMs don't move when a node fails.
-- Keycloak has no ingress yet: its service is HTTPS, so it needs a Traefik ServersTransport.
 - Alert rules and receivers for Alertmanager.
 - In-cluster testing: Flux isn't bootstrapped, and CI only validates manifests statically.
 
-Pinned versions to confirm before deploying (found in research):
-- k3s `v1.36.6+k3s1`, Keycloak operator `26.6.4`, MetalLB `0.16.x`, kube-prometheus-stack `87.x`, CloudNativePG chart `0.29.x`, Flux 2.9 or newer.
-- Loki chart `6.x` has not been checked.
-- Pi-hole image `latest` needs a tag.
+Versions: every chart and image is pinned exactly and checked against upstream (see [Versions](docs/Versions.md)). Newer majors are out for kube-prometheus-stack (96.x) and Loki (22.x).

@@ -7,3 +7,17 @@ updates:
       interval: weekly
     commit-message:
       prefix: ci
+  # OpenTofu provider (bpg/proxmox) in tofu/versions.tf and the lock file.
+  - package-ecosystem: terraform
+    directory: /tofu
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: tofu
+  # Pi-hole image tag in dns/docker-compose.yml.
+  - package-ecosystem: docker-compose
+    directory: /dns
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: dns

@@ -1,0 +1,2 @@
+# Plain settings for the three k3s servers. Secrets go in secrets.sops.yaml next to this file.
+k3s_nic: eth0 # NIC on VLAN 20 inside the VMs; check with `ip link` on a k3s VM

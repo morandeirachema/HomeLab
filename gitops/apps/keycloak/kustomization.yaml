@@ -4,4 +4,5 @@ resources:
   - postgres.yaml
   - certificate.yaml
   - keycloak.yaml
+  - ingressroute.yaml
   - realm-lab.yaml

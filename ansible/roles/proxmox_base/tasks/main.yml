@@ -17,10 +17,17 @@
       Components: pve-no-subscription
       Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
 
-- name: Disable enterprise repository
+# Without a subscription these repositories return 401 and make every apt update fail.
+# Ceph isn't used in this lab; pveceph install adds its repository back if you need it.
+- name: Disable the enterprise repositories (PVE and Ceph, deb822 and legacy formats)
   ansible.builtin.file:
-    path: /etc/apt/sources.list.d/pve-enterprise.sources
+    path: "/etc/apt/sources.list.d/{{ item }}"
     state: absent
+  loop:
+    - pve-enterprise.sources
+    - pve-enterprise.list
+    - ceph.sources
+    - ceph.list
 
 - name: Install base packages
   ansible.builtin.apt:
