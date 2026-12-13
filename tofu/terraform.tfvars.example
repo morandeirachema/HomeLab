@@ -1,7 +1,16 @@
 # Copy to terraform.tfvars (git-ignored) and fill in the values.
-pve_endpoint  = "https://10.10.10.11:8006/"
-pve_api_token = "tofu@pve!tofu=REPLACE_ME"
-pve_insecure  = false # set true only until the lab CA is on the Proxmox nodes
-datastore     = "local-lvm"
-template_vmid = 9000
+pve_endpoint   = "https://10.10.10.11:8006/"
+pve_api_token  = "tofu@pve!tofu=REPLACE_ME"
+pve_insecure   = false # set true only until the lab CA is on the Proxmox nodes
+datastore      = "local-lvm"
 ssh_public_key = "ssh-ed25519 AAAA... you@laptop"
+
+# One cloud-init template per node (VMIDs are unique across the cluster).
+template_vmids = {
+  pve01 = 9001
+  pve02 = 9002
+  pve03 = 9003
+}
+
+# Pi-hole on the NAS, so the VMs (and CoreDNS) resolve *.lab.local. Leave empty to use the host's DNS.
+dns_servers = [] # e.g. ["PIHOLE_IP"]

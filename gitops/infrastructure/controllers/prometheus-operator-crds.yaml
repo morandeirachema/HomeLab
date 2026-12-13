@@ -1,0 +1,18 @@
+# Prometheus Operator CRDs (ServiceMonitor, PodMonitor, PrometheusRule, ...), installed here so they
+# exist before the monitoring and apps layers apply ServiceMonitors. kube-prometheus-stack has
+# crds.enabled: false. Keep this chart's operator version in step with kube-prometheus-stack's.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prometheus-operator-crds
+  namespace: flux-system
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: prometheus-operator-crds
+      version: "30.0.1" # operator v0.92.1, the same as kube-prometheus-stack 87.19.0
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system

@@ -1,3 +1,5 @@
+# Loki in monolithic mode with filesystem storage: one replica, no object storage.
+# The community chart still names the monolithic values block singleBinary.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -8,23 +10,50 @@ spec:
   chart:
     spec:
       chart: loki
-      version: "18.7.6" # latest found; verify in the grafana-community repo
+      version: "18.7.6" # pinned; rendered and checked with these values
       sourceRef:
         kind: HelmRepository
         name: grafana-community
         namespace: flux-system
   values:
-    deploymentMode: Monolithic # SingleBinary was renamed in community chart 12.0.0
+    deploymentMode: Monolithic
     loki:
       auth_enabled: false
       commonConfig:
         replication_factor: 1
       storage:
         type: filesystem
+      schemaConfig: # required by the chart
+        configs:
+          - from: "2024-04-01"
+            store: tsdb
+            object_store: filesystem
+            schema: v13
+            index:
+              prefix: index_
+              period: 24h
       limits_config:
         retention_period: 168h # 7 days
-    monolithic:
+    singleBinary:
       replicas: 1
       persistence:
         storageClass: local-path
         size: 30Gi
+    # The simple-scalable targets default to 3 replicas each and need object storage.
+    backend:
+      replicas: 0
+    read:
+      replicas: 0
+    write:
+      replicas: 0
+    # Off to fit the 6 GB k3s VMs: the default chunks cache alone requests about 9.8 GiB.
+    chunksCache:
+      enabled: false
+    resultsCache:
+      enabled: false
+    gateway:
+      enabled: false # Grafana and Alloy talk to the loki service directly
+    lokiCanary:
+      enabled: false
+    test:
+      enabled: false

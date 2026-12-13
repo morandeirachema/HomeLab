@@ -1,0 +1,31 @@
+# keycloak.lab.local through Traefik (k3s). Keycloak serves HTTPS only (port 8443, keycloak-tls),
+# so Traefik re-encrypts to it and verifies its certificate against the lab CA.
+# keycloak-service is the Service the Keycloak operator creates (<name>-service).
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: keycloak
+  namespace: keycloak
+spec:
+  serverName: keycloak.lab.local
+  rootCAs:
+    - secret: keycloak-tls # cert-manager writes the lab CA into its ca.crt
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: keycloak
+  namespace: keycloak
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`keycloak.lab.local`)
+      kind: Rule
+      services:
+        - name: keycloak-service
+          port: 8443
+          scheme: https
+          serversTransport: keycloak
+  tls:
+    secretName: keycloak-tls

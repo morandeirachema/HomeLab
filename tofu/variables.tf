@@ -15,16 +15,26 @@ variable "pve_insecure" {
   default     = false
 }
 
-variable "template_vmid" {
-  description = "VMID of a cloud-init Debian 12 template on each node"
-  type        = number
-  default     = 9000
+variable "template_vmids" {
+  description = "VMID of the cloud-init Debian 12 template on each Proxmox node. VMIDs are unique across the cluster and local disks can't be cloned to another node, so each node has its own template."
+  type        = map(number)
+  default = {
+    pve01 = 9001
+    pve02 = 9002
+    pve03 = 9003
+  }
 }
 
 variable "datastore" {
   description = "Proxmox datastore for VM disks (local-zfs or local-lvm)"
   type        = string
   default     = "local-lvm"
+}
+
+variable "dns_servers" {
+  description = "DNS servers for the k3s VMs (cloud-init). Set the Pi-hole address so the VMs and CoreDNS resolve lab.local. Empty: Proxmox passes the host's DNS settings."
+  type        = list(string)
+  default     = []
 }
 
 variable "ssh_public_key" {
@@ -43,9 +53,9 @@ variable "k3s_nodes" {
     disk_gb  = number
   }))
   default = {
-    "k3s-1" = { pve_node = "pve01", vmid = 201, ip = "10.10.20.21", cores = 2, memory = 4096, disk_gb = 40 }
-    "k3s-2" = { pve_node = "pve02", vmid = 202, ip = "10.10.20.22", cores = 2, memory = 4096, disk_gb = 40 }
-    "k3s-3" = { pve_node = "pve03", vmid = 203, ip = "10.10.20.23", cores = 2, memory = 4096, disk_gb = 40 }
+    "k3s-1" = { pve_node = "pve01", vmid = 201, ip = "10.10.20.21", cores = 2, memory = 6144, disk_gb = 40 }
+    "k3s-2" = { pve_node = "pve02", vmid = 202, ip = "10.10.20.22", cores = 2, memory = 6144, disk_gb = 40 }
+    "k3s-3" = { pve_node = "pve03", vmid = 203, ip = "10.10.20.23", cores = 2, memory = 6144, disk_gb = 40 }
   }
 }
 

@@ -1,0 +1,13 @@
+# Managed by Ansible. Applies the VRRP peer firewall at boot, before keepalived starts.
+[Unit]
+Description=VRRP peer firewall for keepalived
+Wants=network-pre.target
+Before=network-pre.target keepalived.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/vrrp-firewall
+
+[Install]
+WantedBy=multi-user.target

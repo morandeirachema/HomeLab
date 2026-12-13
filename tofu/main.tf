@@ -9,9 +9,16 @@ resource "proxmox_virtual_environment_vm" "k3s" {
   on_boot   = true
 
   clone {
-    vm_id     = var.template_vmid
+    vm_id     = var.template_vmids[each.value.pve_node]
     node_name = each.value.pve_node
     full      = true
+  }
+
+  lifecycle {
+    precondition {
+      condition     = contains(keys(var.template_vmids), each.value.pve_node)
+      error_message = "No template VMID for ${each.value.pve_node}: add it to template_vmids (one template per node)."
+    }
   }
 
   cpu {
@@ -42,6 +49,13 @@ resource "proxmox_virtual_environment_vm" "k3s" {
 
   initialization {
     datastore_id = var.datastore
+    dynamic "dns" {
+      for_each = length(var.dns_servers) > 0 ? [1] : []
+      content {
+        domain  = "lab.local"
+        servers = var.dns_servers
+      }
+    }
     ip_config {
       ipv4 {
         address = "${each.value.ip}/24"

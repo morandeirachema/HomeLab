@@ -8,14 +8,22 @@ spec:
   chart:
     spec:
       chart: kube-prometheus-stack
-      version: "87.x" # latest found: 87.19.0; pin exact before first deploy
+      version: "87.19.0" # pinned; operator v0.92.1 (CRDs from prometheus-operator-crds 30.0.1)
       sourceRef:
         kind: HelmRepository
         name: prometheus-community
         namespace: flux-system
   values:
+    crds:
+      enabled: false # installed earlier by infrastructure/controllers/prometheus-operator-crds.yaml
     prometheus:
       prometheusSpec:
+        # Select every ServiceMonitor, PodMonitor, Probe and rule, not only those labelled
+        # release=kube-prometheus-stack (the pve-exporter and PAMv2 ServiceMonitors have no such label).
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
         retention: 15d
         retentionSize: 20GB
         storageSpec:
@@ -27,7 +35,7 @@ spec:
                   storage: 30Gi
     grafana:
       admin:
-        existingSecret: grafana-admin # SOPS-encrypted secret, see gitops/apps/monitoring-secrets
+        existingSecret: grafana-admin # SOPS-encrypted, see monitoring/secrets.example.yaml
       persistence:
         enabled: true
         size: 5Gi
@@ -44,6 +52,19 @@ spec:
           cert-manager.io/cluster-issuer: lab-ca
           cert-manager.io/private-key-algorithm: ECDSA
           cert-manager.io/private-key-size: "256"
+      # Logs from Loki (fed by Alloy). The URL is the Loki service; the chart's gateway is off.
+      additionalDataSources:
+        - name: Loki
+          type: loki
+          access: proxy
+          url: http://loki.monitoring.svc.cluster.local:3100
+      # The lab CA, so Grafana trusts https://keycloak.lab.local for the OAuth token calls.
+      # cert-manager writes ca.crt into grafana-tls (issued by the lab-ca ClusterIssuer).
+      extraSecretMounts:
+        - name: lab-ca
+          secretName: grafana-tls
+          mountPath: /etc/grafana/lab-ca
+          readOnly: true
       # Client secret for the Keycloak 'grafana' client, from a SOPS-encrypted secret named grafana-oauth.
       envValueFrom:
         GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
@@ -59,5 +80,6 @@ spec:
           auth_url: https://keycloak.lab.local/realms/lab/protocol/openid-connect/auth
           token_url: https://keycloak.lab.local/realms/lab/protocol/openid-connect/token
           api_url: https://keycloak.lab.local/realms/lab/protocol/openid-connect/userinfo
+          tls_client_ca: /etc/grafana/lab-ca/ca.crt
     alertmanager:
       enabled: true
