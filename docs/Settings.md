@@ -178,6 +178,21 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Links | wikilinks, updated on rename | same |
 | Templates | `templates/note.md`, `templates/daily.md` | `vault/templates/` |
 
+## Labs (`config/labs.yml`, `tofu/labs/`)
+
+| Item | Value | Set in |
+|---|---|---|
+| SDN zone | `labs`, type `vlan` on `vmbr0` | `config/labs.yml` |
+| Vnet `devops` | VLAN 120, `10.20.20.0/24`, DHCP .100–.199, internet allowed, gateway `10.20.20.1` | `config/labs.yml` |
+| Vnet `cyber` | VLAN 130, `10.20.30.0/24`, DHCP .100–.199, isolated (DHCP only) | `config/labs.yml` |
+| Lab gateway | LXC `labgw`, VMID 110 on pve01, 1 core, 256 MB, 2 GB; uplink `10.10.30.10/24` on VLAN 30; domain `labs.home.arpa`; management from `10.10.0.0/16` | `config/labs.yml`, `ansible/inventory.yml` |
+| Pools | `infra`, `devops`, `cyber`, `cissp` | `config/labs.yml` |
+| DevOps VMs | `devk3s1` 2001 (pve02, .11), `devk3s2` 2002 (pve03, .12), `forge` 2003 (pve03, .20); 2 cores, 2 GB; 20/20/40 GB | `config/labs.yml`, `ansible/inventory.yml` |
+| Lab VMID ranges | DevOps 2000–2999, cyber 3000–3999, CISSP 4000–4999 | `config/labs.yml` |
+| Log collector | Alloy syslog `10.10.20.31:1514` (TCP, RFC 5424), MetalLB pool `collector` (autoAssign off) | `config/labs.yml`, `gitops/monitoring/alloy-syslog.yaml`, `gitops/infrastructure/configs/metallb-pool.yaml` |
+| Tailscale | off (`tailscale_enabled: false`); subnet router advertises 10.10.10.0/24, 10.10.20.0/24, 10.10.30.0/24 and 10.20.20.0/24 | `ansible/roles/tailscale/defaults/main.yml` |
+| API token for labs | `PROXMOX_VE_API_TOKEN` from `~/.config/proxmox-cluster/tofu-api-token` (the Makefile exports it) | `Makefile` |
+
 ## Secrets and encryption
 
 | Item | Value | Set in |
