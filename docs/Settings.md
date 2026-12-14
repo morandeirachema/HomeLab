@@ -40,7 +40,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Provider | `bpg/proxmox` `~> 0.110` | `tofu/versions.tf` |
 | Template VMIDs | 9001 (pve01), 9002 (pve02), 9003 (pve03): one Debian 12 cloud-init template per node, created after the cluster forms | `tofu/variables.tf` (`template_vmids`) |
 | Datastore | `local-lvm` (or `local-zfs`) | `tofu/variables.tf` |
-| k3s VMs | VMIDs 201–203, 2 vCPU, 6144 MB RAM, 40 GB disk, full clone of the template on the same node | `tofu/variables.tf`, `tofu/main.tf` |
+| k3s VMs | VMIDs 201–203, 2 vCPU, 6144 MB RAM, 150 GB disk, full clone of the template on the same node | `tofu/variables.tf`, `tofu/main.tf` |
 | k3s VM DNS | `dns_servers` (set it to the Pi-hole); empty uses the Proxmox host's DNS | `tofu/terraform.tfvars` |
 | k3s VM login | user `debian`, SSH key from `ssh_public_key` | `tofu/main.tf` |
 | Wallix VMs | VMIDs 301–302, VLAN 40 (commented out, deferred) | `tofu/variables.tf` |
