@@ -1,0 +1,69 @@
+# Blackbox exporter: probes the HTTPS endpoints and checks their certificates against the lab CA.
+# It covers the certificates cert-manager can't see: the copies installed by hand on the Proxmox
+# nodes and the Pi-hole (see docs/Bootstrap-and-deploy.md, "Host certificates"). Alerts:
+# TLSCertificateExpiringSoon and EndpointProbeFailing in alert-rules.yaml.
+# The names resolve through the Pi-hole, like Grafana's Keycloak calls (dns_servers in tofu).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: blackbox-exporter
+  namespace: monitoring
+spec:
+  interval: 30m
+  dependsOn:
+    - name: kube-prometheus-stack # ServiceMonitor CRDs come earlier; this keeps Grafana's grafana-tls first
+  chart:
+    spec:
+      chart: prometheus-blackbox-exporter
+      version: "12.1.1" # pinned; blackbox_exporter v0.30.0
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  values:
+    config:
+      modules:
+        https_lab_ca:
+          prober: http
+          timeout: 10s
+          http:
+            preferred_ip_protocol: ip4
+            follow_redirects: true
+            fail_if_not_ssl: true
+            tls_config:
+              ca_file: /etc/lab-ca/ca.crt
+    # The lab CA: cert-manager writes it as ca.crt into every certificate lab-ca signs.
+    # Only ca.crt is mounted from grafana-tls, not Grafana's private key.
+    extraVolumes:
+      - name: lab-ca
+        secret:
+          secretName: grafana-tls
+          items:
+            - key: ca.crt
+              path: ca.crt
+    extraVolumeMounts:
+      - name: lab-ca
+        mountPath: /etc/lab-ca
+        readOnly: true
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 64Mi }
+    serviceMonitor:
+      enabled: true
+      defaults:
+        module: https_lab_ca
+        interval: 5m
+        scrapeTimeout: 30s
+      targets:
+        - name: pve01
+          url: https://pve01.lab.local:8006
+        - name: pve02
+          url: https://pve02.lab.local:8006
+        - name: pve03
+          url: https://pve03.lab.local:8006
+        - name: pihole
+          url: https://pihole.lab.local/admin/
+        - name: keycloak
+          url: https://keycloak.lab.local/realms/lab
+        - name: grafana
+          url: https://grafana.lab.local/login

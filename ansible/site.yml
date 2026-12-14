@@ -3,6 +3,12 @@
   roles:
     - proxmox_base
 
+# Users, roles, realms and ACLs are cluster-wide (/etc/pve), so one node is enough.
+- name: Configure cluster-wide access (OpenTofu token, Keycloak sign-in)
+  hosts: proxmox[0]
+  roles:
+    - proxmox_access
+
 - name: Install k3s HA control plane
   hosts: k3s_servers
   become: true
@@ -11,5 +17,6 @@
   # waiting for a restart that never comes.
   force_handlers: true
   roles:
+    - debian_autoupdates
     - keepalived
     - k3s_server

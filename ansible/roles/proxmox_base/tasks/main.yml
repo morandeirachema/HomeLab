@@ -50,3 +50,48 @@
 # PBS storage is cluster-wide; add it once with pvesm instead of editing storage.cfg.
 # Example (run on one node, after setting the PBS datastore and fingerprint):
 #   pvesm add pbs pbs-lab --server <pbs-ip> --datastore <ds> --username <user>@pbs --fingerprint <fp>
+
+# --- Lab CA and node certificate (optional until the files exist) -------------------
+# Fetch them from the cluster into ansible/lab-tls/ first (docs/Bootstrap-and-deploy.md,
+# "Host certificates"). The lab CA in the system store also lets Proxmox's OpenID sign-in
+# verify https://keycloak.lab.local.
+- name: Trust the lab CA
+  ansible.builtin.copy:
+    src: "{{ lab_tls_dir }}/ca.crt"
+    dest: /usr/local/share/ca-certificates/lab-ca.crt
+    owner: root
+    group: root
+    mode: "0644"
+  when: (lab_tls_dir ~ '/ca.crt') is file
+  notify: Update CA certificates
+
+- name: Create the folder for the node certificate
+  ansible.builtin.file:
+    path: /root/lab-tls
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: (lab_tls_dir ~ '/' ~ inventory_hostname ~ '.crt') is file
+
+- name: Copy this node's certificate and key from the lab CA
+  ansible.builtin.copy:
+    src: "{{ lab_tls_dir }}/{{ inventory_hostname }}.{{ item.ext }}"
+    dest: "/root/lab-tls/{{ inventory_hostname }}.{{ item.ext }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { ext: crt, mode: "0644" }
+    - { ext: key, mode: "0600" }
+  when: (lab_tls_dir ~ '/' ~ inventory_hostname ~ '.crt') is file
+  register: proxmox_base_node_cert
+  no_log: true # the key
+
+- name: Serve the node certificate from pveproxy
+  ansible.builtin.command:
+    cmd: >-
+      pvenode cert set /root/lab-tls/{{ inventory_hostname }}.crt
+      /root/lab-tls/{{ inventory_hostname }}.key --force --restart
+  when: proxmox_base_node_cert is changed
+  changed_when: true
