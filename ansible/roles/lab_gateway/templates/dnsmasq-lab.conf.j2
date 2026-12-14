@@ -1,0 +1,50 @@
+# {{ ansible_managed }}
+# Source: config/labs.yml (gateway). Interfaces: eth0 = uplink (VLAN 30), eth1.. = lab nets.
+domain-needed
+bogus-priv
+no-resolv
+{% for dns in lab.uplink.dns %}
+server={{ dns }}
+{% endfor %}
+local=/{{ lab.gateway.domain }}/
+domain={{ lab.gateway.domain }}
+expand-hosts
+dhcp-authoritative
+bind-dynamic
+
+{% for lab_name in lab.labs | default({}) %}
+{%   for host in groups[lab_name] | default([]) %}
+{%     if loop.first %}
+# {{ lab_name }} lab hosts with a static address in the inventory
+{%     endif %}
+host-record={{ host }}.{{ lab.gateway.domain }},{{ hostvars[host].ansible_host }}
+{%     if loop.last %}
+
+{%     endif %}
+{%   endfor %}
+{% endfor %}
+# DNS for the home LAN (lab names), never DHCP there
+interface=eth0
+no-dhcp-interface=eth0
+{% for net in lab.gateway.nets %}
+
+# {{ net.vnet }}
+interface=eth{{ loop.index }}
+{% if net.dhcp | default([]) | length == 2 %}
+dhcp-range=set:{{ net.vnet }},{{ net.dhcp[0] }},{{ net.dhcp[1] }},12h
+{% if net.isolated | default(false) %}
+# Isolated: an address and nothing more. An option with no value is not sent
+# (dnsmasq(8)): no router, no DNS server. Names the guests claim stay out of
+# the lab's DNS, which the LAN queries.
+dhcp-option=tag:{{ net.vnet }},option:router
+dhcp-option=tag:{{ net.vnet }},option:dns-server
+dhcp-ignore-names=tag:{{ net.vnet }}
+{% else %}
+dhcp-option=tag:{{ net.vnet }},option:router,{{ net.address.split('/')[0] }}
+dhcp-option=tag:{{ net.vnet }},option:dns-server,{{ net.address.split('/')[0] }}
+{% endif %}
+{% if lab.sdn.type == 'vxlan' %}
+dhcp-option=tag:{{ net.vnet }},option:mtu,{{ lab.sdn.vxlan_mtu }}
+{% endif %}
+{% endif %}
+{% endfor %}

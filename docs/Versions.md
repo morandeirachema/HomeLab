@@ -25,6 +25,10 @@ Research done in December 2026. Sources conflicted in places, so confirm each pi
 | kubeconform | `v0.8.0` (CI) | v0.8.0 | Current |
 | helm | `v3.22.2` (CI) | v3.22.2 (v4.3.3 is the next major) | Current in the v3 line |
 | PAMv2 | `v0.1.1` and its digest | latest release v0.1.1 | Pinned by digest |
+| Practice k3s (DevOps lab) | `v1.36.7+k3s1`, same SHA-256 as the platform | — | Moves with the platform's pin |
+| Forgejo and its runner | `15.0.10` and `13.2.0`, SHA-256 checked (`ansible/roles/forgejo/defaults/main.yml`) | from the Lab repo, not re-checked | Check the release page before `make devops` |
+| Debian 13 cloud image and CT template | dated builds, sha512 checked (`tofu/labs/variables.tf`) | from the Lab repo | Newer dated builds appear regularly |
+| Console UI | Textual 8.2.8, PyYAML 6.0.4 (`tui/uv.lock`); uv 0.13.10 in CI | — | Tests pass in CI |
 
 ## Checking a pin
 

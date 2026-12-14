@@ -10,6 +10,18 @@ spec:
   addresses:
     - 10.10.20.30/32
 ---
+# The log collector's address (gitops/monitoring/alloy-syslog.yaml). autoAssign: false, so
+# only a Service that asks for this pool gets it, and Traefik keeps 10.10.20.30.
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: collector
+  namespace: metallb-system
+spec:
+  addresses:
+    - 10.10.20.31/32
+  autoAssign: false
+---
 apiVersion: metallb.io/v1beta1
 kind: L2Advertisement
 metadata:
@@ -18,3 +30,4 @@ metadata:
 spec:
   ipAddressPools:
     - services
+    - collector
