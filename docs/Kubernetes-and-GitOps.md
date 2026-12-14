@@ -31,6 +31,16 @@ gitops/
 
 ## Flux Kustomizations
 
+```mermaid
+flowchart LR
+  git[("GitHub<br/>gitops/clusters/lab")] --> fs["flux-system<br/>(bootstrap)"]
+  fs --> ic["infra-controllers<br/>cert-manager · CloudNativePG · MetalLB<br/>Prometheus Operator CRDs · Keycloak operator"]
+  ic -- "waits for Ready" --> cfg["infra-configs<br/>lab CA issuer · MetalLB pool<br/>host certificates"]
+  cfg -- "waits for Ready" --> mon["monitoring<br/>(SOPS)"]
+  cfg -- "waits for Ready" --> apps["apps<br/>Keycloak · PAM v2 (SOPS)"]
+  age{{"sops-age secret"}} -. "decrypts" .-> mon & apps
+```
+
 | Name | Path | Depends on | Decryption |
 |---|---|---|---|
 | `infra-controllers` | `gitops/infrastructure/controllers` | — | no |

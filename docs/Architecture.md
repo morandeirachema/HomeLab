@@ -36,22 +36,63 @@ Inside a k3s VM, local-path doesn't enforce PVC sizes and places each volume on 
 
 ## Logical view
 
-```
-pve01 (N100)        pve02 (N100)        pve03 (N150)
- └ k3s-1 VM          └ k3s-2 VM          └ k3s-3 VM
-          Proxmox cluster, quorum of 3
+```mermaid
+flowchart TB
+  subgraph pve["Proxmox cluster · quorum of 3"]
+    direction LR
+    p1["pve01 (N100)<br/>k3s-1 VM"]
+    p2["pve02 (N100)<br/>k3s-2 VM"]
+    p3["pve03 (N150)<br/>k3s-3 VM"]
+  end
 
-k3s HA control plane (API VIP 10.10.20.20)
-  ├ Flux ──► infrastructure: cert-manager (lab CA), CloudNativePG, MetalLB, Keycloak operator
-  ├ monitoring: kube-prometheus-stack, Loki, Alloy, Uptime Kuma, Proxmox exporter
-  └ apps: Keycloak (2 replicas, Postgres), PAM v2 (Postgres)
+  subgraph k3s["k3s HA control plane on k3s-1..3 · API VIP 10.10.20.20 (keepalived)"]
+    subgraph infra["infrastructure"]
+      cm["cert-manager<br/>lab CA"]
+      mlb["MetalLB"]
+      cnpg["CloudNativePG"]
+      kop["Keycloak operator"]
+    end
+    subgraph monitoring["monitoring"]
+      kps["kube-prometheus-stack"]
+      logs["Loki · Alloy"]
+      probes["Proxmox exporter · blackbox exporter"]
+      kuma["Uptime Kuma"]
+    end
+    subgraph apps["apps"]
+      kc["Keycloak · 2 replicas<br/>Postgres"]
+      pam["PAM v2<br/>Postgres"]
+    end
+    traefik["Traefik · MetalLB VIP 10.10.20.30"]
+  end
 
-Traefik (k3s default) on MetalLB VIP 10.10.20.30 ──► keycloak, grafana, uptime .lab.local
-Pi-hole (NAS) resolves *.lab.local ──► the VIP above
-Mac mini (10.10.30.50): Ollama on 127.0.0.1:11434, used by Obsidian on the same Mac
+  traefik --> kc & kps & kuma
+  pihole["Pi-hole (NAS)"] -. "*.lab.local" .-> traefik
+  mac["Mac mini 10.10.30.50<br/>Ollama on 127.0.0.1:11434, Obsidian"]
 ```
 
 ## Network
+
+```mermaid
+flowchart LR
+  router["Router and switch<br/>trunk VLANs 10, 20, 30, 40 to the nodes"]
+  subgraph v10["VLAN 10 · 10.10.10.0/24 · Proxmox management"]
+    pve["pve01 .11 · pve02 .12 · pve03 .13"]
+  end
+  subgraph v20["VLAN 20 · 10.10.20.0/24 · Kubernetes"]
+    vms["k3s-1 .21 · k3s-2 .22 · k3s-3 .23"]
+    api["API VIP .20<br/>keepalived"]
+    ing["Ingress VIP .30<br/>MetalLB L2"]
+  end
+  subgraph v30["VLAN 30 · 10.10.30.0/24 · services"]
+    mac["Mac mini .50"]
+  end
+  subgraph v40["VLAN 40 · 10.10.40.0/24 · security lab"]
+    wallix["Wallix (deferred)"]
+  end
+  nas["NAS LAN<br/>Pi-hole at PIHOLE_IP"]
+  router --- v10 & v20 & v30 & v40
+  router --- nas
+```
 
 | VLAN | Subnet | Use | Notes |
 |---|---|---|---|

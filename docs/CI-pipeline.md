@@ -4,6 +4,15 @@ Workflow: `.github/workflows/validate.yml`. Runs on push to `main` and on pull r
 
 Every downloaded tool is pinned to a version and checked against a SHA-256 written in the workflow (`env:` at the top), so a replaced release asset fails the job.
 
+```mermaid
+flowchart LR
+  ev["Push to main<br/>or pull request"] --> tofu["tofu<br/>fmt · validate · test"]
+  ev --> ans["ansible<br/>yamllint · ansible-lint · syntax"]
+  ev --> man["manifests<br/>kustomize · kubeconform + CRDs"]
+  ev --> helm["helm<br/>render HelmReleases · kubeconform"]
+  ev --> chk["checks<br/>shellcheck · compose · actionlint<br/>promtool · gitleaks"]
+```
+
 | Job | Checks |
 |---|---|
 | `tofu` | `tofu fmt -check -recursive`, `tofu init -backend=false`, `tofu validate`, `tofu test` (`tofu/tests/`: plan-only with a mocked Proxmox provider; checks each VM clones its own node's template, the DNS setting, and that a node without a template is refused) |

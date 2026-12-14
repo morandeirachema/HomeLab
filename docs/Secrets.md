@@ -20,6 +20,18 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 | Host certificates (`pve01–03-tls`, `pihole-tls`) | cert-manager | cluster; copies in `ansible/lab-tls/` (git-ignored) and on the hosts | pveproxy, Pi-hole |
 | `PIHOLE_PASSWORD` | you | NAS project `.env` | Pi-hole |
 
+How an encrypted secret reaches its user:
+
+```mermaid
+flowchart LR
+  key["age key<br/>~/.config/sops/age/keys.txt"]
+  plain["secrets.sops.yaml<br/>(plain, local only)"] -- "sops --encrypt" --> enc["Encrypted file in Git<br/>values only"]
+  key -. "public key in .sops.yaml" .-> enc
+  enc -- "Flux, with the sops-age secret" --> k8s["Kubernetes Secret"] --> app["Grafana · Keycloak<br/>Alertmanager · PAM v2"]
+  enc -- "Ansible community.sops vars plugin" --> vars["Ansible variables"] --> hosts["k3s token · keepalived<br/>Proxmox OIDC secret"]
+  key -. "private key" .-> k8s & vars
+```
+
 ## Setup, once
 
 1. Generate the age key: `age-keygen -o ~/.config/sops/age/keys.txt`. Put the **public** key in `.sops.yaml`, replacing `REPLACE_WITH_AGE_PUBLIC_KEY`.
