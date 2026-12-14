@@ -3,7 +3,7 @@
 
 provider "registry.opentofu.org/bpg/proxmox" {
   version     = "0.125.2"
-  constraints = "~> 0.110"
+  constraints = "~> 0.124"
   hashes = [
     "h1:4c07CR1ltqOKBjF1rwe2BNMfVrvPORBNcN5jJ7z3lg8=",
     "h1:5Lfuad9ygCHbkjVMTQdee7KXwGFh4FgW/Nl4GJqQIkk=",

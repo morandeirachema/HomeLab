@@ -7,13 +7,27 @@ updates:
       interval: weekly
     commit-message:
       prefix: ci
-  # OpenTofu provider (bpg/proxmox) in tofu/versions.tf and the lock file.
+  # OpenTofu provider (bpg/proxmox) in both stacks' versions.tf and lock files. The group
+  # bumps the platform and the labs stack in one PR, so they stay on the same version.
   - package-ecosystem: terraform
-    directory: /tofu
+    directories:
+      - /tofu
+      - /tofu/labs
     schedule:
       interval: weekly
     commit-message:
       prefix: tofu
+    groups:
+      proxmox-provider:
+        patterns:
+          - bpg/proxmox
+  # Console UI dependencies (textual, pyyaml, pytest) in tui/pyproject.toml and tui/uv.lock.
+  - package-ecosystem: uv
+    directory: /tui
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: tui
   # Pi-hole image tag in dns/docker-compose.yml.
   - package-ecosystem: docker-compose
     directory: /dns

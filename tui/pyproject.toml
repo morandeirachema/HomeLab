@@ -1,5 +1,5 @@
 # labtui: the console UI for the lab (make tui). A uv project that is not
-# packaged: uv.lock pins every dependency, make tui and make check run it.
+# packaged: uv.lock pins every dependency; make tui runs it, make tui-test tests it.
 [project]
 name = "labtui"
 version = "0.1.0"
