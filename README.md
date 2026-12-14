@@ -1,6 +1,6 @@
-# ProxmoxCluster
+# HomeLab
 
-[![validate](https://github.com/morandeirachema/ProxmoxCluster/actions/workflows/validate.yml/badge.svg)](https://github.com/morandeirachema/ProxmoxCluster/actions/workflows/validate.yml)
+[![validate](https://github.com/morandeirachema/HomeLab/actions/workflows/validate.yml/badge.svg)](https://github.com/morandeirachema/HomeLab/actions/workflows/validate.yml)
 
 A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-availability k3s control plane, GitOps-managed services, and a local AI and note-taking setup on a Mac mini.
 

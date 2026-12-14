@@ -251,7 +251,7 @@ in Grafana with `{job="syslog", host="forge"}`.
 
 ## Tested so far
 
-In the Lab repo, offline only (ProxmoxCluster's CI adds kubeconform on the stack and the
+In the Lab repo, offline only (HomeLab's CI adds kubeconform on the stack and the
 labs stack's offline plan):
 - The OpenTofu plan builds the VMs with their inventory addresses, an image on each node,
   and labgw's `eth1`.
