@@ -1,0 +1,23 @@
+# Publishes Alloy's syslog listener (alloy.yaml) on a fixed MetalLB address, so hosts
+# outside the cluster can send their journals: the Proxmox nodes, the lab gateway and the
+# DevOps lab VMs (ansible/playbooks/log-forward.yml, config/labs.yml collector).
+# The address comes from the 'collector' pool, which only hands it out on request.
+apiVersion: v1
+kind: Service
+metadata:
+  name: alloy-syslog
+  namespace: monitoring
+  annotations:
+    metallb.io/address-pool: collector
+    metallb.io/loadBalancerIPs: 10.10.20.31
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local # keep the senders' addresses
+  selector:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/instance: alloy
+  ports:
+    - name: syslog
+      port: 1514
+      targetPort: 1514
+      protocol: TCP

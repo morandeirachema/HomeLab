@@ -1,0 +1,33 @@
+---
+# The DevOps lab's VMs (tofu/labs/cloud_vms.tf): security updates, then a practice k3s
+# (separate from the platform's k3s in roles/k3s_server; the server first, so the agents
+# can read its join token), then Forgejo with its Actions runner.
+#
+#   make lab LAB=devops CMD=start && make devops
+#   export KUBECONFIG=~/.config/proxmox-cluster/devops-kubeconfig && kubectl get nodes
+#   open http://10.20.20.20:3000/   (labadmin; ~/.config/proxmox-cluster/forgejo-admin-password)
+- name: Security updates and log forwarding on the DevOps VMs
+  hosts: devops
+  roles:
+    - role: debian_autoupdates
+    - role: log_forward
+      when: lab.collector is defined
+
+- name: The practice k3s server
+  hosts: devops_k3s_server
+  roles:
+    - role: devops_k3s
+      vars:
+        devops_k3s_role: server
+
+- name: The practice k3s agents
+  hosts: devops_k3s_agents
+  roles:
+    - role: devops_k3s
+      vars:
+        devops_k3s_role: agent
+
+- name: The forge
+  hosts: forgejo
+  roles:
+    - role: forgejo

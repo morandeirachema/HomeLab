@@ -21,6 +21,13 @@ storage:
   vm: local-lvm               # VM disks and container root filesystems (local-zfs on ZFS installs)
   files: local                # templates and disk images to import ("import" content: see docs/Labs.md)
 
+# Where hosts send their journals: Alloy in k3s, on its own MetalLB address
+# (gitops/monitoring/alloy-syslog.yaml), into Loki. Nodes, labgw and the DevOps VMs use it
+# (make logs); labgw lets the lab nets reach only this address and port.
+collector:
+  address: 10.10.20.31
+  syslog_port: 1514           # TCP, RFC 5424, octet-counted
+
 # Lab segments shared by every node: one SDN zone of type vlan on vmbr0. Tags 10-40
 # belong to the platform (a plan-time check refuses them). The switch must pass these
 # tags between the nodes.
@@ -49,7 +56,9 @@ gateway:
   hostname: labgw
   domain: labs.home.arpa      # guests register as <name>.labs.home.arpa
   snat_from_lan: false        # true for guests with a static IP and no default route
-  # mgmt_cidr: 10.10.0.0/16   # who may reach the lab nets (default: uplink.cidr)
+  # Who may reach the routed lab nets (SSH for Ansible, the Forgejo UI): the platform
+  # VLANs, where the admin laptop and the nodes are. Narrow it if you like.
+  mgmt_cidr: 10.10.0.0/16
   # One interface per entry, eth1, eth2... in this order: add new nets at the end.
   # isolated: true = a DHCP lease and nothing else; labgw forwards nothing to or from it.
   nets:
