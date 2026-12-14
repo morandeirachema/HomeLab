@@ -1,3 +1,7 @@
 # Set per host in ansible/host_vars/<node>.yml. Check the NIC name with `ip link` on each node.
 lan_nic: CHANGE_ME
 lan_gateway: 10.10.10.1
+
+# Lab CA and node certificates, fetched from the cluster into this git-ignored folder (see
+# docs/Bootstrap-and-deploy.md, "Host certificates"). Tasks skip a file that isn't there.
+lab_tls_dir: "{{ playbook_dir }}/lab-tls"

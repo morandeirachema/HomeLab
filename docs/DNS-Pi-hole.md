@@ -21,6 +21,7 @@ Pi-hole v6 regenerates `custom.list` from its config, so records placed there do
 | `pve01`, `pve02`, `pve03`.lab.local | 10.10.10.11–13 | Proxmox nodes |
 | `k3s`.lab.local | 10.10.20.20 | Kubernetes API VIP |
 | `macmini`.lab.local | 10.10.30.50 | Mac mini |
+| `pihole`.lab.local | `PIHOLE_IP` | Pi-hole's admin UI (its certificate's name) |
 
 The ingress names only answer once MetalLB and Traefik are running. Prometheus, Alertmanager and Loki have no login, so they have no DNS name.
 

@@ -68,7 +68,36 @@ tests:
       - eval_time: 15m
         alertname: ProxmoxExporterDown
         exp_alerts:
-          - exp_labels: { severity: warning, job: pve-exporter }
+          - exp_labels: { severity: critical, job: pve-exporter }
+            exp_annotations:
+              summary: The Proxmox exporter can't scrape the cluster
+              description: Proxmox metrics are missing, so the other Proxmox alerts can't fire. Check pve01 and the pve-exporter pod.
+
+  - name: pve01 down (the host the exporter asks)
+    interval: 1m
+    input_series:
+      - series: 'up{job="pve-exporter", instance="pve-exporter:9221"}'
+        values: "1 0x20"
+      - series: 'up{job="node-exporter", role="proxmox-host", instance="10.10.10.11:9100"}'
+        values: "1 0x20"
+      - series: 'up{job="node-exporter", role="proxmox-host", instance="10.10.10.12:9100"}'
+        values: "1x20"
+    alert_rule_test:
+      # The host alert fires after 3 minutes, before the exporter alert's 5.
+      - eval_time: 4m
+        alertname: ProxmoxHostDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: node-exporter, role: proxmox-host, instance: "10.10.10.11:9100" }
+            exp_annotations:
+              summary: A Proxmox host doesn't answer
+              description: "10.10.10.11:9100 hasn't answered node-exporter scrapes for 3 minutes. Losing a second host loses quorum."
+      - eval_time: 4m
+        alertname: ProxmoxExporterDown
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ProxmoxExporterDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: pve-exporter, instance: "pve-exporter:9221" }
             exp_annotations:
               summary: The Proxmox exporter can't scrape the cluster
               description: Proxmox metrics are missing, so the other Proxmox alerts can't fire. Check pve01 and the pve-exporter pod.
@@ -118,6 +147,34 @@ tests:
       - eval_time: 2h
         alertname: CertificateNotReady
         exp_alerts: []
+
+  - name: Served certificates and probes
+    interval: 1m
+    input_series:
+      # pve02 serves a certificate with 20 days left (1728000 s); pve01 has 300 days
+      - series: 'probe_ssl_earliest_cert_expiry{instance="https://pve02.lab.local:8006", target="pve02"}'
+        values: "1728000x90"
+      - series: 'probe_ssl_earliest_cert_expiry{instance="https://pve01.lab.local:8006", target="pve01"}'
+        values: "25920000x90"
+      - series: 'probe_success{instance="https://pihole.lab.local/admin/", target="pihole"}'
+        values: "0x30"
+      - series: 'probe_success{instance="https://pve01.lab.local:8006", target="pve01"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: TLSCertificateExpiringSoon
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: "https://pve02.lab.local:8006", target: pve02 }
+            exp_annotations:
+              summary: A served certificate expires in less than 21 days
+              description: "https://pve02.lab.local:8006 serves a certificate that expires in 19d 22h 59m 0s. For a Proxmox node or the Pi-hole, install the renewed one (docs/Bootstrap-and-deploy.md, Host certificates)."
+      - eval_time: 20m
+        alertname: EndpointProbeFailing
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: "https://pihole.lab.local/admin/", target: pihole }
+            exp_annotations:
+              summary: An HTTPS endpoint fails its probe
+              description: "https://pihole.lab.local/admin/ doesn't answer over HTTPS with a certificate the lab CA signed. Check the service, its DNS name and its certificate."
 
   - name: Flux
     interval: 1m
