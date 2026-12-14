@@ -78,7 +78,7 @@ Then bootstrap:
 ```bash
 flux bootstrap github \
   --owner=morandeirachema \
-  --repository=ProxmoxCluster \
+  --repository=HomeLab \
   --branch=main \
   --path=gitops/clusters/lab \
   --personal

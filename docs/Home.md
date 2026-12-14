@@ -1,4 +1,4 @@
-# ProxmoxCluster wiki
+# HomeLab wiki
 
 The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane, Flux GitOps, monitoring, Keycloak, PAM v2, practice labs (DevOps, cyber range, CISSP), a Pi-hole on a Synology NAS, and a Mac mini running a local model and an Obsidian second brain.
 

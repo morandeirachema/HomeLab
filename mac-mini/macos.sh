@@ -77,7 +77,7 @@ fi
 
 # Touch ID for sudo, also inside tmux (pam_reattach comes from the Brewfile).
 # sudo_local survives macOS updates; sudo falls back to the password.
-pam="# Managed by mac-mini/macos.sh (ProxmoxCluster): Touch ID for sudo"
+pam="# Managed by mac-mini/macos.sh (HomeLab): Touch ID for sudo"
 if [[ -f /opt/homebrew/lib/pam/pam_reattach.so ]]; then
   pam+=$'\n''auth       optional       /opt/homebrew/lib/pam/pam_reattach.so ignore_ssh'
 else
@@ -163,7 +163,7 @@ if [[ $role == mini ]]; then
   else
     # Files in sshd_config.d are read in name order and the first value wins,
     # so 010 overrides Apple's 100-macos.conf.
-    hardening="# Managed by mac-mini/macos.sh (ProxmoxCluster): key-only SSH
+    hardening="# Managed by mac-mini/macos.sh (HomeLab): key-only SSH
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
