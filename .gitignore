@@ -18,3 +18,7 @@ ansible/lab-tls/
 vault/.obsidian/workspace*.json
 vault/.obsidian/cache
 .github/tests/lab-alerts.rules.yaml
+artifacts/
+tofu/labs/.terraform/
+tofu/labs/*.tfstate*
+tofu/labs/terraform.tfvars

@@ -16,6 +16,7 @@ proxmox_access_tofu_privileges:
   - Datastore.Audit
   - Pool.Allocate
   - Pool.Audit
+  - SDN.Allocate # tofu/labs creates the lab SDN zone and vnets, and applies them
   - SDN.Audit
   - SDN.Use
   - Sys.Audit
