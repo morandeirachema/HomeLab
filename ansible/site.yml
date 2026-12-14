@@ -7,6 +7,9 @@
   hosts: k3s_servers
   become: true
   serial: 1
+  # Run notified restarts even if a later task fails, so a new k3s binary or unit isn't left
+  # waiting for a restart that never comes.
+  force_handlers: true
   roles:
     - keepalived
     - k3s_server
