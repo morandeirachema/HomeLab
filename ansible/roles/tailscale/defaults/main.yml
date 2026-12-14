@@ -1,0 +1,22 @@
+---
+# Off until you opt in (ansible/group_vars/proxmox/main.yml: tailscale_enabled: true).
+tailscale_enabled: false
+
+# A Tailscale auth key, read from the environment of the machine running
+# Ansible; never stored in this repo. Only needed the first time a node joins.
+tailscale_auth_key: "{{ lookup('ansible.builtin.env', 'TS_AUTHKEY') }}"
+
+# Debian suite for https://pkgs.tailscale.com/stable/debian
+tailscale_suite: trixie
+
+# Keep the node's own /etc/resolv.conf: a hypervisor should not depend on
+# MagicDNS to resolve its own mirrors.
+tailscale_accept_dns: false
+
+# The subnet router (set tailscale_subnet_router: true in one node's host_vars, e.g.
+# host_vars/pve01.yml) advertises the platform VLANs and every routed lab net from
+# config/labs.yml; isolated nets (the cyber range) are never advertised. Each route must
+# then be approved in the Tailscale admin console.
+tailscale_subnet_router: false
+tailscale_platform_routes: [10.10.10.0/24, 10.10.20.0/24, 10.10.30.0/24]
+tailscale_advertise_routes: "{{ (tailscale_platform_routes + lab_routed_nets) if tailscale_subnet_router | bool else [] }}"
