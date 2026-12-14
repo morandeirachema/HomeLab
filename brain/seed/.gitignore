@@ -1,0 +1,25 @@
+# local engine state (index, logs)
+.brain/
+# never leaves this machine — local model only
+99-Private/*
+!99-Private/.gitkeep
+# Obsidian per-device state
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/
+.DS_Store
+__pycache__/
+.claude/settings.local.json
+
+# deep-research working files
+research_notes/
+# left behind when a backup archive is unpacked
+.backup-*
+# links into the HomeLab checkout (make brain-vault): the engine and the agents' rules live there
+/brain
+/_brain
+/AGENTS.md
+/CLAUDE.md
+/.claude/commands
+/.agents/rules
+/.agents/skills

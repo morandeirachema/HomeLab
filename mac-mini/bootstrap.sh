@@ -23,6 +23,11 @@ if confirm "Install the packages in mac-mini/Brewfile (downloads software)?"; th
 fi
 
 echo "== Ollama launch agent =="
+# One Ollama on port 11434: this agent replaces Homebrew's own service if that one is running.
+if brew services list 2>/dev/null | grep -qE '^ollama +started'; then
+  brew services stop ollama
+  echo "Stopped Homebrew's ollama service; com.lab.ollama runs Ollama from now on."
+fi
 mkdir -p "$HOME/Library/LaunchAgents"
 cp "$PLIST_SRC" "$PLIST_DST"
 launchctl bootout "gui/$(id -u)/com.lab.ollama" 2>/dev/null || true
@@ -37,6 +42,9 @@ if confirm "Pull the models listed in mac-mini/models.txt (several GB, downloads
   done < "$REPO/mac-mini/models.txt"
 fi
 
-echo "== Vault =="
-echo "Open Obsidian and choose 'Open folder as vault' → $REPO/vault"
+echo "== Second brain =="
+# Creates ~/Notes (or keeps it) and links the engine in from brain/; notes never go to GitHub.
+make -C "$REPO" brain-vault
+echo "Open Obsidian and choose 'Open folder as vault' → ${NOTES:-$HOME/Notes}"
+echo "Then follow brain/_brain/docs/setup.md from step 3 (./brain status, the service, backups)."
 echo "Done."

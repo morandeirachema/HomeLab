@@ -164,19 +164,20 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Ollama bind | `127.0.0.1:11434` (localhost only) | `mac-mini/launchd/com.lab.ollama.plist` |
 | Keep-alive | `10m` | same |
 | Binary | `/opt/homebrew/bin/ollama` (Apple silicon path) | same |
-| Chat model | `qwen3.5:9b` | `mac-mini/models.txt` |
-| Embedding model | `nomic-embed-text` | `mac-mini/models.txt` |
+| Chat model | `qwen3.5:9b-q4_K_M` | `mac-mini/models.txt`, `brain/_brain/config.json` |
+| Embedding model | `qwen3-embedding:0.6b` | same |
 | Casks | `obsidian`, `claude`, `antigravity-ide` | `mac-mini/Brewfile` |
 | Formulae | `git`, `age`, `sops`, `ollama` | `mac-mini/Brewfile` |
 
-## Obsidian vault
+## Second brain
 
 | Setting | Value | Set in |
 |---|---|---|
-| New notes | folder `00-inbox` | `vault/.obsidian/app.json` |
-| Attachments | `03-resources/attachments` | same |
-| Links | wikilinks, updated on rename | same |
-| Templates | `templates/note.md`, `templates/daily.md` | `vault/templates/` |
+| Notes folder | `~/Notes`, a git repository with no remote | `NOTES` in the `Makefile` (`make brain-vault`) |
+| Engine settings | models, loop interval, digest hour, backup schedule | `brain/_brain/config.json` (shipped, public) |
+| This Mac's settings | NAS share, encryption: overrides the shipped file | `~/Notes/brain.config.json` (never in this repo) |
+| Obsidian settings, templates | copied once into the notes folder, then its own | `brain/seed/` |
+| All engine keys | | [engine reference](../brain/_brain/docs/engine.md#configuration-_brainconfigjson) |
 
 ## Labs (`config/labs.yml`, `tofu/labs/`)
 
@@ -200,7 +201,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | SOPS rule 1 | `*.sops.yaml` → age recipient `REPLACE_WITH_AGE_PUBLIC_KEY` | `.sops.yaml` |
 | SOPS rule 2 | `gitops/**/secret*.yaml` → same recipient | `.sops.yaml` |
 | age key location | `~/.config/sops/age/keys.txt` (laptop, not in repo) | — |
-| Git-ignored | `tofu/terraform.tfvars`, `tofu/.terraform/`, `tofu/*.tfstate*`, `*.decrypted.yaml`, `age-key*.txt`, `vault/.obsidian/workspace*.json`, `vault/.obsidian/cache` | `.gitignore` |
+| Git-ignored | `tofu/terraform.tfvars`, `tofu/.terraform/`, `tofu/*.tfstate*`, `*.decrypted.yaml`, `age-key*.txt`, `brain/.brain/` | `.gitignore` |
 
 ## CI
 

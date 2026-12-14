@@ -10,6 +10,7 @@ CMD        ?= status
 NAME       ?=
 RELEASE    ?=
 TOKEN_FILE ?= $(HOME)/.config/proxmox-cluster/tofu-api-token
+NOTES      ?= $(HOME)/Notes
 
 # The nodes start with Proxmox's self-signed certificates. Once they serve lab-CA ones
 # (docs/Bootstrap-and-deploy.md, "Host certificates"), run with PROXMOX_VE_INSECURE=false
@@ -17,13 +18,19 @@ TOKEN_FILE ?= $(HOME)/.config/proxmox-cluster/tofu-api-token
 export PROXMOX_VE_INSECURE ?= true
 
 .DEFAULT_GOAL := help
-.PHONY: help control tui tui-test labs-check labs-plan-offline access labs-init labs-plan labs-apply token gateway logs devops stack remote unpack kali lab
+.PHONY: help control brain-vault brain-test tui tui-test labs-check labs-plan-offline access labs-init labs-plan labs-apply token gateway logs devops stack remote unpack kali lab
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "  make %-18s %s\n", $$1, $$2 }'
 
 control: ## SSH names for every inventory host on this machine (~/.ssh/lab.conf); needs no node
 	cd ansible && ansible-playbook playbooks/control-node.yml
+
+brain-vault: ## Second brain: create or update the notes folder (NOTES=~/Notes); links the engine from brain/, notes never pushed
+	brain/link-vault.sh "$(NOTES)"
+
+brain-test: ## Test the second brain's engine (what CI runs; Apple's python3, like its service)
+	cd brain && /usr/bin/python3 -W error -m unittest discover -s _brain/tests
 
 tui: ## Console UI: nodes, labs, guests, apps and these workflows (uv, tui/)
 	uv run --project tui --locked python tui/labtui.py

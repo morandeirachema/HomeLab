@@ -15,8 +15,7 @@ kubeconfig*
 *.key
 dns/tls/
 ansible/lab-tls/
-vault/.obsidian/workspace*.json
-vault/.obsidian/cache
+brain/.brain/
 .github/tests/lab-alerts.rules.yaml
 artifacts/
 tofu/labs/.terraform/

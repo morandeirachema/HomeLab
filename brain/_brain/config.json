@@ -1,0 +1,33 @@
+{
+  "ollama_url": "http://localhost:11434",
+  "chat_model": "qwen3.5:9b-q4_K_M",
+  "embed_model": "qwen3-embedding:0.6b",
+  "num_ctx": 16384,
+  "keep_alive": "2m",
+  "interval_minutes": 10,
+  "settle_minutes": 2,
+  "digest_hour": 21,
+  "weekly_day": 6,
+  "git_sync": true,
+  "related_min_similarity": 0.6,
+  "stale_inbox_days": 7,
+  "log_max_mb": 5,
+  "recall_notes": 2,
+  "recall_min_days": 14,
+  "index_private": true,
+  "filing_folders": ["02-Projects", "03-Areas", "04-Resources", "05-Notes"],
+  "backup": {
+    "enabled": true,
+    "destination": "",
+    "mount_url": "",
+    "every_hours": 6,
+    "keep_local": 3,
+    "keep_daily": 7,
+    "keep_weekly": 4,
+    "keep_monthly": 12,
+    "encrypt": false,
+    "warn_days": 3,
+    "drill_days": 90,
+    "verify_days": 7
+  }
+}

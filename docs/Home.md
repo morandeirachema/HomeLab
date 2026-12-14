@@ -23,7 +23,7 @@ The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane,
 | [CISSP labs](CISSP-labs.md) | Optional projects, one per CISSP domain |
 | [Remote access](Remote-access.md) | `make lab`, the console UI, Tailscale, certificates |
 | [DNS (Pi-hole)](DNS-Pi-hole.md) | Records, the NAS setup, the network rules |
-| [Mac mini and second brain](Mac-mini-and-second-brain.md) | Ollama and Qwen, the Obsidian vault, Claude and Antigravity |
+| [Mac mini and second brain](Mac-mini-and-second-brain.md) | Ollama and Qwen, the brain's engine and notes folder, Claude and Antigravity |
 | [Secrets](Secrets.md) | What's secret, where it lives, how it's created |
 | [CI pipeline](CI-pipeline.md) | What the validation workflow checks and what it doesn't |
 | [Versions](Versions.md) | Pins, what was verified, and what isn't |
@@ -43,7 +43,7 @@ scripts/      lab-ctl, OVA and Kali import
 tui/          Console UI (make tui)
 gitops/       Flux manifests: clusters/, infrastructure/, monitoring/, apps/
 mac-mini/     Mac mini bootstrap: Brewfile, launchd agent, models
-vault/        Obsidian vault skeleton
+brain/        Second brain engine (notes live in ~/Notes, not here)
 dns/          Pi-hole compose file (Synology)
 docs/         These pages, plus settings and the TV and subscription notes
 .github/      CI workflow

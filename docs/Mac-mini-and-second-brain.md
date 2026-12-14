@@ -4,10 +4,10 @@
 
 | File | Purpose |
 |---|---|
-| `Brewfile` | `git`, `age`, `sops`, `ollama`; casks `obsidian`, `claude`, `antigravity-ide` |
-| `models.txt` | `qwen3.5:9b` (chat) and `nomic-embed-text` (embeddings) |
+| `Brewfile` | `git`, `age`, `sops`, `ollama` and the lab's CLIs; casks `obsidian`, `claude`, `antigravity-ide` |
+| `models.txt` | the brain's two models: `qwen3.5:9b-q4_K_M` (chat) and `qwen3-embedding:0.6b` (embeddings) |
 | `launchd/com.lab.ollama.plist` | Keeps `ollama serve` running, bound to `127.0.0.1:11434` (localhost only) |
-| `bootstrap.sh` | Applies the Brewfile, loads the agent, pulls the models. Asks before each download |
+| `bootstrap.sh` | Applies the Brewfile, loads the agent (stopping Homebrew's own `ollama` service if it runs), pulls the models, then runs `make brain-vault`. Asks before each download |
 
 Setup:
 
@@ -18,29 +18,32 @@ Setup:
 Notes:
 - The plist uses `/opt/homebrew/bin/ollama`, the Apple silicon path. An Intel Mac would differ.
 - Ollama has no authentication, so it listens on localhost only. Nothing on the LAN can reach it. Remote use goes through an SSH tunnel (see `mac-mini/README.md`).
-- Qwen 3.5 9B at the default Q4 quant is about 6.6 GB and fits in 16 GB. Q8 is tight with long context. Benchmark on the machine; the figures come from third-party aggregators.
-- `OLLAMA_KEEP_ALIVE=10m` unloads the model after 10 minutes idle.
+- Qwen 3.5 9B at Q4_K_M is about 6.6 GB and fits in 16 GB; the embedding model adds 639 MB. Why these two, with measurements: [Local model for a 16 GB Mac mini](../brain/reports/Local%20model%20for%20a%2016%20GB%20Mac%20mini.md).
+- `OLLAMA_KEEP_ALIVE=10m` unloads a model after 10 minutes idle. The brain asks for `2m` on each call (`keep_alive` in its config), so the Mac gets its memory back sooner.
+- If `ollama pull qwen3-embedding:0.6b` stalls, the brain's [setup](../brain/_brain/docs/setup.md#2-ollama-and-the-two-models) has the Hugging Face route.
 
-Using the model from Obsidian: point the AI plugin (for example Smart Connections) at `http://127.0.0.1:11434`. Use the Qwen tag for chat and `nomic-embed-text` for embeddings.
+## Second brain (`brain/`)
 
-## Obsidian vault (`vault/`)
+The engine, its rules, its playbooks and its docs are in [`brain/`](../brain/README.md). The notes are not in this repository: they live only on the Mac mini, in `~/Notes`, a git repository with no remote.
 
-PARA layout:
+```bash
+make brain-vault      # creates ~/Notes, or updates its links; never overwrites a note
+make brain-test       # the engine's tests, on Apple's python3 like its service
+```
 
-| Folder | Use |
-|---|---|
-| `00-inbox/` | Capture. Process weekly |
-| `01-projects/` | Active projects, with an end date (the homelab goes here) |
-| `02-areas/` | Ongoing responsibilities |
-| `03-resources/` | Reference material. Attachments in `03-resources/attachments` |
-| `04-archive/` | Finished or inactive |
-| `templates/` | `note.md` and `daily.md` (Templater syntax) |
+`make brain-vault` links the engine (`brain`, `_brain/`), the rulebook (`AGENTS.md`, `CLAUDE.md`) and the agents' entry points (`.claude/commands/`, `.agents/`) into `~/Notes`, so a `git pull` here updates them. It copies `Templates/`, `.obsidian/`, `Home.md` and `.gitignore` once from `brain/seed/`; after that they belong to the notes folder.
 
-Settings in `vault/.obsidian/app.json`: new notes go to the inbox, links are wikilinks, and links update on rename. Workspace and cache files are git-ignored.
+| | Where | On GitHub |
+|---|---|---|
+| Engine, rules, playbooks, docs | `brain/` in this repo | yes (public) |
+| Notes, including `99-Private/` | `~/Notes` on the Mac mini | **never** |
+| This Mac's settings (NAS share, encryption) | `~/Notes/brain.config.json` | never |
+| Search index, logs | `~/Notes/.brain/` | never |
+| Backups | staging on the Mac, then the NAS | never |
 
-Plugins to install in Obsidian (not in code): Templates, Daily notes, Backlinks, Graph view; community Dataview, Templater, Smart Connections.
+The engine refuses to run from `brain/` itself, so notes can't land in this repository. With no copy on GitHub, the NAS backup is the only copy of the notes off the Mac mini: set it up ([backup](../brain/_brain/docs/backup.md)), and put the NAS share in `brain.config.json`, not in the shipped `_brain/config.json`.
 
-Sync: git to a private remote is the source of truth. Obsidian Sync is optional. Don't store secrets in the vault.
+Daily use, the background service and the agents' permissions: [setup](../brain/_brain/docs/setup.md) and [how-to](../brain/_brain/docs/howto.md).
 
 ## AI subscriptions
 
