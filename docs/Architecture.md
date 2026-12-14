@@ -32,7 +32,7 @@ Inside a k3s VM, local-path doesn't enforce PVC sizes and places each volume on 
 | Cluster services and apps | Flux (GitOps) | `gitops/` |
 | Secrets | SOPS with age | `.sops.yaml`, encrypted files |
 | Mac mini | Brewfile, bootstrap script, launchd | `mac-mini/` |
-| Second brain | Obsidian vault in git | `vault/` |
+| Second brain | Engine, rules and docs in git; notes in `~/Notes` on the Mac mini, never in this repo | `brain/` |
 
 ## Logical view
 

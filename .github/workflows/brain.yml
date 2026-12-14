@@ -1,0 +1,58 @@
+name: brain
+
+# The second brain's engine (brain/): its tests, which also keep its docs in step with it, and the
+# script that creates a notes folder. Runs only when brain/ changes. The notes are never in this repo.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "brain/**"
+      - ".github/workflows/brain.yml"
+  pull_request:
+    paths:
+      - "brain/**"
+      - ".github/workflows/brain.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.x"]
+    defaults:
+      run:
+        working-directory: brain
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -W error -m unittest discover -s _brain/tests -v
+      - run: shellcheck brain link-vault.sh
+      - name: A notes folder made by link-vault.sh runs the engine through its links
+        run: |
+          notes="$RUNNER_TEMP/Notes"
+          ./link-vault.sh "$notes"
+          ./link-vault.sh "$notes" >/dev/null # a second run changes nothing and succeeds
+          test -z "$(git -C "$notes" remote)"
+          "$notes/brain" service plist | grep -q "<string>$notes</string>"
+          if ./brain service plist 2>/dev/null; then echo "the engine ran from the checkout" >&2; exit 1; fi
+
+  # The launchd service runs on Apple's /usr/bin/python3 (3.9 on current macOS), which setup-python cannot provide.
+  system-python:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: brain
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: /usr/bin/python3 --version
+      - run: /usr/bin/python3 -W error -m unittest discover -s _brain/tests -v

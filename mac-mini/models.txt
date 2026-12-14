@@ -1,4 +1,4 @@
-# Local models pulled by bootstrap.sh (one Ollama tag per line).
-# qwen3.5:9b is the official Ollama library tag (Q4_K_M, fits 16 GB RAM).
-qwen3.5:9b
-nomic-embed-text   # embeddings for note search in Obsidian plugins
+# Local models pulled by bootstrap.sh (one Ollama tag per line): the two the second brain uses,
+# the same as chat_model and embed_model in brain/_brain/config.json.
+qwen3.5:9b-q4_K_M      # chat: triage, ask, digest, weekly (6.6 GB, fits 16 GB RAM)
+qwen3-embedding:0.6b   # search vectors (639 MB); if the pull stalls, see brain/_brain/docs/setup.md

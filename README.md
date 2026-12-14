@@ -18,7 +18,7 @@ A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-avail
 | Ingress and TLS | Traefik (k3s) on a MetalLB VIP, lab CA via cert-manager for `*.lab.local` |
 | Identity | Keycloak 26.6 (vendored operator, Postgres via CloudNativePG), `lab` realm: Grafana and Proxmox sign-in by group ([Keycloak lab](docs/Keycloak-lab.md)) |
 | Apps | PAM v2 (placeholder for the real image) |
-| Second brain | Obsidian vault (PARA layout), Ollama running Qwen 3.5 9B, Claude and Antigravity |
+| Second brain | Obsidian vault worked by a local engine (Qwen 3.5 9B on Ollama) plus Claude and Antigravity; engine and rules in `brain/`, notes only on the Mac mini ([brain](brain/README.md)) |
 | Labs | DevOps lab (practice k3s, Forgejo CI), cyber range (Kali, isolated), optional CISSP projects; a lab gateway, `make lab` and a console UI (`make tui`) ([Labs](docs/Labs.md)) |
 | Remote access | Tailscale subnet router on the nodes, no open ports ([Remote access](docs/Remote-access.md)) |
 | Deferred | Wallix Bastion and Wallix AM trial (one-month trial, not on this cluster yet) |
@@ -35,10 +35,10 @@ scripts/      lab-ctl (start, stop, snapshot labs), OVA and Kali image import
 tui/          Console UI for the cluster and the labs (make tui)
 Makefile      Entry point for the labs and their tools (make help)
 mac-mini/     Mac mini bootstrap: Brewfile, Ollama launch agent, models
-vault/        Obsidian vault skeleton (PARA, templates)
+brain/        Second brain engine, rules and docs; make brain-vault links it into ~/Notes (notes never in git here)
 dns/          Pi-hole (on Synology NAS): lab.local records and DNS notes
 docs/         Documentation: index in the README, settings reference, all guides
-.github/      CI validation pipeline
+.github/      CI: validate (platform and labs), brain (the second brain's engine)
 ```
 
 ## Architecture
@@ -139,7 +139,7 @@ Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/S
 | Open items | [Gaps and open items](docs/Gaps-and-open-items.md) |
 | Wallix (deferred) | [Deferred: Wallix](docs/Deferred-Wallix.md) |
 | Subscriptions and TV | [Not managed as code](docs/Not-managed-as-code.md) · [TV notes](docs/tv-youtube-ads.md) · [Subscriptions](docs/subscriptions.md) |
-| Other folders | [`ansible/`](ansible) · [`tofu/`](tofu) · [`gitops/`](gitops) · [`mac-mini/`](mac-mini/README.md) · [`vault/`](vault/README.md) · [`dns/`](dns/README.md) · [`gitops/apps/pam-v2/`](gitops/apps/pam-v2/README.md) |
+| Other folders | [`ansible/`](ansible) · [`tofu/`](tofu) · [`gitops/`](gitops) · [`mac-mini/`](mac-mini/README.md) · [`brain/`](brain/README.md) · [`dns/`](dns/README.md) · [`gitops/apps/pam-v2/`](gitops/apps/pam-v2/README.md) |
 
 ## Deploy
 
