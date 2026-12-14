@@ -1,5 +1,5 @@
 # Automatic security updates for the k3s VMs, from the debian_autoupdates role in
-# github.com/morandeirachema/Lab. The two APT::Periodic lines are the "Manual Setup" in
+# the former Lab repository (merged into this one). The two APT::Periodic lines are the "Manual Setup" in
 # unattended-upgrades' README; which origins are upgraded stays the package default
 # (/etc/apt/apt.conf.d/50unattended-upgrades). k3s itself isn't an apt package, so it only
 # changes through k3s_server_version. Kernel updates wait for a reboot you choose.

@@ -1,7 +1,7 @@
 ---
 # Deploys this repository into k3s on every push to main.
 #
-# In the Lab repository this file lives under labs/devops/monitoring-stack/. make stack
+# In the HomeLab repository this file lives under labs/devops/monitoring-stack/. make stack
 # pushes that directory to the forge as the root of the "monitoring"
 # repository, which is where Forgejo looks for .forgejo/workflows.
 #

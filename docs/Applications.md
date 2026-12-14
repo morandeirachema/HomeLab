@@ -25,6 +25,7 @@ flowchart LR
   pveapi & ne & bb & k8s --> prom["Prometheus<br/>15 days / 20 GB"]
   prom -- "lab-alerts + chart rules" --> am["Alertmanager"] -- "bot" --> tg(["Telegram"])
   pods["Pod logs"] --> alloy["Alloy"] --> loki["Loki<br/>7 days"]
+  hosts["Host journals over syslog<br/>pve01–03 · labgw · DevOps lab VMs"] -- "TCP 10.10.20.31:1514" --> alloy
   prom & loki --> graf["Grafana<br/>Keycloak sign-in"]
   kuma["Uptime Kuma<br/>its own checks and login"]
 ```

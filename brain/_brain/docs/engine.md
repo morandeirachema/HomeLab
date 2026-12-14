@@ -60,7 +60,7 @@ Full guide, including the NAS setup: [backup](backup.md).
 
 | Command | What it does |
 |---|---|
-| `backup` | writes `<vault folder>-YYYYMMDD-HHMMSS.tar.gz` (here `Notes-…`) (every note, `99-Private/`, `.git`, a `git bundle` of the history, `.obsidian`, `brain.config.json`, the links to the engine; not `.brain/`) to the staging folder, reads it back to check it, writes a `.sha256` beside it, then copies it to `backup.destination` if that can be reached and verifies the copy against the checksum. Skips the archive when nothing changed. Applies retention in both places. Only one backup runs at a time. |
+| `backup` | writes `<vault folder>-YYYYMMDD-HHMMSS.tar.gz` (here `Notes-…`) (every note, `99-Private/`, `.git`, a `git bundle` of the history, `.obsidian`, `brain.config.json`; not `.brain/`, and not links that leave the vault, such as the engine's: `make brain-vault` restores those) to the staging folder, reads it back to check it, writes a `.sha256` beside it, then copies it to `backup.destination` if that can be reached and verifies the copy against the checksum. Skips the archive when nothing changed. Applies retention in both places. Only one backup runs at a time. |
 | `backup --force` | archive even if nothing changed |
 | `backup --list` | archives in staging and on the destination, with sizes |
 | `backup --verify` | re-hash every archive against its checksum and open the newest; exit code 1 if any is damaged |

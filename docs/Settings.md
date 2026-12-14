@@ -17,7 +17,9 @@ Every configuration value the repo sets, in one place. Values come from the file
 | Kubernetes API VIP | 10.10.20.20 | `k3s_vip` (TLS SAN) | `ansible/inventory.yml` |
 | Ingress VIP | 10.10.20.30 | MetalLB pool (Traefik), on VLAN 20 | `gitops/infrastructure/configs/metallb-pool.yaml` |
 | API VIP holder | keepalived, VRRP id 20, interface `k3s_nic: eth0`, priority 100/90/80, health check `https://127.0.0.1:6443/ping` | keepalived on the k3s servers | `ansible/roles/keepalived/`, `ansible/group_vars/k3s_servers/main.yml` |
-| Mac mini | 10.10.30.50 | Ollama bind address | `mac-mini/launchd/com.lab.ollama.plist` |
+| Mac mini | 10.10.30.50 (DHCP reservation, not set in code) | Second brain host, lab control node. Ollama binds `127.0.0.1`, not this address | `dns/docker-compose.yml` (`macmini` record) |
+| Lab gateway | 10.10.30.10 | `labgw`, uplink on VLAN 30 | `ansible/inventory.yml`, `config/labs.yml` |
+| Log collector | 10.10.20.31 | Alloy syslog (MetalLB pool `collector`) | `gitops/infrastructure/configs/metallb-pool.yaml`, `config/labs.yml` |
 | Pi-hole | `PIHOLE_IP` (not set; its own LAN address via macvlan) | DNS server | NAS project `.env`, `dns/docker-compose.yml` |
 | Gateway, VLAN 10 | 10.10.10.1 | Management gateway | `ansible/group_vars/proxmox/main.yml` |
 | Gateway, VLAN 20 | 10.10.20.1 | Kubernetes gateway | `tofu/main.tf` |
@@ -28,8 +30,10 @@ Every configuration value the repo sets, in one place. Values come from the file
 |---|---|---|---|
 | 10 | 10.10.10.0/24 | Proxmox management | Ansible `proxmox_base`, PAMv2 egress |
 | 20 | 10.10.20.0/24 | Kubernetes nodes, API VIP, ingress VIP | `tofu/main.tf` (k3s NIC on VLAN 20), MetalLB, Pi-hole records, PAMv2 egress |
-| 30 | 10.10.30.0/24 | Services: Mac mini | Pi-hole records |
-| 40 | 10.10.40.0/24 | Security lab (Wallix, deferred) | `tofu/main.tf` (commented), PAMv2 egress |
+| 30 | 10.10.30.0/24 | Services: Mac mini, lab gateway uplink | Pi-hole records, `config/labs.yml` (`uplink`) |
+| 40 | 10.10.40.0/24 | Security lab (Wallix, deferred) | `tofu/main.tf` (the Wallix resource; its VM list is empty), PAMv2 egress |
+| 120 | 10.20.20.0/24 | DevOps lab (SDN vnet `devops`) | `config/labs.yml` |
+| 130 | 10.20.30.0/24 | Cyber range (SDN vnet `cyber`, isolated) | `config/labs.yml` |
 
 Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/templates/interfaces.j2`).
 
@@ -37,7 +41,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 
 | Setting | Value | Set in |
 |---|---|---|
-| Provider | `bpg/proxmox` `~> 0.110` | `tofu/versions.tf` |
+| Provider | `bpg/proxmox` `~> 0.110` (platform) and `~> 0.124` (labs), both locked to `0.125.2` | `tofu/versions.tf`, `tofu/labs/versions.tf`, the two `.terraform.lock.hcl` |
 | Template VMIDs | 9001 (pve01), 9002 (pve02), 9003 (pve03): one Debian 12 cloud-init template per node, created after the cluster forms | `tofu/variables.tf` (`template_vmids`) |
 | Datastore | `local-lvm` (or `local-zfs`) | `tofu/variables.tf` |
 | k3s VMs | VMIDs 201–203, 2 vCPU, 6144 MB RAM, 150 GB disk, full clone of the template on the same node | `tofu/variables.tf`, `tofu/main.tf` |
@@ -198,8 +202,8 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 
 | Item | Value | Set in |
 |---|---|---|
-| SOPS rule 1 | `*.sops.yaml` → age recipient `REPLACE_WITH_AGE_PUBLIC_KEY` | `.sops.yaml` |
-| SOPS rule 2 | `gitops/**/secret*.yaml` → same recipient | `.sops.yaml` |
+| SOPS rule 1 (first match wins) | `gitops/**/*.sops.yaml` → age recipient `REPLACE_WITH_AGE_PUBLIC_KEY`, encrypting only `data` and `stringData` | `.sops.yaml` |
+| SOPS rule 2 | every other `*.sops.yaml` (the Ansible group vars) → same recipient, every value encrypted | `.sops.yaml` |
 | age key location | `~/.config/sops/age/keys.txt` (laptop, not in repo) | — |
 | Git-ignored | `tofu/terraform.tfvars`, `tofu/.terraform/`, `tofu/*.tfstate*`, `*.decrypted.yaml`, `age-key*.txt`, `brain/.brain/` | `.gitignore` |
 
@@ -207,7 +211,10 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 
 | Setting | Value | Set in |
 |---|---|---|
-| Workflow | `validate` (push to main, pull requests) | `.github/workflows/validate.yml` |
+| Workflows | `validate` (push to main, pull requests); `brain` (the same events, only when `brain/` changes) | `.github/workflows/validate.yml`, `brain.yml` |
+| Brain tests in CI | Python `3.12` and `3.x` on Ubuntu, `/usr/bin/python3` on macOS | `.github/workflows/brain.yml` |
+| uv in CI | `0.13.10` (console UI tests) | `.github/workflows/validate.yml` |
+| Dependabot | weekly: GitHub Actions, `bpg/proxmox` in `tofu/` and `tofu/labs/` (one grouped PR), uv in `tui/`, the Pi-hole image in `dns/` | `.github/dependabot.yml` |
 | OpenTofu in CI | `1.13.11` (`opentofu/setup-opentofu` v2.0.2) | same |
 | Python in CI | `3.13` (needed by ansible-core 2.22); ansible-core `2.22.1`, ansible-lint `26.11.1`, yamllint `1.38.0` | same |
 | kubeconform in CI | `v0.8.0`, CRD schemas from the datreeio CRDs-catalog | same |

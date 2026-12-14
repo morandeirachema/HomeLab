@@ -82,5 +82,5 @@ These mini PCs have no IPMI. Two BIOS settings stand in for it:
 - [ ] Key-only root SSH on the nodes once key login works (`PasswordAuthentication no` in a file under `/etc/ssh/sshd_config.d/`).
 - [ ] Two-factor login: Keycloak OTP for the `keycloak` realm ([Keycloak lab](Keycloak-lab.md), exercise 3), and TOTP for root under *Datacenter → Permissions → Two Factor*.
 - [ ] Trust the lab CA and turn TLS verification on (section 3).
-- [ ] Confirm the `TofuProvisioner` role needs nothing more, and nothing less ([Gaps](Gaps-and-open-items.md), open item 11).
+- [ ] Confirm the `TofuProvisioner` role needs nothing more, and nothing less ([Gaps](Gaps-and-open-items.md), open item 14).
 - [ ] No port forwards to the nodes; remote access goes only through Tailscale.

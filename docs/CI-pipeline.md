@@ -1,18 +1,35 @@
 # CI pipeline
 
-Workflow: `.github/workflows/validate.yml`. Runs on push to `main` and on pull requests. It runs on GitHub-hosted runners and needs no secrets or cluster access.
+Two workflows, both on GitHub-hosted runners with no secrets and no cluster access:
 
-Every downloaded tool is pinned to a version and checked against a SHA-256 written in the workflow (`env:` at the top), so a replaced release asset fails the job.
+| Workflow | File | Runs on | Covers |
+|---|---|---|---|
+| `validate` | `.github/workflows/validate.yml` | every push to `main` and every pull request | the platform, the labs and the console UI |
+| `brain` | `.github/workflows/brain.yml` | pushes to `main` and pull requests that change `brain/` | the second brain's engine and its docs |
+
+Every tool `validate` downloads is pinned to a version and checked against a SHA-256 written in the workflow (`env:` at the top), so a replaced release asset fails the job. Actions are pinned to commit SHAs in both workflows.
 
 ```mermaid
 flowchart LR
-  ev["Push to main<br/>or pull request"] --> tofu["tofu<br/>fmt · validate · test"]
-  ev --> ans["ansible<br/>yamllint · ansible-lint · syntax"]
-  ev --> man["manifests<br/>kustomize · kubeconform + CRDs"]
-  ev --> helm["helm<br/>render HelmReleases · kubeconform"]
-  ev --> chk["checks<br/>shellcheck · compose · actionlint<br/>promtool · gitleaks"]
-  ev --> tui["tui<br/>console UI tests"]
+  ev["Push to main<br/>or pull request"]
+  subgraph validate["validate · always"]
+    tofu["tofu<br/>fmt · validate · test<br/>labs: validate · offline plan"]
+    ans["ansible<br/>yamllint · ansible-lint · syntax"]
+    man["manifests<br/>kustomize · kubeconform + CRDs<br/>DevOps lab stack"]
+    helm["helm<br/>render HelmReleases · kubeconform"]
+    chk["checks<br/>shellcheck · compose · actionlint<br/>promtool · gitleaks"]
+    tui["tui<br/>console UI tests"]
+  end
+  subgraph brain["brain · only when brain/ changes"]
+    bt["test (Python 3.12, 3.x)<br/>engine and docs tests · shellcheck<br/>link-vault.sh smoke test"]
+    bs["system-python (macOS)<br/>the same tests on Apple's python3"]
+  end
+  ev --> tofu & ans & man & helm & chk & tui
+  ev -- "brain/**" --> bt & bs
+  dep["Dependabot · weekly"] -. "update PRs" .-> ev
 ```
+
+## `validate`
 
 | Job | Checks |
 |---|---|
@@ -23,11 +40,25 @@ flowchart LR
 | `helm` | `.github/scripts/render-helmreleases.py` renders every HelmRelease with its own values (`helm template`, chart from its HelmRepository or GitRepository), then `kubeconform -strict` checks the output |
 | `checks` | `shellcheck` on `mac-mini/*.sh` and `scripts/*.sh`; `docker compose config` on the Pi-hole file (dummy `.env` values); `actionlint` on the workflow; `promtool check rules` and `promtool test rules` on the alert rules (`.github/tests/alert-rules.test.yaml`); `gitleaks` for committed secrets |
 
+## `brain`
+
+| Job | Checks |
+|---|---|
+| `test` (Python 3.12 and 3.x, Ubuntu) | `python -W error -m unittest discover -s _brain/tests`: the engine's tests, with no Ollama, and the docs tests, which fail when a command, option or config key isn't documented or a link is broken. `shellcheck` on `brain` and `link-vault.sh`. A smoke test: `link-vault.sh` builds a notes folder twice (the second run must change nothing), the folder has no git remote, the engine runs through the links, and it refuses to run from the checkout |
+| `system-python` (macOS) | the same tests on `/usr/bin/python3`, the Python the brain's launchd service runs on |
+
+Locally: `make brain-test`.
+
+## Dependabot
+
+`.github/dependabot.yml`, weekly: the GitHub Actions in both workflows, the OpenTofu provider in `tofu/` and `tofu/labs/` (grouped, so both stacks move in one pull request), the console UI's Python dependencies (`tui/`, uv) and the Pi-hole image tag (`dns/`). Helm chart versions, the k3s pin, the tool versions in `validate.yml` and the Forgejo pins aren't covered: check them by hand ([Versions](Versions.md)).
+
 ## What it doesn't check
 
 - Live behaviour: no cluster, no `tofu plan` against Proxmox, no Flux dry run against an API server.
 - SOPS decryption (no keys in CI) and whether the encrypted secret files exist.
-- Freshness of version pins (Dependabot covers the GitHub Actions, the OpenTofu provider and the Pi-hole image).
+- Freshness of the pins Dependabot doesn't watch (see above).
+- The brain against a real model: its tests stub Ollama. `./brain eval` measures triage and search on the real notes, on the Mac mini.
 
 ## Failures seen so far, and how they were fixed
 
@@ -37,4 +68,4 @@ flowchart LR
 
 ## Running the checks locally
 
-Install the tools first (on your laptop, your choice). Then run the same commands as the jobs above. For the `helm` job: `python .github/scripts/render-helmreleases.py . rendered` (needs `helm`, `git` and PyYAML).
+The Mac mini's Brewfile installs the tools (`mac-mini/Brewfile`); on another machine install them yourself. `make labs-check` runs the labs' offline checks and the console UI tests, `make brain-test` the brain's. For the rest, run the same commands as the jobs above. For the `helm` job: `python .github/scripts/render-helmreleases.py . rendered` (needs `helm`, `git` and PyYAML).

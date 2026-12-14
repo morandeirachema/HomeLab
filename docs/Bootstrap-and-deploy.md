@@ -13,12 +13,13 @@ flowchart TB
   s7["7 · DNS<br/>Pi-hole on the NAS"] -. "can come first" .-> s3
   s6 --> s8["8 · Host certificates<br/>Proxmox and Pi-hole"]
   s8 --> kc["Keycloak sign-in<br/>(Keycloak lab guide)"]
-  s9["9 · Mac mini<br/>independent"]
+  s6 --> s10["10 · Labs<br/>make access · labs-apply · gateway · logs"]
+  s9["9 · Mac mini and second brain<br/>independent: bootstrap.sh, make brain-vault"]
 ```
 
-## 0. Tools (on the admin laptop)
+## 0. Tools (on the admin laptop or the Mac mini)
 
-OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. Install them yourself; the repo doesn't install anything.
+OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. On the Mac mini, `mac-mini/Brewfile` installs them all (step 9, which can come first). On another machine, install them yourself.
 
 ## 1. Proxmox nodes
 
@@ -126,4 +127,16 @@ kubectl -n cert-manager get secret pihole-tls -o jsonpath='{.data.tls\.crt}' | b
 ./mac-mini/bootstrap.sh
 ```
 
-The script asks before each download. See [Mac mini and second brain](Mac-mini-and-second-brain.md).
+The script asks before each download. It installs the tools, keeps Ollama running on localhost, pulls the second brain's two models and runs `make brain-vault`, which creates the notes folder `~/Notes` and links the brain's engine into it from `brain/`. The notes never go into this repository. Then finish the brain's own setup (the background service, the agents' permissions, the NAS backup): [setup](../brain/_brain/docs/setup.md). See [Mac mini and second brain](Mac-mini-and-second-brain.md).
+
+## 10. Labs
+
+The practice labs are built on demand, after the platform runs (they send their logs to Alloy in k3s):
+
+```bash
+make access                     # already done in step 1 if you ran site.yml --limit proxmox
+make labs-init labs-apply       # SDN zone and vnets, pools, the lab gateway, the lab VMs (stopped)
+make gateway logs               # the gateway's DHCP, DNS and firewall; journals to Loki
+```
+
+The router needs a static route (`10.20.20.0/24` via `10.10.30.10`) and VLANs 120 and 130 trunked to the nodes. The full order, the memory plan and each lab's steps: [Labs](Labs.md).
