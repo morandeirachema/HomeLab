@@ -40,6 +40,22 @@ jobs:
       - run: tofu validate
       - name: tofu test (plan-only, mocked Proxmox provider)
         run: tofu test
+      - name: Labs stack (tofu/labs) validate
+        working-directory: tofu/labs
+        run: |
+          tofu init -backend=false -input=false
+          tofu validate
+      # validate never reads config/labs.yml; this plan runs every precondition on it and on
+      # the inventory with no cluster: empty state, no refresh, a TEST-NET endpoint and a
+      # dummy token (see labs-plan-offline in the Makefile).
+      - name: Labs stack offline plan (every plan-time check)
+        working-directory: tofu/labs
+        env:
+          PROXMOX_VE_API_TOKEN: tofu@pve!tofu=offline-check
+        run: |
+          tofu plan -no-color -refresh=false -input=false -lock=false -state=/dev/null \
+            -var offline_check=true -var proxmox_endpoint=https://192.0.2.1:8006/ \
+            -var 'ssh_public_keys=["ssh-ed25519 AAAA offline-check"]'
 
   ansible:
     runs-on: ubuntu-latest
@@ -50,14 +66,17 @@ jobs:
           python-version: "3.13"
       - run: pip install ansible-core==2.22.1 ansible-lint==26.11.1 yamllint==1.38.0
       - name: yamllint (vendored Keycloak manifests excluded)
-        run: find gitops -name '*.yaml' -not -path '*/keycloak-operator/*' -print0 | xargs -0 yamllint -d relaxed ansible dns
-      - run: ansible-lint ansible/site.yml
+        run: find gitops labs -name '*.yaml' -not -path '*/keycloak-operator/*' -print0 | xargs -0 yamllint -d relaxed ansible dns config
+      - name: ansible-lint (production profile), the platform and the lab playbooks
+        working-directory: ansible
+        run: ansible-lint --profile production site.yml playbooks/*.yml
       - name: Install the collections (community.sops vars plugin)
         working-directory: ansible
         run: ansible-galaxy collection install -r requirements.yml
       - name: Syntax check with ansible.cfg (inventory, SOPS vars plugin)
         working-directory: ansible
-        run: ansible-playbook site.yml --syntax-check
+        run: |
+          for p in site.yml playbooks/*.yml; do ansible-playbook "$p" --syntax-check; done
 
   manifests:
     runs-on: ubuntu-latest
@@ -81,6 +100,19 @@ jobs:
             -schema-location default -schema-location "$CRD_SCHEMAS" \
             -skip kustomize.config.k8s.io/v1beta1/Kustomization,apiextensions.k8s.io/v1/CustomResourceDefinition \
             gitops
+      - name: Schema check, the DevOps lab's stack (deployed by its forge, not by Flux)
+        run: kubectl kustomize labs/devops/monitoring-stack | kubeconform -strict -summary -
+
+  tui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install uv==0.13.10
+      - name: Console UI tests (fake Proxmox API, dependencies from tui/uv.lock)
+        run: uv run --project tui --locked pytest -q tui
 
   helm:
     runs-on: ubuntu-latest
@@ -114,7 +146,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck mac-mini/bootstrap.sh
+        run: shellcheck mac-mini/bootstrap.sh mac-mini/macos.sh scripts/*.sh
       - name: Pi-hole compose file (dummy values for the required .env variables)
         env:
           PIHOLE_PASSWORD: ci

@@ -22,3 +22,6 @@ artifacts/
 tofu/labs/.terraform/
 tofu/labs/*.tfstate*
 tofu/labs/terraform.tfvars
+__pycache__/
+.pytest_cache/
+tui/.venv/
