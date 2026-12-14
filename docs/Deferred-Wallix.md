@@ -9,10 +9,21 @@ Wallix Bastion and Wallix AM are a one-month trial. They aren't on this cluster 
 
 ## When it starts
 
-1. Decide where it runs. Not on these three nodes, for now.
+1. Decide where it runs: the labs layer on these nodes (a `wallix` lab and pool in `config/labs.yml`), stopping the other labs while it runs.
 2. Get the trial image and licence from WALLIX first, so the trial clock isn't spent on setup.
 3. Check the WALLIX 12.3 deployment guide for hypervisor support and minimum resources. The search didn't find these.
 4. Re-enable the entries (or add them for the new host), then run `tofu plan`.
 5. The application configuration isn't code. Keep notes in the wiki.
 
 The trial length is one month, according to a review site. Confirm with WALLIX.
+
+## Two ways to build it, once decided
+
+The labs layer ([Labs](Labs.md)) can now import appliances from OVAs, so either option is code:
+
+| Option | What you build | What you learn |
+|---|---|---|
+| Wallix OVAs only | Bastion and Access Manager imported with `make unpack OVA=...` into a `wallix` lab in `config/labs.yml`, with local accounts | The PAM products themselves: targets, authorizations, session recording |
+| Keycloak plus the Bastion and Access Manager OVAs | The same appliances, with Keycloak as the identity provider for Access Manager (and, through it, the Bastion), using the `lab` realm and its groups | PAM and federation together: SSO into the access portal, group-based authorizations, MFA from Keycloak |
+
+The second builds on the [Keycloak lab](Keycloak-lab.md). Before choosing, check in the WALLIX 12.x documentation which identity-provider protocols (SAML or OpenID Connect) Access Manager supports, and the appliances' memory needs against the [memory budget](Labs.md#memory-budget). Both appliances together likely need a node's whole lab budget, so the other labs would stay stopped.
