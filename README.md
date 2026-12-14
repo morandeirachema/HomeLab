@@ -134,7 +134,6 @@ Testing against a live cluster is not in CI yet.
 ## Open items
 
 Hardware and accounts (only you can do these):
-- Disk size on the S12 and S13 Pro (RAM and CPU are confirmed: N100 and N150, 16 GB each).
 - Which node is the Mac mini's LAN neighbour: its address `10.10.30.50` needs a DHCP reservation.
 - Pi-hole's own address (`PIHOLE_IP`) and the rest of the NAS `.env` (see `dns/README.md`); then `dns_servers` in `tofu/terraform.tfvars`.
 - UPS: losing two Proxmox nodes loses quorum.

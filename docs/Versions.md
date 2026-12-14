@@ -16,6 +16,7 @@ Research done in December 2026. Sources conflicted in places, so confirm each pi
 | Prometheus Operator CRDs | chart `33.0.2` (operator v0.95.2, matches kube-prometheus-stack 96.2.1) | 33.0.2 | Current; move with kube-prometheus-stack |
 | Loki | chart `22.0.1` (grafana-community, Loki 3.7.11) | 22.0.1 | Current; rendered in CI |
 | Alloy | chart `1.16.1` (grafana) | 1.16.1 (Alloy v1.22.1) | Current |
+| Blackbox exporter | chart `12.1.1` (prometheus-community) | 12.1.1 (v0.30.0) | Current |
 | Flux | not pinned (CLI) | 2.10.0 per endoflife.date; sources conflict | Use the newest CLI; `flux bootstrap github` |
 | Pi-hole | `pihole/pihole:2026.11.0` | tag exists on Docker Hub | Pinned |
 | Uptime Kuma | `louislam/uptime-kuma:2.5.13` | tag exists on Docker Hub | Pinned |

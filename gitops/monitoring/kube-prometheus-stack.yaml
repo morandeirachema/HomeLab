@@ -80,6 +80,10 @@ spec:
             name: grafana-oauth
             key: client-secret
       grafana.ini:
+        # The public URL. Grafana builds the OAuth redirect from it; the default would be
+        # http://grafana.lab.local:3000/, which Keycloak rejects.
+        server:
+          root_url: https://grafana.lab.local/
         auth.generic_oauth:
           enabled: true
           name: Keycloak
@@ -89,6 +93,15 @@ spec:
           token_url: https://keycloak.lab.local/realms/lab/protocol/openid-connect/token
           api_url: https://keycloak.lab.local/realms/lab/protocol/openid-connect/userinfo
           tls_client_ca: /etc/grafana/lab-ca/ca.crt
+          use_pkce: true # the grafana client requires S256 (realm-lab.yaml)
+          login_attribute_path: preferred_username
+          email_attribute_path: email
+          name_attribute_path: name
+          # Keycloak groups (the 'groups' claim) decide the Grafana role. With strict on, a user
+          # in neither lab-admins nor lab-viewers can't sign in.
+          role_attribute_path: "contains(groups[*], 'lab-admins') && 'Admin' || contains(groups[*], 'lab-viewers') && 'Viewer'"
+          role_attribute_strict: true
+          signout_redirect_url: https://keycloak.lab.local/realms/lab/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=https%3A%2F%2Fgrafana.lab.local%2Flogin
     alertmanager:
       enabled: true
       alertmanagerSpec:

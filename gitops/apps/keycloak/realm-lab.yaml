@@ -1,6 +1,10 @@
-# Realm defined as code: clients for Grafana and Proxmox (PAM v2 has no OIDC sign-in yet).
+# Realm 'lab' as code: two groups and the OIDC clients for Grafana and Proxmox (PAM v2 has no
+# OIDC sign-in yet).
 # The operator imports a realm only if it doesn't exist; later edits here aren't applied to a
-# running Keycloak. Keycloak generates the client secrets: copy them into the SOPS files.
+# running Keycloak (use the admin console, or delete the realm to reimport it).
+# Client secrets come from the keycloak-client-secrets Secret (secrets.sops.yaml) through the
+# placeholders below; the same values go in grafana-oauth and the Proxmox Ansible secrets.
+# Users aren't in Git: create them in the admin console (docs/Keycloak-lab.md).
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakRealmImport
 metadata:
@@ -8,24 +12,73 @@ metadata:
   namespace: keycloak
 spec:
   keycloakCRName: keycloak
+  placeholders:
+    GRAFANA_CLIENT_SECRET:
+      secret: { name: keycloak-client-secrets, key: grafana }
+    PROXMOX_CLIENT_SECRET:
+      secret: { name: keycloak-client-secrets, key: proxmox }
   realm:
     realm: lab
+    displayName: Home lab
     enabled: true
     sslRequired: external
     bruteForceProtected: true
+    passwordPolicy: length(12) and notUsername
+    # lab-admins: Grafana Admin and Proxmox Administrator. lab-viewers: Grafana Viewer and
+    # Proxmox PVEAuditor. Users in neither group can't sign in to Grafana.
+    groups:
+      - name: lab-admins
+      - name: lab-viewers
+    # A 'groups' claim (group names, no path) in the ID token, access token and userinfo.
+    clientScopes:
+      - name: groups
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: "true"
+        protocolMappers:
+          - name: groups
+            protocol: openid-connect
+            protocolMapper: oidc-group-membership-mapper
+            config:
+              claim.name: groups
+              full.path: "false"
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
     clients:
       - clientId: grafana
+        name: Grafana
         enabled: true
         protocol: openid-connect
         publicClient: false
+        clientAuthenticatorType: client-secret
+        secret: ${GRAFANA_CLIENT_SECRET}
         standardFlowEnabled: true
+        directAccessGrantsEnabled: false
         redirectUris:
           - https://grafana.lab.local/login/generic_oauth
+        webOrigins:
+          - https://grafana.lab.local
+        attributes:
+          pkce.code.challenge.method: S256
+          post.logout.redirect.uris: https://grafana.lab.local/login
+        defaultClientScopes: [profile, email, groups]
       - clientId: proxmox
+        name: Proxmox VE
         enabled: true
         protocol: openid-connect
         publicClient: false
+        clientAuthenticatorType: client-secret
+        secret: ${PROXMOX_CLIENT_SECRET}
         standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        # Proxmox sends the address the web UI was opened at (the origin) as the redirect URL.
         redirectUris:
-          - https://10.10.10.11:8006/*
+          - https://pve01.lab.local:8006
+          - https://pve01.lab.local:8006/*
+          - https://pve02.lab.local:8006
+          - https://pve02.lab.local:8006/*
+          - https://pve03.lab.local:8006
+          - https://pve03.lab.local:8006/*
+        defaultClientScopes: [profile, email, groups]
     users: []

@@ -1,8 +1,15 @@
-# Managed by Ansible. Applies the VRRP peer firewall at boot, before keepalived starts.
+# Managed by Ansible. Applies the VRRP peer firewall at boot, before the network and keepalived.
+# An early-boot unit, like netfilter-persistent: without DefaultDependencies=no it would be
+# ordered after basic.target, and Before=network-pre.target would form a cycle with Debian's
+# cloud-init-network.service (After=networking.service, Before=sysinit.target). systemd breaks
+# such a cycle by dropping a unit at boot, which could leave VRRP open or the VM offline.
 [Unit]
 Description=VRRP peer firewall for keepalived
-Wants=network-pre.target
-Before=network-pre.target keepalived.service
+DefaultDependencies=no
+Wants=network-pre.target systemd-modules-load.service local-fs.target
+After=systemd-modules-load.service local-fs.target
+Before=network-pre.target keepalived.service shutdown.target
+Conflicts=shutdown.target
 
 [Service]
 Type=oneshot
