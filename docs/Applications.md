@@ -14,6 +14,21 @@ Namespace `monitoring`.
 | Alert rules | PrometheusRule `lab-alerts` (`alert-rules.yaml`) plus the chart's default rules | See [Alerts](#alerts) |
 | Proxmox exporter | Deployment `pve-exporter` (image 3.12.0) and a ServiceMonitor | Config from the `pve-exporter-credentials` secret (`pve.yml`). The config path and port are unverified: check the exporter README |
 
+```mermaid
+flowchart LR
+  subgraph sources["Metrics sources"]
+    pveapi["Proxmox API on pve01<br/>via pve-exporter"]
+    ne["node-exporter<br/>pve01–03"]
+    bb["blackbox exporter<br/>HTTPS and certificate checks"]
+    k8s["kubelet · kube-state-metrics (+ Flux)<br/>etcd :2381 · cert-manager · Keycloak"]
+  end
+  pveapi & ne & bb & k8s --> prom["Prometheus<br/>15 days / 20 GB"]
+  prom -- "lab-alerts + chart rules" --> am["Alertmanager"] -- "bot" --> tg(["Telegram"])
+  pods["Pod logs"] --> alloy["Alloy"] --> loki["Loki<br/>7 days"]
+  prom & loki --> graf["Grafana<br/>Keycloak sign-in"]
+  kuma["Uptime Kuma<br/>its own checks and login"]
+```
+
 The Proxmox hosts' own node-exporter (installed by `proxmox_base`) is scraped as job `node-exporter` (`role=proxmox-host`), so the chart's node alerts cover their disks and memory too. Still missing: scrape targets for the Mac mini and the NAS. Prometheus and Alertmanager have no login, so they get no ingress: use Grafana or `kubectl port-forward`.
 
 ### Alerts
