@@ -13,9 +13,9 @@
 #
 # Environment (all optional):
 #   PROXMOX_VE_ENDPOINT   default https://<first proxmox host in ansible/inventory.yml>:8006/
-#   PROXMOX_VE_API_TOKEN  default: the file ansible/playbooks/pve-iac.yml wrote,
+#   PROXMOX_VE_API_TOKEN  default: the file the proxmox_access role wrote (make access),
 #                         ~/.config/proxmox-cluster/tofu-api-token
-#   PROXMOX_VE_CACERT     the cluster CA (a copy of /etc/pve/pve-root-ca.pem) to verify against
+#   PROXMOX_VE_CACERT     the CA to verify against (the lab CA, ansible/lab-tls/ca.crt)
 #   PROXMOX_VE_INSECURE   true to accept the cluster's certificate unverified (ignored with CACERT)
 #   LAB_TASK_TIMEOUT      seconds to wait for each Proxmox task (default 600)
 #
@@ -44,14 +44,15 @@ done
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [[ -z ${PROXMOX_VE_ENDPOINT:-} ]]; then
   # The first ansible_host after the proxmox group's key, as OpenTofu uses the first node.
-  first=$(awk '/^[[:space:]]+proxmox:/ { p = 1 } p && /ansible_host:/ { print $2; exit }' \
+  # Works for both block style and flow style ({ ansible_host: ... }) host entries.
+  first=$(awk '/^[[:space:]]+proxmox:/ { p = 1 } p && /ansible_host:/ { sub(/.*ansible_host:[[:space:]]*/, ""); sub(/[[:space:]}].*/, ""); print; exit }' \
             "$REPO_ROOT/ansible/inventory.yml")
   [[ -n $first ]] || die "no proxmox host in ansible/inventory.yml: set PROXMOX_VE_ENDPOINT"
   PROXMOX_VE_ENDPOINT="https://$first:8006/"
 fi
 if [[ -z ${PROXMOX_VE_API_TOKEN:-} ]]; then
   token_file="$HOME/.config/proxmox-cluster/tofu-api-token"
-  [[ -r $token_file ]] || die "set PROXMOX_VE_API_TOKEN or run ansible/playbooks/pve-iac.yml to create $token_file"
+  [[ -r $token_file ]] || die "set PROXMOX_VE_API_TOKEN or run make access to create $token_file"
   PROXMOX_VE_API_TOKEN=$(tr -d '\n' < "$token_file")
 fi
 TLS=()

@@ -1,15 +1,39 @@
-# Mac mini (second brain host). Apply with: brew bundle --file=mac-mini/Brewfile
+# Mac mini (second brain host and lab control node). Apply with: brew bundle --file=mac-mini/Brewfile
 # Verify cask names with `brew search` before the first run.
 
 tap "homebrew/bundle"
+tap "fluxcd/tap"
 
-# CLI tools
+# Second brain
+brew "ollama"          # local LLM runtime (Qwen)
+brew "llama.cpp"       # GGUF models outside Ollama (from the Lab repo's Brewfile.mini)
+cask "obsidian"        # second brain
+cask "claude"          # Claude desktop app (subscription, sign in manually)
+cask "antigravity-ide" # Google Antigravity IDE (verified on formulae.brew.sh)
+cask "lm-studio"       # model browser and local server
+
+# Lab control node: everything the Makefile, OpenTofu, Ansible and Flux steps need
 brew "git"
 brew "age"
 brew "sops"
-brew "ollama"        # local LLM runtime (Qwen)
+brew "opentofu"
+brew "ansible"
+brew "kubectl"
+brew "helm"
+brew "fluxcd/tap/flux"
+brew "k9s"
+brew "jq"              # Makefile (ssh-agent keys), scripts/lab-ctl.sh
+brew "shellcheck"      # make labs-check
+brew "uv"              # make tui, make tui-test
+brew "gnupg"           # scripts/kali-fetch.sh checks Kali's signed SHA256SUMS
+brew "sevenzip"        # scripts/kali-fetch.sh unpacks the Kali image (7zz)
+cask "tailscale-app"   # remote access to the lab (make remote)
 
-# Apps
-cask "obsidian"      # second brain
-cask "claude"        # Claude desktop app (subscription, sign in manually)
-cask "antigravity-ide" # Google Antigravity IDE (verified on formulae.brew.sh)
+# Local VMs and containers, and PAM lab CLIs (from the Lab repo's Brewfile.mini)
+cask "utm"
+cask "orbstack"
+brew "openbao"
+brew "step"
+
+# External display
+cask "monitorcontrol"

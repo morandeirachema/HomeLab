@@ -37,7 +37,7 @@ role_default() {
 
 if [[ -z ${FORGE_REPO_URL:-} ]]; then
   # The first ansible_host after the forgejo group's key.
-  host=$(awk '/^[[:space:]]+forgejo:/ { p = 1 } p && /ansible_host:/ { print $2; exit }' \
+  host=$(awk '/^[[:space:]]+forgejo:/ { p = 1 } p && /ansible_host:/ { sub(/.*ansible_host:[[:space:]]*/, ""); sub(/[[:space:]}].*/, ""); print; exit }' \
            "$REPO_ROOT/ansible/inventory.yml")
   [[ -n $host ]] || die "no forgejo host in ansible/inventory.yml: set FORGE_REPO_URL"
   port=$(role_default forgejo_http_port)
