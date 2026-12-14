@@ -89,19 +89,26 @@ flowchart LR
   subgraph v40["VLAN 40 · 10.10.40.0/24 · security lab"]
     wallix["Wallix (deferred)"]
   end
+  subgraph labs["VLANs 120 and 130 · labs (SDN)"]
+    lab["devops 10.20.20.0/24<br/>cyber 10.20.30.0/24 (isolated)"]
+  end
+  labgw["labgw · 10.10.30.10"]
   nas["NAS LAN<br/>Pi-hole at PIHOLE_IP"]
   router --- v10 & v20 & v30 & v40
   router --- nas
+  v30 --- labgw --- labs
 ```
 
 | VLAN | Subnet | Use | Notes |
 |---|---|---|---|
 | 10 | 10.10.10.0/24 | Proxmox management | pve01 .11, pve02 .12, pve03 .13; gateway .1 |
-| 20 | 10.10.20.0/24 | Kubernetes nodes | k3s-1 .21, k3s-2 .22, k3s-3 .23; API VIP .20; ingress VIP .30 (MetalLB) |
-| 30 | 10.10.30.0/24 | Services | Mac mini .50 |
+| 20 | 10.10.20.0/24 | Kubernetes nodes | k3s-1 .21, k3s-2 .22, k3s-3 .23; API VIP .20; ingress VIP .30 and log collector .31 (MetalLB) |
+| 30 | 10.10.30.0/24 | Services | Mac mini .50; lab gateway uplink .10 |
 | 40 | 10.10.40.0/24 | Security lab | Reserved for Wallix (deferred) |
+| 120 | 10.20.20.0/24 | DevOps lab | SDN vnet `devops`, behind `labgw` ([Labs](Labs.md)) |
+| 130 | 10.20.30.0/24 | Cyber range | SDN vnet `cyber`, isolated |
 
-The switch or router must trunk VLANs 10, 20, 30 and 40 to the nodes. Keep the MetalLB address outside the DHCP range. It sits on VLAN 20 because MetalLB's Layer 2 mode only answers on a network the nodes are on. Pi-hole has its own LAN address on the NAS network (`PIHOLE_IP`, not yet set).
+The switch or router must trunk VLANs 10, 20, 30, 40, 120 and 130 to the nodes (120 and 130 with no IP interface on the router), and route 10.20.20.0/24 via the lab gateway (10.10.30.10). Keep the MetalLB address outside the DHCP range. It sits on VLAN 20 because MetalLB's Layer 2 mode only answers on a network the nodes are on. Pi-hole has its own LAN address on the NAS network (`PIHOLE_IP`, not yet set).
 
 ## Decisions and why
 

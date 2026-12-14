@@ -1,0 +1,117 @@
+---
+# The practice labs, declared once (from the Lab repo's config/lab.yml). The OpenTofu stack
+# in tofu/labs/ builds the Proxmox objects from this file, and the playbooks in
+# ansible/playbooks/ configure what runs inside them. Host addresses are in
+# ansible/inventory.yml, which OpenTofu reads too.
+#
+# The platform (k3s, tofu/) is separate and always on. Labs are started and stopped
+# on demand (make lab LAB=<name> CMD=start|stop|snapshot|rollback|status).
+# Diagram and address plan: docs/Labs.md.
+
+# labgw's uplink: a leg on the platform's services VLAN, routed by your router.
+# The router needs a static route for the routed lab nets (10.20.20.0/24) via labgw.
+uplink:
+  bridge: vmbr0               # the VLAN-aware node bridge (ansible/roles/proxmox_base)
+  vlan: 30                    # services VLAN, 10.10.30.0/24
+  cidr: 10.10.30.0/24
+  gateway: 10.10.30.1
+  dns: [10.10.30.1]           # replace with PIHOLE_IP once it is set (dns_servers in tofu/)
+
+storage:
+  vm: local-lvm               # VM disks and container root filesystems (local-zfs on ZFS installs)
+  files: local                # templates and disk images to import ("import" content: see docs/Labs.md)
+
+# Where hosts send their journals: Alloy in k3s, on its own MetalLB address
+# (gitops/monitoring/alloy-syslog.yaml), into Loki. Nodes, labgw and the DevOps VMs use it
+# (make logs); labgw lets the lab nets reach only this address and port.
+collector:
+  address: 10.10.20.31
+  syslog_port: 1514           # TCP, RFC 5424, octet-counted
+
+# Lab segments shared by every node: one SDN zone of type vlan on vmbr0. Tags 10-40
+# belong to the platform (a plan-time check refuses them). The switch must pass these
+# tags between the nodes.
+sdn:
+  zone: labs
+  type: vlan
+  bridge: vmbr0
+  vxlan_mtu: 1450
+  vnets:
+    devops: {tag: 120, alias: DevOps lab}
+    cyber: {tag: 130, alias: Cyber range - isolated}
+
+# Resource pools: one per lab plus infra, so the web UI and permissions follow labs.
+# lab-ctl finds a lab's guests by its pool.
+pools:
+  infra: Shared lab infrastructure (labgw)
+  devops: DevOps lab
+  cyber: Cyber range
+  cissp: CISSP labs (optional)
+
+# The lab gateway container: DHCP/DNS for the lab vnets, routing and policy (nftables).
+# Its uplink address is the labgw host in ansible/inventory.yml.
+gateway:
+  vmid: 110
+  node: pve01
+  hostname: labgw
+  domain: labs.home.arpa      # guests register as <name>.labs.home.arpa
+  snat_from_lan: false        # true for guests with a static IP and no default route
+  # Who may reach the routed lab nets (SSH for Ansible, the Forgejo UI): the platform
+  # VLANs, where the admin laptop and the nodes are. Narrow it if you like.
+  mgmt_cidr: 10.10.0.0/16
+  # One interface per entry, eth1, eth2... in this order: add new nets at the end.
+  # isolated: true = a DHCP lease and nothing else; labgw forwards nothing to or from it.
+  nets:
+    - vnet: devops              # the DevOps lab (docs/DevOps-lab.md)
+      address: 10.20.20.1/24
+      dhcp: [10.20.20.100, 10.20.20.199]
+      internet: true            # container images, packages
+    - vnet: cyber               # the cyber range (docs/Cyber-range.md)
+      address: 10.20.30.1/24
+      dhcp: [10.20.30.100, 10.20.30.199]
+      internet: false
+      isolated: true            # no route, no DNS, no LAN: reach its guests from the Proxmox console
+
+# Guests per lab. VMID order is boot order for scripts/lab-ctl.sh. Guests from an OVA
+# come from scripts/ova-unpack.sh (make unpack OVA=...), which verifies the OVA and
+# prints the values to paste here; then set vmid, node and vnet.
+labs:
+  # The cyber range (docs/Cyber-range.md), on the isolated cyber segment, VMIDs
+  # 3000-3999. The attacker VM comes from scripts/kali-fetch.sh (make kali), targets
+  # from make unpack. Disposable: snapshot with make lab LAB=cyber CMD=snapshot.
+  cyber:
+    vms: []
+  # The DevOps lab (docs/DevOps-lab.md), on the devops segment (internet allowed),
+  # VMIDs 2000-2999. cloud_init: true builds a VM from the Debian 13 cloud image
+  # (tofu/labs/cloud_vms.tf); its address is in the inventory's devops group.
+  # make devops then installs k3s and Forgejo.
+  devops:
+    vms:
+      - vmid: 2001
+        name: devk3s1           # practice k3s server: k3s's minimum is 2 cores, 2 GB
+        node: pve02
+        memory: 2048
+        cores: 2
+        vnet: devops
+        cloud_init: true
+        disk_gb: 20
+      - vmid: 2002
+        name: devk3s2           # practice k3s agent
+        node: pve03
+        memory: 2048
+        cores: 2
+        vnet: devops
+        cloud_init: true
+        disk_gb: 20
+      - vmid: 2003
+        name: forge             # Forgejo + its Actions runner (Docker for the jobs)
+        node: pve03
+        memory: 2048
+        cores: 2
+        vnet: devops
+        cloud_init: true
+        disk_gb: 40             # repositories and job images
+  # Optional CISSP labs (docs/CISSP-labs.md), VMIDs 4000-4999. Empty: each exercise
+  # says which guests to add and on which segment.
+  cissp:
+    vms: []

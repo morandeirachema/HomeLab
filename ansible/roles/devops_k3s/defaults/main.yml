@@ -1,0 +1,31 @@
+---
+# k3s from its GitHub release, checked against the release's sha256sum-amd64.txt.
+# The same version and SHA-256 as the platform's k3s (roles/k3s_server). To upgrade, change both.
+devops_k3s_version: v1.36.7+k3s1
+devops_k3s_sha256: 4fb5ac92de0e3a374e84120d2b4b593aa70e2b48a15a5f75fe5b609bf056122f
+
+# server on the devops_k3s_server host, agent elsewhere (playbooks/devops.yml sets it).
+devops_k3s_role: server
+# The systemd unit k3s's install script names for that role.
+devops_k3s_service: "{{ 'k3s' if devops_k3s_role == 'server' else 'k3s-agent' }}"
+devops_k3s_server_host: "{{ groups['devops_k3s_server'][0] }}"
+
+# The cluster's admin kubeconfig, copied to the machine running Ansible (0600),
+# with its server field pointed at the server's inventory address.
+devops_k3s_kubeconfig: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/proxmox-cluster/devops-kubeconfig"
+
+# --- Where the forge's CI deploys (docs/DevOps-lab.md, "Deploy from CI") ----------
+# The one namespace CI may change. The server creates it, with:
+#   - a deploy ServiceAccount bound to the built-in "edit" role in that namespace
+#     only; its token becomes the kubeconfig the forge keeps as a repository secret;
+#   - the cluster-wide read access the stack's Prometheus needs (ServiceAccount
+#     "prometheus"), which a namespace-only credential cannot grant itself;
+#   - Grafana's admin password (Secret "grafana-admin").
+# labs/devops/monitoring-stack refers to "prometheus" and "grafana-admin" by those names.
+devops_k3s_ci_namespace: monitoring
+devops_k3s_ci_service_account: ci-deploy
+
+# Grafana's admin password in k3s: generated once on the machine running Ansible
+# and kept there (0600). To change it, delete the file, run make devops and
+# restart Grafana's pod.
+devops_k3s_grafana_admin_password_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/proxmox-cluster/devops-grafana-admin-password"

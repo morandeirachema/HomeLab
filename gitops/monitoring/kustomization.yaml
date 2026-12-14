@@ -6,6 +6,7 @@ resources:
   - alert-rules.yaml
   - loki.yaml
   - alloy.yaml
+  - alloy-syslog.yaml
   - uptime-kuma.yaml
   - pve-exporter.yaml
   - blackbox-exporter.yaml

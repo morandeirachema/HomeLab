@@ -82,6 +82,22 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 | Keycloak asked for about 1.7 GiB per pod by default on 6 GB VMs | 1 GiB request, 1.5 GiB limit |
 | The k3s VMs had no automatic security updates | `debian_autoupdates` (unattended-upgrades, from the Lab repo) |
 
+### Lab repo merged (December 2026)
+
+The separate Lab repository is folded in. What came over, and what changed on the way:
+
+| Item | Change |
+|---|---|
+| Labs OpenTofu stack | `tofu/labs/` with its own state, from `config/labs.yml`. Lab segments moved off the platform's VLANs: `devops` VLAN 120 (`10.20.20.0/24`), `cyber` VLAN 130 (`10.20.30.0/24`); a plan-time check refuses tags 10–40. Lab's observability VM and NAS storage were left out |
+| Lab gateway | `labgw` on pve01 with its uplink on VLAN 30 (`10.10.30.10`), management from `10.10.0.0/16` |
+| Logs | Lab's rsyslog forwarding now targets Alloy in k3s (`loki.source.syslog`, MetalLB `10.10.20.31`, pool with autoAssign off so Traefik keeps .30). The config passes `alloy validate` (v1.22.1) |
+| DevOps lab | Practice k3s (role renamed `devops_k3s`, same k3s pin as the platform), Forgejo and its runner, and the CI-deployed monitoring stack in `labs/devops/` |
+| Cyber range, CISSP labs | Guides adapted to this cluster; CISSP projects reworked around Keycloak, SOPS, Flux and the alert tests |
+| Remote access | Tailscale role (subnet routes: platform VLANs and routed lab nets), `make lab`, and the console UI (`tui/`, 21 tests) |
+| Mac mini | Control-node tools in its Brewfile and `macos.sh` (Mac mini part of Lab's script) |
+| Scripts | `lab-ctl.sh` and `stack-push.sh` read flow-style inventory entries (Lab's awk assumed block style) |
+| CI | Labs stack validate and offline plan, ansible-lint and syntax check on every playbook, shellcheck on scripts, kubeconform on the DevOps stack, console UI tests |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -106,8 +122,9 @@ Needs a live cluster:
 10. **Alerts:** the rules pass unit tests, but confirm the metric labels on the live cluster (Prometheus → Alerts), especially `gotk_resource_info` and the etcd scrape.
 11. **OpenTofu role privileges:** `TofuProvisioner` is a trimmed version of the bpg provider's list. Confirm `tofu apply` needs nothing more (a missing privilege shows as a 403).
 12. **Keycloak:** the realm import with placeholders, the operator's ServiceMonitor, and the Grafana and Proxmox sign-ins need a first run (see [Keycloak lab](Keycloak-lab.md)).
+13. **Labs:** add the router's static route (`10.20.20.0/24` via `10.10.30.10`), trunk VLANs 120 and 130, and give the `local` storage the `import` content type ([Labs](Labs.md)). None of the lab playbooks has run on this cluster yet.
 
 Not built:
-13. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
-14. **OpenTofu state is local.** A remote backend is needed before sharing the repo.
-15. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
+14. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
+15. **OpenTofu state is local.** A remote backend is needed before sharing the repo (both stacks: `tofu/` and `tofu/labs/`).
+16. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).

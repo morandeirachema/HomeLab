@@ -16,3 +16,25 @@ all:
         ansible_user: debian
         ansible_become: true
         k3s_vip: 10.10.20.20
+    # The labs (config/labs.yml, tofu/labs/). Addresses are read by OpenTofu too.
+    lab_gateway:
+      hosts:
+        labgw: { ansible_host: 10.10.30.10 } # container from tofu/labs/gateway.tf, uplink on VLAN 30
+      vars:
+        ansible_user: root
+    devops:
+      # VMs from tofu/labs/cloud_vms.tf (labs.devops.vms), on the devops vnet.
+      # make devops installs the practice k3s and Forgejo on them.
+      children:
+        devops_k3s_server:
+          hosts:
+            devk3s1: { ansible_host: 10.20.20.11 }
+        devops_k3s_agents:
+          hosts:
+            devk3s2: { ansible_host: 10.20.20.12 }
+        forgejo:
+          hosts:
+            forge: { ansible_host: 10.20.20.20 }
+      vars:
+        ansible_user: debian
+        ansible_become: true

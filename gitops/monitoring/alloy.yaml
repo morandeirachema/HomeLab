@@ -1,5 +1,8 @@
 # Grafana Alloy: ships pod logs to Loki. It reads logs through the Kubernetes API
 # (loki.source.kubernetes), so it needs no host mounts. One replica avoids duplicate logs.
+# It also receives syslog (RFC 5424 over TCP, port 1514) from the Proxmox nodes, the lab
+# gateway and the DevOps lab VMs (ansible/playbooks/log-forward.yml), through the
+# LoadBalancer Service in alloy-syslog.yaml (10.10.20.31).
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -22,6 +25,13 @@ spec:
       type: deployment
       replicas: 1
     alloy:
+      # The syslog listener's port on the pod and the chart's Service (alloy-syslog.yaml
+      # publishes it on the MetalLB address).
+      extraPorts:
+        - name: syslog
+          port: 1514
+          targetPort: 1514
+          protocol: TCP
       configMap:
         content: |
           discovery.kubernetes "pods" {
@@ -51,6 +61,34 @@ spec:
           loki.source.kubernetes "pods" {
             targets    = discovery.relabel.pods.output
             forward_to = [loki.write.default.receiver]
+          }
+
+          loki.source.syslog "hosts" {
+            listener {
+              address       = "0.0.0.0:1514"
+              protocol      = "tcp"
+              syslog_format = "rfc5424"
+              labels        = { job = "syslog" }
+            }
+            relabel_rules = loki.relabel.syslog.rules
+            forward_to    = [loki.write.default.receiver]
+          }
+
+          // The sending host and the unit as labels: {job="syslog", host="pve01"}.
+          loki.relabel "syslog" {
+            forward_to = []
+            rule {
+              source_labels = ["__syslog_message_hostname"]
+              target_label  = "host"
+            }
+            rule {
+              source_labels = ["__syslog_message_app_name"]
+              target_label  = "app"
+            }
+            rule {
+              source_labels = ["__syslog_message_severity"]
+              target_label  = "level"
+            }
           }
 
           loki.write "default" {

@@ -1,0 +1,21 @@
+---
+# Send the journals of the Proxmox nodes, the gateway and the DevOps VMs to the
+# log collector (Alloy in k3s, config/labs.yml collector), with rsyslog. They land in
+# Loki with job="syslog"; query them in Grafana.
+#
+#   cd ansible && ansible-playbook playbooks/log-forward.yml   (make logs)
+#
+# make devops applies the same role, since the DevOps VMs are often stopped
+# when this runs: an unreachable one is skipped here, not failed.
+- name: Forward logs from the Proxmox nodes and the gateway
+  hosts: proxmox:lab_gateway
+  roles:
+    - role: log_forward
+      when: lab.collector is defined
+
+- name: Forward logs from the DevOps VMs that are running
+  hosts: devops
+  ignore_unreachable: true
+  roles:
+    - role: log_forward
+      when: lab.collector is defined
