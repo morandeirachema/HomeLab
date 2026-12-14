@@ -13,10 +13,10 @@ A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-avail
 | Hypervisor | Proxmox VE cluster on 3 mini PCs (2× Beelink S12 Pro, 1× Beelink S13 Pro) |
 | Kubernetes | k3s, 3 servers with embedded etcd, virtual IP for the API |
 | GitOps | Flux, reconciling `gitops/` |
-| Monitoring | kube-prometheus-stack (Prometheus, Grafana, Alertmanager), Loki with Alloy, Uptime Kuma, Proxmox exporter |
+| Monitoring | kube-prometheus-stack (Prometheus, Grafana, Alertmanager to Telegram), Loki with Alloy, Uptime Kuma, Proxmox and blackbox exporters |
 | DNS | Pi-hole v6 on a Synology NAS (Docker, own LAN address): ad blocking, `lab.local` records (`dns/`) |
 | Ingress and TLS | Traefik (k3s) on a MetalLB VIP, lab CA via cert-manager for `*.lab.local` |
-| Identity | Keycloak 26.6 (vendored operator, Postgres via CloudNativePG), `lab` realm with OIDC clients |
+| Identity | Keycloak 26.6 (vendored operator, Postgres via CloudNativePG), `lab` realm: Grafana and Proxmox sign-in by group ([Keycloak lab](docs/Keycloak-lab.md)) |
 | Apps | PAM v2 (placeholder for the real image) |
 | Second brain | Obsidian vault (PARA layout), Ollama running Qwen 3.5 9B, Claude and Antigravity |
 | Deferred | Wallix Bastion and Wallix AM trial (one-month trial, not on this cluster yet) |
@@ -36,14 +36,51 @@ docs/         Documentation: index in the README, settings reference, all guides
 
 ## Architecture
 
+```mermaid
+flowchart TB
+  laptop["Admin laptop<br/>OpenTofu · Ansible · kubectl · SOPS"]
+  gh[("GitHub<br/>this repo")]
+
+  subgraph pve["Proxmox VE 9 cluster · quorum of 3 · VLAN 10"]
+    direction LR
+    p1["pve01 · N100<br/>16 GB · 500 GB<br/><b>k3s-1 VM</b>"]
+    p2["pve02 · N100<br/>16 GB · 500 GB<br/><b>k3s-2 VM</b>"]
+    p3["pve03 · N150<br/>16 GB · 500 GB<br/><b>k3s-3 VM</b>"]
+  end
+
+  subgraph k8s["k3s on the three VMs · embedded etcd · VLAN 20"]
+    direction TB
+    api["API VIP 10.10.20.20<br/>keepalived"]
+    flux["Flux"]
+    infra["cert-manager · MetalLB<br/>CloudNativePG · Keycloak operator"]
+    mon["Prometheus · Alertmanager · Grafana<br/>Loki · Alloy · Uptime Kuma"]
+    apps["Keycloak · PAM v2"]
+    traefik["Traefik<br/>ingress VIP 10.10.20.30"]
+  end
+
+  nas["Synology NAS<br/>Pi-hole: DNS, *.lab.local"]
+  mac["Mac mini · 10.10.30.50<br/>Ollama (Qwen) · Obsidian"]
+  tg(["Telegram"])
+
+  laptop -- "git push" --> gh
+  laptop -- "tofu (API) · ansible (SSH)" --> p2
+  p1 & p2 & p3 --> api
+  gh -- "reconcile" --> flux
+  flux --> infra & mon & apps
+  nas -. "names to the ingress VIP" .-> traefik
+  traefik --> apps & mon
+  mon -- "alerts" --> tg
 ```
-  pve01 (S12 Pro)   pve02 (S12 Pro)   pve03 (S13 Pro)
-  ├─ k3s-1 VM       ├─ k3s-2 VM       ├─ k3s-3 VM
-  └──────────── Proxmox cluster (quorum of 3) ────────────┘
-                          │
-             k3s HA control plane (VIP 10.10.20.20)
-                          │
-            Flux ─► monitoring · Keycloak · PAM v2
+
+How a change reaches the lab:
+
+```mermaid
+flowchart LR
+  edit["Edit in Git"] --> pr["Pull request"]
+  pr --> ci{"CI: validate<br/>tofu · ansible · manifests<br/>helm render · alert tests"}
+  ci -- "green" --> main["Merge to main"]
+  main --> flux["Flux applies gitops/<br/>(cluster services and apps)"]
+  main --> run["You run tofu and ansible<br/>(VMs and hosts)"]
 ```
 
 | VLAN | Subnet | Purpose |
