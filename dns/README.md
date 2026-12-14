@@ -12,7 +12,7 @@ Ingress names (`keycloak`, `grafana`, `uptime`) point at the MetalLB VIP `10.10.
 
 The admin UI is served over HTTPS (port 443) with a certificate from the lab CA. The PEM file must hold the private key and the certificate (in that order), and be readable by the container.
 
-Create it once from `lab-ca` (for example a cert-manager `Certificate` for `pihole.lab.local`), then place it at `dns/tls/pihole.pem` on the NAS. Keep it out of Git (`dns/tls/` is git-ignored). Check the result with `openssl s_client -connect <PIHOLE_IP>:443`.
+cert-manager issues it (`pihole` in `gitops/infrastructure/configs/host-certificates.yaml`: one year, reissued 30 days before expiry). Build the PEM from the `pihole-tls` secret and place it at `dns/tls/pihole.pem` on the NAS, the first time and after each renewal ([Bootstrap and deploy](../docs/Bootstrap-and-deploy.md#8-host-certificates)); the `TLSCertificateExpiringSoon` alert fires 21 days before the served copy expires. Keep it out of Git (`dns/tls/` is git-ignored). Check the result with `openssl s_client -connect <PIHOLE_IP>:443`.
 
 The settings used: `FTLCONF_webserver_port=80r,443s` (443 with TLS; port 80 only redirects to 443, per the `webserver.port` docs in Pi-hole FTL) and `FTLCONF_webserver_tls_cert`, the environment form of `webserver.tls.cert`. `dns.hosts` is a real FTL setting, so `FTLCONF_dns_hosts` follows the same `FTLCONF_<section>_<key>` rule. On the first deploy, check that `http://<PIHOLE_IP>/admin` redirects to HTTPS.
 
@@ -29,14 +29,16 @@ DSM already listens on ports 80 and 443 on the NAS, so Pi-hole can't publish the
 - Put `PIHOLE_PASSWORD`, `PIHOLE_IP`, `LAN_SUBNET`, `LAN_GATEWAY` and `NAS_PARENT_IF` in the NAS project's `.env` file. Don't commit it. The compose file refuses to start while a required one is missing.
 - In the router's DHCP settings, make `PIHOLE_IP` the only LAN DNS server. Keep a fallback in case the NAS is down.
 - Point the k3s VMs at it too: `dns_servers = ["<PIHOLE_IP>"]` in `tofu/terraform.tfvars`, so CoreDNS resolves `keycloak.lab.local` for Grafana's sign-in.
+- Point the lab gateway at it: `uplink.dns` in `config/labs.yml`, then `make gateway`.
+- Optionally add `PIHOLE_IP` under `ipAddresses` of the `pihole` certificate, to open the admin UI by address without a warning.
 - Allow outbound DNS (TCP/UDP 53) from VLANs 10, 20, 30 and 40 to the Pi-hole only.
 - The image tag is pinned (`2026.11.0`).
 
 ## Not covered by DNS
 
-- YouTube ads: DNS blocking removes only some of them, because ads and video share YouTube's servers. See `docs/tv-youtube-ads.md`.
+- YouTube ads: DNS blocking removes only some of them, because ads and video share YouTube's servers. See [Not managed as code](../docs/Not-managed-as-code.md).
 - Clients that use hard-coded DNS (such as DNS over HTTPS in a browser) bypass the Pi-hole.
 
 ## Open items
 
-- Choose `PIHOLE_IP` and back up `etc-pihole/` (to the NAS or to Proxmox Backup Server).
+- Choose `PIHOLE_IP`, and back up `etc-pihole/` ([Gaps](../docs/Gaps-and-open-items.md), open items 4 and 17).

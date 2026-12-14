@@ -33,7 +33,7 @@ Qwen's reply is constrained by a JSON schema (fixed lists for type and folder) a
 |---|---|
 | `digest [YYYY-MM-DD]` | writes the `AI digest` block into that day's note from: the daily note, up to 25 notes modified that day (first 1,500 characters each) and up to 30 open tasks. Ends with a **Recall** line naming `recall_notes` older evergreen notes, rotated daily. Skipped when nothing happened. Rerunning replaces the block. |
 | `weekly` | writes the `AI draft` block into `01-Daily/Weekly/YYYY-Www.md` from the daily notes and up to 60 other notes changed in the seven days ending today (the loop uses the seven days ending on `weekly_day`). Creates the note with an empty `My review` section if missing. |
-| `dashboard` | rewrites the block in `Home.md`: inbox count, open and overdue tasks, active projects, seven most recently changed notes. |
+| `dashboard` | rewrites the block in `Home.md`: inbox count, open and overdue tasks, the date of the last backup archive and of the last copy on the destination, active projects, seven most recently changed notes. |
 | `doctor [--json] [--limit N]` | health report, below. Exit code 1 when there are broken links, duplicate names or possible secrets. |
 
 `doctor` checks:
@@ -74,12 +74,12 @@ Staging is `~/Library/Application Support/ObsidianIA/backups` on macOS: outside 
 
 | Command | What it does |
 |---|---|
-| `status` | vault path, whether Ollama answers and both models are pulled, index size, inbox count, service state, last pass / digest / weekly. |
+| `status` | vault path, whether Ollama answers and both models are pulled, index size, inbox count, service state (and a pause, if one is on), the backup dates with any backup problem, last pass / digest / weekly. |
 | `index [--rebuild]` | embeds new and changed notes, forgets deleted ones. `--rebuild` starts over. A change of `embed_model`, of its task prefixes, or of the build Ollama holds under that name (a new `ollama pull` or `ollama cp`) triggers a rebuild by itself. |
-| `sync` | `git add -A`; holds back (leaves uncommitted) any file whose new lines look like a secret and any attachment only private notes use, logs them and notifies you once; commits as `vault: auto-sync <time>` if anything else changed; `git pull --rebase --autostash`; push if ahead. When the rebase stops on a conflict it is aborted and the remote is merged instead: a file both devices changed keeps this machine's version in place and the other one beside it as `Name (conflict YYYY-MM-DD).md`, you are notified, and `doctor` lists the copies. A pull that fails for another reason (network, authentication) is an error. |
+| `sync` | `git add -A`; holds back (leaves uncommitted) any file whose new lines look like a secret and any attachment only private notes use, logs them and notifies you once; commits as `vault: auto-sync <time>` if anything else changed. It stops there when the vault has no git remote, which is how `make brain-vault` sets it up. With a remote: `git pull --rebase --autostash`; push if ahead. When the rebase stops on a conflict it is aborted and the remote is merged instead: a file both devices changed keeps this machine's version in place and the other one beside it as `Name (conflict YYYY-MM-DD).md`, you are notified, and `doctor` lists the copies. A pull that fails for another reason (network, authentication) is an error. |
 | `pause [--hours 2]` / `resume` | stop the background loop for a while (it ends by itself), for a reorganisation that must not be committed halfway; `status` shows it |
 | `run [--once]` | the loop described in [architecture](architecture.md#one-pass-of-the-loop). Only one can run per vault. `--once` does a single pass. |
-| `service install` | writes `~/Library/LaunchAgents/com.obsidiania.brain.plist` and starts it: runs at login, restarted if it exits, output to `.brain/brain.log`. |
+| `service install` | writes `~/Library/LaunchAgents/com.obsidiania.brain.plist` and starts it: runs at login, restarted if it exits, output to `.brain/brain.log`. Run it again to restart the loop: after a config change, and after a `git pull` in HomeLab that changes the engine, because the running loop keeps the code and the config it started with. The plist holds the path of the HomeLab checkout, so run it again if the checkout moves too. |
 | `service uninstall` / `status` / `plist` | stop and remove / show state / print the plist without installing. |
 
 ## Configuration: `_brain/config.json`
@@ -97,7 +97,7 @@ Missing keys fall back to these defaults, and the shipped `config.json` holds th
 | `settle_minutes` | `2` | the loop leaves inbox notes alone until they have been unmodified this long |
 | `digest_hour` | `21` | hour (0 to 23) after which the digest and the weekly draft are written |
 | `weekly_day` | `6` | review day, Monday = 0 … Sunday = 6; the draft covers the seven days ending on it |
-| `git_sync` | `true` | whether the loop commits, pulls and pushes |
+| `git_sync` | `true` | whether the loop commits (and, if the vault has a remote, pulls and pushes) |
 | `related_min_similarity` | `0.6` | cosine similarity a note needs to be listed as `related`; it depends on the embedding model (about 0.72 for `nomic-embed-text`), so re-tune it when you change `embed_model` ([how it was set](../../reports/Local%20model%20for%20a%2016%20GB%20Mac%20mini.md#embedding-switch-measured)) |
 | `stale_inbox_days` | `7` | age at which `doctor` reports an inbox note |
 | `log_max_mb` | `5` | `brain.log` is cut back to its last 200 KB above this size |
@@ -130,6 +130,8 @@ The vault is the folder the engine is called through: `~/Notes/brain` runs `~/No
 | `brain.log` | output of the service | nothing lost |
 | `run.lock` | single-instance lock | recreated |
 
+The backup keeps its own state beside the archives in staging, not here: `state.json` (the last archive, copy, verification and drill, and every folder name archived under) and `backup.lock`. Deleting `.brain/` does not touch them.
+
 ## Measured on this machine
 
 Apple M4 Mac mini, 16 GB, `qwen3.5:9b-q4_K_M` (6.6 GB) with thinking off, `qwen3-embedding:0.6b`:
@@ -154,11 +156,13 @@ Ollama unloads the model after its idle timeout, so a quiet pass costs nothing: 
 python3 -m unittest discover -s _brain/tests -v
 ```
 
+Run it from the notes folder or from `brain/` in HomeLab; `make brain-test` in HomeLab runs the same on Apple's `python3`. The tests never touch the real vault: they point `BRAIN_VAULT` at a temporary folder.
+
 `test_brain.py` runs against a temporary vault with the model stubbed, and covers property quoting and round trips, damaged state files, missed-digest catch-up, the weekly window, renamed vaults, concurrent backups, folder-qualified links, the secret and private-attachment guards, pause, backup (archive contents, retention, verified copy, damaged archives, restore, drill, encryption, alerts), frontmatter round trips, chunking, link parsing and rewriting, capture, tasks, keyword search and private filtering, doctor, dashboard, triage sanitising, settle time, error isolation, the job schedule (including catch-up), the launchd plist, every command as typed (arguments, output, exit codes, usage errors), the digest and weekly with a stubbed model, the model call's request and reply checks, `backup --list` and `--verify`, and that index connections are closed.
 
 `test_docs.py` keeps the documentation in step with the engine: every relative link and heading anchor resolves; every command and option is in this reference; every command an agent may use is in `AGENTS.md`; every config key is documented and the shipped `config.json` has no unknown keys; every playbook has both entry points with the same description and is named in `AGENTS.md` and `CLAUDE.md`; playbooks that move or sync notes pause first; and no doc hard-codes a test count. A failure names the file to fix.
 
-CI runs both with warnings as errors (`python -W error`) on Python 3.12 and the latest 3.x, and on a macOS runner's `/usr/bin/python3`, the interpreter the service uses; it also runs `shellcheck` on the `brain` launcher. It runs when the engine, the docs, the rulebook or the entry points change, not on every vault sync.
+CI runs both with warnings as errors (`python -W error`) on Python 3.12 and the latest 3.x, and on a macOS runner's `/usr/bin/python3`, the interpreter the service uses; it also runs `shellcheck` on the `brain` launcher and `link-vault.sh`, and a smoke test: `link-vault.sh` builds a notes folder twice (the second run must change nothing), the folder has no git remote, the engine runs through the links, and it refuses to run from the checkout. The workflow is `.github/workflows/brain.yml` in HomeLab and runs when anything under `brain/` changes. The notes are in no repository CI can see.
 
 Line coverage, with nothing to install:
 

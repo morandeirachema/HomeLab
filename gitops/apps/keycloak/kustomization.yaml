@@ -6,3 +6,4 @@ resources:
   - keycloak.yaml
   - ingressroute.yaml
   - realm-lab.yaml
+  # - secrets.sops.yaml   # add after encrypting secrets.example.yaml

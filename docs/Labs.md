@@ -1,6 +1,6 @@
 # Labs
 
-Practice environments next to the platform: a DevOps lab, a cyber range and optional CISSP projects. They were a separate repository ("Lab") and now live here, on the same three nodes. The platform (k3s, Flux, monitoring, Keycloak) is always on. Each lab is built from code, started when you use it, and stopped or rolled back when you're done.
+Practice environments next to the platform: a DevOps lab, a cyber range and optional CISSP projects. They share the three nodes with the platform. The platform (k3s, Flux, monitoring, Keycloak) is always on. Each lab is built from code, started when you use it, and stopped or rolled back when you're done.
 
 | Lab | Segment | What's in it | Guide |
 |---|---|---|---|
@@ -28,11 +28,20 @@ flowchart TB
   router --- labgw
   labgw -- "routed, internet, syslog to the collector" --- devops
   labgw -. "DHCP only" .- cyber
+
+  classDef cPve fill:#FDE3C8,stroke:#E57000,color:#1F2328
+  classDef cK8s fill:#D6E4FF,stroke:#326CE5,color:#1F2328
+  classDef cExt fill:#EAEEF2,stroke:#57606A,color:#1F2328
+  classDef cLab fill:#D9F2E0,stroke:#2DA44E,color:#1F2328
+  class v10 cPve
+  class v20 cK8s
+  class v30,router cExt
+  class labgw,devops,cyber cLab
 ```
 
 | Piece | Where | Notes |
 |---|---|---|
-| Declaration | `config/labs.yml` | Segments, gateway, pools, every lab's VMs, the log collector |
+| Declaration | `config/labs.yml` | The uplink, storage, segments, gateway, pools, every lab's VMs, the log collector |
 | Addresses | `ansible/inventory.yml` | `lab_gateway` and `devops` groups; OpenTofu reads them too |
 | Proxmox objects | `tofu/labs/` (its own state) | SDN zone and vnets, pools, `labgw`, lab VMs from cloud-init or imported disk images. Plan-time checks refuse duplicate VMIDs, bad names, addresses outside their net, and vnet tags 10–40 (the platform's) |
 | Configuration | `ansible/playbooks/` | `lab-gateway.yml`, `devops.yml`, `log-forward.yml`, `remote-access.yml`, `control-node.yml` |
@@ -54,7 +63,7 @@ Every lab VM has a single NIC, so no guest can bridge two segments. With `sdn.ty
 
 ## Reaching the labs
 
-The router needs one static route: `10.20.20.0/24` via `10.10.30.10` (labgw's uplink). Then the admin laptop, the Mac mini and the nodes reach the DevOps lab's guests by address, or by name through `make control` (`ssh forge`). Guests register as `<name>.labs.home.arpa` in labgw's DNS. The cyber range has no route on purpose: use the Proxmox console. Away from home, Tailscale advertises the same routes ([Remote access](Remote-access.md)).
+The router needs one static route: `10.20.20.0/24` via `10.10.30.10` (labgw's uplink). Then the admin laptop, the Mac mini and the nodes reach the DevOps lab's guests by address, or by name through `make control` (`ssh forge`). Guests register as `<name>.labs.home.arpa` in labgw's DNS. labgw forwards other names to `uplink.dns` in `config/labs.yml`: the router (`10.10.30.1`) until you put the Pi-hole's address there, so lab guests don't resolve `lab.local` names before that. The cyber range has no route on purpose: use the Proxmox console. Away from home, Tailscale advertises the same routes ([Remote access](Remote-access.md)).
 
 ## Build order
 
@@ -65,13 +74,20 @@ flowchart LR
   c --> d["make logs<br/>journals to Loki"]
   c --> e["make lab LAB=devops CMD=start<br/>make devops"]
   c --> f["make kali · make unpack<br/>make lab LAB=cyber CMD=start"]
+
+  classDef cPve fill:#FDE3C8,stroke:#E57000,color:#1F2328
+  classDef cLab fill:#D9F2E0,stroke:#2DA44E,color:#1F2328
+  classDef cMon fill:#FFE0D6,stroke:#E6522C,color:#1F2328
+  class a cPve
+  class b,c,e,f cLab
+  class d cMon
 ```
 
-1. `make access` (once): the OpenTofu user, role and token ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.8).
+1. `make access` (once): the OpenTofu user, role and token ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.7).
 2. Add the router's static route above.
 3. `make labs-init`, then `make labs-apply`: the SDN zone and vnets, the pools, `labgw` (running) and the lab VMs (stopped). `tofu output guest_memory_mb` in `tofu/labs` shows the memory each lab takes per node.
 4. `make gateway`: DHCP, DNS and the firewall on `labgw`.
-5. `make logs`: the nodes' and `labgw`'s journals go to Loki through the collector in k3s. Query `{job="syslog"}` in Grafana.
+5. `make logs`: the nodes', `labgw`'s and the running DevOps VMs' journals go to Loki through the collector in k3s. Query `{job="syslog"}` in Grafana.
 6. Per lab: the [DevOps lab](DevOps-lab.md) and the [Cyber range](Cyber-range.md).
 
 The Proxmox storage `local` needs the `import` content type for disk images: `pvesm set local --content iso,vztmpl,backup,import` (keep the types it already has).

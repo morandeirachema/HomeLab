@@ -1,6 +1,6 @@
 # Remote access and the lab console
 
-Four layers, from everyday use down to "the node is off". From the former Lab repo's remote-management guide, adapted to this cluster.
+Four layers, from everyday use down to "the node is off".
 
 ## 1. At home
 
@@ -35,7 +35,7 @@ make lab LAB=cyber CMD=snapshot NAME=before-exercise
 - **Workflows run in the real terminal.** The UI suspends, so prompts such as `tofu apply`'s work, and comes back when you press Enter.
 - Every app's address comes from the inventory and `config/labs.yml`, so a change there shows up on the next start.
 
-The code is `tui/labtui.py`: Python and [Textual](https://textual.textualize.io), run by uv from the pinned `tui/uv.lock`. Its tests, against a fake Proxmox API, run in `make tui-test` and in CI (`tui` job).
+The code is `tui/labtui.py`: Python and [Textual](https://textual.textualize.io), run by uv from the pinned `tui/uv.lock`. Its 21 tests, against a fake Proxmox API, run in `make tui-test` and in CI (`tui` job).
 
 ## 2. Away from home: Tailscale
 
@@ -60,7 +60,7 @@ Each node also gets its own tailnet address, so you can reach the web UI or SSH 
 The nodes serve certificates from the lab CA once you install them ([Bootstrap and deploy](Bootstrap-and-deploy.md), "Host certificates"). Then:
 
 - Add `ansible/lab-tls/ca.crt` to the trust store of each machine you use (on macOS: `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ansible/lab-tls/ca.crt`).
-- `make lab` and `make tui`: `export PROXMOX_VE_CACERT=ansible/lab-tls/ca.crt` (it takes precedence over the Makefile's `PROXMOX_VE_INSECURE=true`).
+- `make lab` and `make tui`: `export PROXMOX_VE_CACERT=ansible/lab-tls/ca.crt` (it takes precedence over the Makefile's `PROXMOX_VE_INSECURE=true`). The labs' OpenTofu targets read `PROXMOX_VE_INSECURE` too.
 - OpenTofu: `pve_insecure = false` in `tofu/terraform.tfvars` and `proxmox_insecure = false` in `tofu/labs/terraform.tfvars`.
 
 The certificates cover `pveNN.lab.local` and the node's IP, so either endpoint form verifies.

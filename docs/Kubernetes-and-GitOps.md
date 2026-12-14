@@ -24,8 +24,10 @@ gitops/
 │  │  └─ keycloak-operator/       Keycloak 26.6.4 operator, vendored (namespace, CRDs, RBAC, deployment)
 │  └─ configs/                    needs the CRDs above
 │     ├─ issuers.yaml             lab CA: selfsigned → lab-ca Certificate → lab-ca ClusterIssuer
-│     └─ metallb-pool.yaml        IPAddressPool 10.10.20.30/32 and L2Advertisement
-├─ monitoring/                    kube-prometheus-stack, alert rules, Loki (community chart), Alloy, Uptime Kuma, PVE exporter
+│     ├─ host-certificates.yaml   one-year certificates for pve01–03 and the Pi-hole
+│     └─ metallb-pool.yaml        pools services (10.10.20.30) and collector (10.10.20.31), L2Advertisement
+├─ monitoring/                    kube-prometheus-stack, alert rules, Loki (community chart), Alloy and its syslog Service,
+│                                 Uptime Kuma, PVE exporter, blackbox exporter
 └─ apps/                          Keycloak, PAM v2 (each folder has its own secrets.example.yaml template)
 ```
 
@@ -39,6 +41,17 @@ flowchart LR
   cfg -- "waits for Ready" --> mon["monitoring<br/>(SOPS)"]
   cfg -- "waits for Ready" --> apps["apps<br/>Keycloak · PAM v2 (SOPS)"]
   age{{"sops-age secret"}} -. "decrypts" .-> mon & apps
+
+  classDef cExt fill:#EAEEF2,stroke:#57606A,color:#1F2328
+  classDef cK8s fill:#D6E4FF,stroke:#326CE5,color:#1F2328
+  classDef cMon fill:#FFE0D6,stroke:#E6522C,color:#1F2328
+  classDef cApp fill:#E3DCF7,stroke:#6E56CF,color:#1F2328
+  classDef cSec fill:#FFF3BF,stroke:#BF8700,color:#1F2328
+  class git cExt
+  class fs,ic,cfg cK8s
+  class mon cMon
+  class apps cApp
+  class age cSec
 ```
 
 | Name | Path | Depends on | Decryption |
@@ -48,7 +61,9 @@ flowchart LR
 | `monitoring` | `gitops/monitoring` | `infra-configs` | SOPS (`sops-age`) |
 | `apps` | `gitops/apps` | `infra-configs` | SOPS (`sops-age`) |
 
-`infra-controllers` waits for its HelmReleases to be ready before the dependent layers start, so CRD-based resources don't fail on the first pass.
+`infra-controllers` waits for its HelmReleases to be ready before the dependent layers start, so CRD-based resources don't fail on the first pass. `infra-configs` waits too, so the `lab-ca` issuer is ready before `monitoring` and `apps` ask it for certificates.
+
+The `monitoring` and `apps` layers apply nothing secret until their `secrets.sops.yaml` files exist and are listed in each `kustomization.yaml` (the line is there, commented out): see [Secrets](Secrets.md).
 
 The Prometheus Operator CRDs (ServiceMonitor and others) come from `prometheus-operator-crds` in `infra-controllers`, not from kube-prometheus-stack (`crds.enabled: false`). A Kustomization fails as a whole when one object's kind is unknown, so the ServiceMonitors in `monitoring` and `apps` need those CRDs to exist first. Keep the CRDs chart's operator version in step with kube-prometheus-stack's.
 
@@ -56,11 +71,13 @@ The Prometheus Operator CRDs (ServiceMonitor and others) come from `prometheus-o
 
 **cert-manager.** Installs the CRDs. Used by the lab CA and by ingress annotations.
 
-**Lab CA.** `configs/issuers.yaml` makes a self-signed issuer, signs a CA certificate (`lab-ca`, ECDSA P-256), and exposes a `lab-ca` ClusterIssuer for `*.lab.local`. Export the CA from the `lab-ca-secret` in the `cert-manager` namespace and install it on the devices that open these names.
+**Lab CA.** `configs/issuers.yaml` makes a self-signed issuer, signs a CA certificate (`lab-ca`, ECDSA P-256), and exposes a `lab-ca` ClusterIssuer for `*.lab.local`. Export the CA from the `lab-ca-secret` in the `cert-manager` namespace and install it on the devices that open these names. The CA lasts 5 years; the certificates it signs last 90 days by default and renew on their own.
+
+**Host certificates.** `configs/host-certificates.yaml` issues one-year certificates for the Proxmox nodes and the Pi-hole. They are used outside the cluster, so each renewal has to be copied to its host ([Bootstrap and deploy](Bootstrap-and-deploy.md#8-host-certificates)).
 
 **CloudNativePG.** The operator for PostgreSQL clusters. The apps declare `Cluster` resources. Backups aren't configured (see [Gaps](Gaps-and-open-items.md)).
 
-**MetalLB.** Layer 2 mode. The pool `services` (`10.10.20.30/32`, VLAN 20) gives Traefik its LoadBalancer IP. It must be on VLAN 20: Layer 2 mode answers ARP only on a network the nodes are on, and the k3s VMs have one NIC, on VLAN 20. Keep the address outside the DHCP range.
+**MetalLB.** Layer 2 mode, two pools. `services` (`10.10.20.30/32`) gives Traefik its LoadBalancer IP. `collector` (`10.10.20.31/32`, `autoAssign: false`) is handed out only to the Service that asks for it, Alloy's syslog listener, so Traefik always keeps .30. Both must be on VLAN 20: Layer 2 mode answers ARP only on a network the nodes are on, and the k3s VMs have one NIC, on VLAN 20. Keep both addresses outside the DHCP range.
 
 **Keycloak operator.** Vendored from the upstream `keycloak-k8s-resources` repo at 26.6.4, namespace `keycloak`. To upgrade, download the new release files into the folder and update the version comments together.
 
@@ -70,6 +87,7 @@ The Prometheus Operator CRDs (ServiceMonitor and others) come from `prometheus-o
 - Published: `grafana.lab.local`, `uptime.lab.local` (Ingress) and `keycloak.lab.local` (Traefik IngressRoute that re-encrypts to Keycloak's HTTPS port; the operator's own Ingress is off). Prometheus, Alertmanager and Loki have no login and stay inside the cluster.
 - Names: `*.lab.local`, resolved by Pi-hole (see [DNS (Pi-hole)](DNS-Pi-hole.md)).
 - TLS: cert-manager annotation `cert-manager.io/cluster-issuer: lab-ca`.
+- Not HTTP: the log collector, Alloy's syslog listener on `10.10.20.31:1514` (TCP), a LoadBalancer Service of its own ([Applications](Applications.md)).
 - Kubernetes API VIP `10.10.20.20`: held by keepalived on the three k3s servers (VRRP on VLAN 20). A health check on `/ping` (k3s's unauthenticated endpoint; `/healthz` needs credentials because k3s turns anonymous auth off) moves the VIP when an API server fails. See [Infrastructure](Infrastructure-tofu-ansible.md).
 
 ## Upgrading

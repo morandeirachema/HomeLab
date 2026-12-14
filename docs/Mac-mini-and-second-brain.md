@@ -4,19 +4,22 @@
 
 | File | Purpose |
 |---|---|
-| `Brewfile` | `git`, `age`, `sops`, `ollama` and the lab's CLIs; casks `obsidian`, `claude`, `antigravity-ide` |
+| `Brewfile` | The second brain (`ollama`, `llama.cpp`; casks `obsidian`, `claude`, `antigravity-ide`, `lm-studio`), every CLI the lab's steps need (OpenTofu, Ansible, kubectl, Helm, Flux, SOPS, age, uv and others), and Tailscale, UTM and OrbStack. The full list: [Settings](Settings.md#mac-mini) |
 | `models.txt` | the brain's two models: `qwen3.5:9b-q4_K_M` (chat) and `qwen3-embedding:0.6b` (embeddings) |
 | `launchd/com.lab.ollama.plist` | Keeps `ollama serve` running, bound to `127.0.0.1:11434` (localhost only) |
 | `bootstrap.sh` | Applies the Brewfile, loads the agent (stopping Homebrew's own `ollama` service if it runs), pulls the models, then runs `make brain-vault`. Asks before each download |
+| `macos.sh` | Settings for an always-on server: firewall with stealth mode, automatic security updates, no sleep, restart after power loss, key-only SSH, Touch ID for sudo. `--dry-run` shows the changes first |
 
 Setup:
 
 ```bash
 ./mac-mini/bootstrap.sh
+./mac-mini/macos.sh --dry-run   # then without --dry-run
 ```
 
 Notes:
-- The plist uses `/opt/homebrew/bin/ollama`, the Apple silicon path. An Intel Mac would differ.
+- The plist uses `/opt/homebrew/bin/ollama`, the Apple silicon path. An Intel Mac would differ. Ollama's output goes to `/tmp/com.lab.ollama.out.log` and `.err.log`.
+- The Mac mini is also the lab's control node: `make`, OpenTofu, Ansible and the console UI run from here ([Labs](Labs.md), [Remote access](Remote-access.md)). Its address, `10.10.30.50`, is a DHCP reservation you make on the router.
 - Ollama has no authentication, so it listens on localhost only. Nothing on the LAN can reach it. Remote use goes through an SSH tunnel (see `mac-mini/README.md`).
 - Qwen 3.5 9B at Q4_K_M is about 6.6 GB and fits in 16 GB; the embedding model adds 639 MB. Why these two, with measurements: [Local model for a 16 GB Mac mini](../brain/reports/Local%20model%20for%20a%2016%20GB%20Mac%20mini.md).
 - `OLLAMA_KEEP_ALIVE=10m` unloads a model after 10 minutes idle. The brain asks for `2m` on each call (`keep_alive` in its config), so the Mac gets its memory back sooner.
@@ -50,6 +53,13 @@ flowchart LR
   svc -- "triage, index, digests,<br/>commits" --> md
   svc -- "every 6 h" --> stage --> nas
   cloud -. "read what they open,<br/>never 99-Private" .-> md
+
+  classDef cExt fill:#EAEEF2,stroke:#57606A,color:#1F2328
+  classDef cBrain fill:#FBE0EC,stroke:#BF3989,color:#1F2328
+  classDef cSec fill:#FFF3BF,stroke:#BF8700,color:#1F2328
+  class gh,co,stage,nas,cloud cExt
+  class md,links,svc,oll cBrain
+  class cfg cSec
 ```
 
 ```bash

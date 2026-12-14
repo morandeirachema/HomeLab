@@ -19,8 +19,10 @@ How the pieces fit:
 sequenceDiagram
   autonumber
   actor U as You (browser)
-  participant G as Grafana<br/>grafana.lab.local
-  participant K as Keycloak<br/>keycloak.lab.local/realms/lab
+  box rgba(110, 86, 207, 0.15) lab.local
+    participant G as Grafana<br/>grafana.lab.local
+    participant K as Keycloak<br/>keycloak.lab.local/realms/lab
+  end
   U->>G: Sign in with Keycloak
   G-->>U: Redirect to Keycloak (client_id=grafana, PKCE challenge)
   U->>K: Username, password (and OTP, exercise 3)

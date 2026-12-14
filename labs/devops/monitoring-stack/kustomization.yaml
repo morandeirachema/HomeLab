@@ -5,7 +5,7 @@
 # No namespace is set here: the deploy kubeconfig's context names the one
 # namespace CI may change. Two objects in it are not in this repository,
 # because a namespace-only credential cannot create them; make devops does
-# (ansible/roles/k3s/templates/): the ServiceAccount "prometheus", with its
+# (ansible/roles/devops_k3s/templates/): the ServiceAccount "prometheus", with its
 # cluster-wide read access, and the Secret "grafana-admin".
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

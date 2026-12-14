@@ -4,7 +4,7 @@ Run these in order. Each step depends on the one before it.
 
 ```mermaid
 flowchart TB
-  s0["0 · Tools on the laptop"] --> s1["1 · Proxmox nodes<br/>install, cluster, templates,<br/>ansible --limit proxmox (API token)"]
+  s0["0 · Tools on the laptop"] --> s1["1 · Proxmox nodes<br/>install, cluster, templates,<br/>ansible --limit proxmox (API token),<br/>exporter token"]
   s1 --> s2["2 · Secrets setup<br/>age key, tfvars, k3s secrets"]
   s2 --> s3["3 · VMs<br/>tofu apply"]
   s3 --> s4["4 · Hosts and k3s<br/>ansible-playbook site.yml"]
@@ -15,6 +15,21 @@ flowchart TB
   s8 --> kc["Keycloak sign-in<br/>(Keycloak lab guide)"]
   s6 --> s10["10 · Labs<br/>make access · labs-apply · gateway · logs"]
   s9["9 · Mac mini and second brain<br/>independent: bootstrap.sh, make brain-vault"]
+
+  classDef cHand fill:#FFFFFF,stroke:#57606A,color:#1F2328,stroke-dasharray:4 3
+  classDef cPve fill:#FDE3C8,stroke:#E57000,color:#1F2328
+  classDef cSec fill:#FFF3BF,stroke:#BF8700,color:#1F2328
+  classDef cK8s fill:#D6E4FF,stroke:#326CE5,color:#1F2328
+  classDef cExt fill:#EAEEF2,stroke:#57606A,color:#1F2328
+  classDef cApp fill:#E3DCF7,stroke:#6E56CF,color:#1F2328
+  classDef cLab fill:#D9F2E0,stroke:#2DA44E,color:#1F2328
+  class s0 cHand
+  class s1,s3 cPve
+  class s2,s6,s8 cSec
+  class s4,s5 cK8s
+  class s7,s9 cExt
+  class kc cApp
+  class s10 cLab
 ```
 
 ## 0. Tools (on the admin laptop or the Mac mini)
@@ -25,18 +40,26 @@ OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. On the Mac mini, `
 
 1. Install Proxmox VE 9.x on pve01, pve02 and pve03. Give each a static address on VLAN 10 (.11, .12, .13).
 2. Find the NIC name on each node with `ip link`. Create `ansible/host_vars/<node>.yml` with `lan_nic: <name>`. The `proxmox_base` role refuses to run while `lan_nic` is `CHANGE_ME`.
-3. The OpenTofu API user and token are created by Ansible after the cluster forms (step 8 below).
-4. The nodes start with Proxmox's self-signed certificates. Until they get lab-CA certificates (see "Host certificates" at the end, once the cluster runs), `pve_insecure` must be `true` in `tofu/terraform.tfvars` and the exporter's `verify_ssl` must be `false`.
-5. Reserve the addresses on VLAN 20 outside the DHCP range: .20 (API VIP), .21–.23 (k3s VMs) and .30 (ingress VIP).
-6. Form the cluster on pve01 (`pvecm create`), then join pve02 and pve03 (`pvecm add`). A node must have no VMs or templates when it joins.
-7. Create one cloud-init Debian 12 template per node, after the cluster exists: VMID 9001 on pve01, 9002 on pve02, 9003 on pve03. VMIDs are unique across the cluster, and a template on local storage can only be cloned on its own node. Install `qemu-guest-agent` in the template: OpenTofu reads the VM addresses through it.
+3. The nodes start with Proxmox's self-signed certificates. Until they get lab-CA certificates (see "Host certificates" at the end, once the cluster runs), `pve_insecure` must be `true` in `tofu/terraform.tfvars` and the exporter's `verify_ssl` must be `false`.
+4. Reserve the addresses on VLAN 20 outside the DHCP range: .20 (API VIP), .21–.23 (k3s VMs), .30 (ingress VIP) and .31 (log collector). On VLAN 30, reserve .10 (lab gateway) and .50 (Mac mini).
+5. Form the cluster on pve01 (`pvecm create`), then join pve02 and pve03 (`pvecm add`). A node must have no VMs or templates when it joins.
+6. Create one cloud-init Debian 12 template per node, after the cluster exists: VMID 9001 on pve01, 9002 on pve02, 9003 on pve03. VMIDs are unique across the cluster, and a template on local storage can only be cloned on its own node. Install `qemu-guest-agent` in the template: OpenTofu reads the VM addresses through it.
+7. Configure the hosts and the API access: `cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml --limit proxmox`. `proxmox_base` sets up each node. `proxmox_access` creates the OpenTofu user `tofu@pve`, the role `TofuProvisioner` (the privileges in `ansible/roles/proxmox_access/defaults/main.yml`), and the token `tofu@pve!tofu` with `--privsep 1`. The user and the token both get the role on `/`, because a privsep token can only do what both its own ACL and its user's allow. Proxmox shows the token secret only once: Ansible writes `tofu@pve!tofu=<secret>` to `~/.config/proxmox-cluster/tofu-api-token` (mode 0600) for `pve_api_token`. The Keycloak realm is skipped until its client secret exists (see [Keycloak lab](Keycloak-lab.md)). `make access` runs the same playbook.
+8. Create the Proxmox exporter's read-only user and token. No role does this yet ([Gaps](Gaps-and-open-items.md), open item 20), so run it once on any node. As with the OpenTofu token, the user and the token both need the role:
 
-8. Configure the hosts and the API access: `cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml --limit proxmox`. `proxmox_base` sets up each node. `proxmox_access` creates the OpenTofu user `tofu@pve`, the role `TofuProvisioner` (the privileges in `ansible/roles/proxmox_access/defaults/main.yml`), and the token `tofu@pve!tofu` with `--privsep 1`. The user and the token both get the role on `/`, because a privsep token can only do what both its own ACL and its user's allow. Proxmox shows the token secret only once: Ansible writes `tofu@pve!tofu=<secret>` to `~/.config/proxmox-cluster/tofu-api-token` (mode 0600) for `pve_api_token`. The Keycloak realm is skipped until its client secret exists (see [Keycloak lab](Keycloak-lab.md)).
+   ```bash
+   pveum user add monitoring@pve --comment "Prometheus PVE exporter"
+   pveum acl modify / --users monitoring@pve --roles PVEAuditor
+   pveum user token add monitoring@pve exporter --privsep 1   # shows the secret once
+   pveum acl modify / --tokens 'monitoring@pve!exporter' --roles PVEAuditor
+   ```
+
+   The secret goes in `pve-exporter-credentials` (`token_value`) in the monitoring secrets, step 6.
 
 ## 2. Secrets setup
 
 1. Generate an age key: `age-keygen -o ~/.config/sops/age/keys.txt`. Put the public key in `.sops.yaml` in place of `REPLACE_WITH_AGE_PUBLIC_KEY`.
-2. Create `tofu/terraform.tfvars` (git-ignored) from the example, with the API token, your SSH public key, and the Pi-hole address in `dns_servers` once it is set.
+2. Create `tofu/terraform.tfvars` (git-ignored) from the example, with the API token from step 1.7, your SSH public key, and the Pi-hole address in `dns_servers` once it is set.
 3. Generate the k3s token (`openssl rand -hex 32`) and the keepalived password (exactly 8 characters). Copy `ansible/group_vars/k3s_servers/secrets.sops.yaml.example` to `secrets.sops.yaml` in the same folder, put both values in it, and encrypt it with `sops --encrypt --in-place`. Install the vars plugin with `cd ansible && ansible-galaxy collection install -r requirements.yml`. The roles refuse to run with the placeholders.
 4. The cluster decryption secret (`sops-age`) needs the cluster, so it's created in step 5.
 
@@ -58,7 +81,7 @@ cd ansible   # ansible.cfg here enables the SOPS vars plugin
 ansible-playbook site.yml
 ```
 
-`proxmox_base` configures the Proxmox hosts. For each k3s server, `keepalived` takes the API VIP `10.10.20.20`, then `k3s_server` installs k3s, one host at a time, with embedded etcd. Each server must be Ready before the next one starts.
+`proxmox_base` configures the Proxmox hosts and `proxmox_access` the cluster-wide access (both already applied in step 1). Then, one k3s server at a time: `debian_autoupdates` turns on unattended security updates, `keepalived` takes the API VIP `10.10.20.20`, and `k3s_server` installs k3s with embedded etcd. Each server must be Ready before the next one starts.
 
 To upgrade k3s later, change `k3s_server_version` and `k3s_server_binary_sha256` in `ansible/roles/k3s_server/defaults/main.yml` and rerun the playbook: each server restarts on the new binary and the play waits for it to be Ready before the next, so etcd keeps quorum.
 
@@ -91,11 +114,11 @@ Each layer waits for the one before it. CRDs (cert-manager, CloudNativePG, Metal
 
 ## 6. App secrets
 
-Follow [Secrets](Secrets.md) → "Adding an app secret". You need encrypted files for `monitoring` (Grafana admin, Grafana OAuth, PVE exporter, Telegram bot for Alertmanager), `apps/keycloak` (first admin and the OIDC client secrets) and `apps/pam-v2` (PAM keys and database URL). Generate each client secret once (`openssl rand -hex 32`) and use the same value in both places: `grafana` also goes in `grafana-oauth`, and `proxmox` in `ansible/group_vars/proxmox/secrets.sops.yaml`. Nothing applies until those files are encrypted and listed in their `kustomization.yaml`.
+Follow [Secrets](Secrets.md) → "Adding an app secret". You need encrypted files for `monitoring` (Grafana admin, Grafana OAuth, the PVE exporter's token from step 1.8, Telegram bot for Alertmanager), `apps/keycloak` (first admin and the OIDC client secrets) and `apps/pam-v2` (PAM keys and database URL). Generate each client secret once (`openssl rand -hex 32`) and use the same value in both places: `grafana` also goes in `grafana-oauth`, and `proxmox` in `ansible/group_vars/proxmox/secrets.sops.yaml`. Nothing applies until those files are encrypted and listed in their `kustomization.yaml`.
 
 ## 7. DNS
 
-Deploy the Pi-hole compose file on the NAS (see [DNS (Pi-hole)](DNS-Pi-hole.md)). It gets its own address, `PIHOLE_IP`. Point the router's DHCP DNS at `PIHOLE_IP`, and set `dns_servers` in `tofu/terraform.tfvars` so the k3s VMs use it too (CoreDNS forwards to the VMs' DNS, and Grafana needs to resolve `keycloak.lab.local`). You can do this step first, before the VMs.
+Deploy the Pi-hole compose file on the NAS (see [DNS (Pi-hole)](DNS-Pi-hole.md)). It gets its own address, `PIHOLE_IP`. Point the router's DHCP DNS at `PIHOLE_IP`, and set `dns_servers` in `tofu/terraform.tfvars` so the k3s VMs use it too (CoreDNS forwards to the VMs' DNS, and Grafana needs to resolve `keycloak.lab.local`). Put the same address in `uplink.dns` in `config/labs.yml`, so the lab gateway forwards the labs' queries to it. You can do this step first, before the VMs.
 
 ## 8. Host certificates
 
@@ -125,16 +148,17 @@ kubectl -n cert-manager get secret pihole-tls -o jsonpath='{.data.tls\.crt}' | b
 
 ```bash
 ./mac-mini/bootstrap.sh
+./mac-mini/macos.sh --dry-run   # always-on server settings; then without --dry-run
 ```
 
-The script asks before each download. It installs the tools, keeps Ollama running on localhost, pulls the second brain's two models and runs `make brain-vault`, which creates the notes folder `~/Notes` and links the brain's engine into it from `brain/`. The notes never go into this repository. Then finish the brain's own setup (the background service, the agents' permissions, the NAS backup): [setup](../brain/_brain/docs/setup.md). See [Mac mini and second brain](Mac-mini-and-second-brain.md).
+`bootstrap.sh` asks before each download. It installs the tools, keeps Ollama running on localhost, pulls the second brain's two models and runs `make brain-vault`, which creates the notes folder `~/Notes` and links the brain's engine into it from `brain/`. The notes never go into this repository. Then finish the brain's own setup (the background service, the agents' permissions, the NAS backup): [setup](../brain/_brain/docs/setup.md). See [Mac mini and second brain](Mac-mini-and-second-brain.md).
 
 ## 10. Labs
 
 The practice labs are built on demand, after the platform runs (they send their logs to Alloy in k3s):
 
 ```bash
-make access                     # already done in step 1 if you ran site.yml --limit proxmox
+make access                     # already done in step 1.7 if you ran site.yml --limit proxmox
 make labs-init labs-apply       # SDN zone and vnets, pools, the lab gateway, the lab VMs (stopped)
 make gateway logs               # the gateway's DHCP, DNS and firewall; journals to Loki
 ```

@@ -11,6 +11,8 @@ A second brain fails when filing costs more than capturing is worth. This one sp
 
 ## Parts
 
+The vault is `~/Notes`. The rulebook, the playbooks, the entry points and the engine are links from it into HomeLab's `brain/` folder (`make brain-vault` makes them), so they change with a `git pull` there and are in neither the vault's git history nor its backups.
+
 | Part | Files | What it is |
 |---|---|---|
 | Vault | `00-Inbox/` … `99-Private/`, `Home.md`, `Templates/` | your notes; the only thing that matters |
@@ -18,9 +20,9 @@ A second brain fails when filing costs more than capturing is worth. This one sp
 | Playbooks | `_brain/playbooks/*.md` | step-by-step routines: capture, daily, inbox, weekly, ask, distill |
 | Entry points | `.claude/commands/*.md`, `.agents/skills/*/SKILL.md` | one-paragraph wrappers that send Claude Code and Antigravity to the playbooks |
 | Engine | `brain` (launcher), `_brain/brain.py`, `_brain/config.json`, linked from HomeLab's `brain/`; `brain.config.json` in the vault | one Python file, standard library only, talks to Ollama over HTTP |
-| State | `.brain/` (gitignored) | `index.sqlite`, `state.json`, `brain.log`, `run.lock`; safe to delete |
+| State | `.brain/` (gitignored) | `index.sqlite`, `state.json`, `held.json`, `paused`, `brain.log`, `run.lock`; safe to delete |
 | Backups | `~/Library/Application Support/ObsidianIA/backups` and the NAS | verified archives of everything, including `99-Private/`; see [backup](backup.md) |
-| Docs | `README.md`, `_brain/docs/`, `reports/` | setup, how-to and reference; research behind the design |
+| Docs | `_brain/docs/`, linked into the vault; `README.md` and `reports/`, only in HomeLab's `brain/` | setup, how-to and reference; research behind the design |
 | Tests | `_brain/tests/`, `.github/workflows/brain.yml` in HomeLab | engine and documentation tests, no Ollama needed; see [engine](engine.md#tests) |
 
 ## Who writes what
@@ -102,7 +104,7 @@ The printed `sim` is the cosine similarity, and its scale depends on the embeddi
 | Triage annotates, never files | a 9B model mis-files sometimes; a wrong tag is cheap, a lost note is not | one more step for you or an agent |
 | Thinking mode off for Qwen | triage takes about 7 to 10 seconds a note instead of much longer | less careful answers from `ask` |
 | Playbooks separate from entry points | one text serves Claude Code and Antigravity; no drift | one level of indirection |
-| Git as sync and backup | history of every note, works with any host | not real-time; a conflict leaves two copies to merge by hand |
+| Git for history, with no remote | every note can be brought back to any earlier state, and nothing leaves the Mac | it is not a backup (same disk) and not sync; with a private remote it would sync too, and a conflict then leaves two copies to merge by hand |
 | `99-Private/` outside git and outside cloud agents' reach | one obvious place for sensitive notes | enforced by rules and defaults, not by a sandbox; see [privacy](privacy.md) |
 
 ### Frontmatter subset

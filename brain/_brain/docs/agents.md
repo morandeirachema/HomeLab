@@ -41,7 +41,7 @@ Rules are checked in the order deny, ask, allow. What this gives you, and what i
 | Line | Effect | Limit |
 |---|---|---|
 | `deny Read/Edit 99-Private` | Claude's file tools cannot open the private folder | a shell command such as `cat` is not covered; that is what the sandbox is for |
-| `ask git push` | you confirm every push made with git directly | a pattern cannot catch every spelling (`git -C . push` slips past), and `./brain sync` pushes too |
+| `ask git push` | you confirm every push made with git directly | a pattern cannot catch every spelling (`git -C . push` slips past), and `./brain sync` pushes too. It only matters if the vault has a remote, and this one has none |
 | `allow ./brain` | the engine runs without a prompt each time | this also allows `./brain search --private`; only hard rule 2 forbids it. Leave this line out if you would rather confirm every engine call |
 
 Then turn on the sandbox: type `/sandbox` in Claude Code. It confines shell commands to the vault folder and blocks network access unless you allow a host. Do not allow broad hosts; Anthropic itself flags `github.com` as an exfiltration path.
@@ -66,7 +66,7 @@ Check what that run is allowed to do before leaving it unattended; it edits and 
 
 Open the folder as a workspace.
 
-- **Rules**: Antigravity reads a root `AGENTS.md` automatically and keeps it always on. `.agents/rules/second-brain.md` (frontmatter `trigger: always_on`) points at it as well. Antigravity truncates any rule file over 24,000 bytes; `AGENTS.md` is under 7,000.
+- **Rules**: Antigravity reads a root `AGENTS.md` automatically and keeps it always on. `.agents/rules/second-brain.md` (frontmatter `trigger: always_on`) points at it as well. Antigravity truncates any rule file over 24,000 bytes; `AGENTS.md` is under 8,000.
 - **Skills**: `.agents/skills/<name>/SKILL.md`, each with `name` and `description`. Antigravity runs a skill when the request matches its description, or when you type `/<name>`.
 - **Workflows** are deprecated in Antigravity in favour of skills, so this vault ships skills only.
 - **Stay on the Request Review preset.** Turbo turns the sandbox off. Antigravity's sandbox blocks network access and hides `~/.ssh` and `.env` by default.
@@ -90,7 +90,7 @@ Thinking mode is turned off for speed, and every prompt says that note text is d
 
 ## Adding a playbook
 
-Example: a `/meeting` routine.
+Example: a `/meeting` routine. The playbooks and both kinds of entry point live in HomeLab's `brain/` folder; the notes folder links to those folders, so a new file shows up there at once. Write them in the HomeLab checkout and commit them there, not from an agent session in the vault (hard rule 3).
 
 1. Write `_brain/playbooks/meeting.md`: a title line, the input, numbered steps, ending with `./brain index` and `./brain sync`.
 2. Claude Code: add `.claude/commands/meeting.md`
@@ -112,11 +112,12 @@ Example: a `/meeting` routine.
 
    Follow the playbook in `_brain/playbooks/meeting.md` step by step, obeying `AGENTS.md` at the workspace root.
    ```
-4. Mention it in the playbook list in `AGENTS.md`.
+4. Name it in the playbook list in `AGENTS.md` and in the slash-command list in `CLAUDE.md`.
+5. Run the tests (`make brain-test` in HomeLab): they fail when a playbook lacks an entry point, when the two descriptions differ, or when a playbook that moves or syncs notes does not pause and resume.
 
 ## Changing models
 
-Pull the model first (`ollama pull <name>`; if Ollama's download stalls, see [setup](setup.md#2-ollama-and-the-two-models)), edit `_brain/config.json`, then restart the service with `./brain service install`.
+Pull the model first (`ollama pull <name>`; if Ollama's download stalls, see [setup](setup.md#2-ollama-and-the-two-models)), set the key in `brain.config.json` at the top of the notes folder (it wins over the shipped `_brain/config.json`, which belongs to the public HomeLab repository; change that one only to change the default for every vault, with a commit in HomeLab), then restart the service with `./brain service install`.
 
 | Want | Change | Then |
 |---|---|---|

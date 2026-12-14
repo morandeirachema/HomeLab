@@ -27,6 +27,17 @@ flowchart LR
   ev --> tofu & ans & man & helm & chk & tui
   ev -- "brain/**" --> bt & bs
   dep["Dependabot · weekly"] -. "update PRs" .-> ev
+
+  classDef cExt fill:#EAEEF2,stroke:#57606A,color:#1F2328
+  classDef cPve fill:#FDE3C8,stroke:#E57000,color:#1F2328
+  classDef cK8s fill:#D6E4FF,stroke:#326CE5,color:#1F2328
+  classDef cLab fill:#D9F2E0,stroke:#2DA44E,color:#1F2328
+  classDef cBrain fill:#FBE0EC,stroke:#BF3989,color:#1F2328
+  class ev,dep,chk cExt
+  class tofu,ans cPve
+  class man,helm cK8s
+  class tui cLab
+  class bt,bs cBrain
 ```
 
 ## `validate`
@@ -38,7 +49,7 @@ flowchart LR
 | `manifests` | `kubectl kustomize` on the kustomizations; `kubeconform -strict` on all of `gitops/`, with CRD schemas from the community catalog (datreeio/CRDs-catalog). Only kustomize files and CRD definitions are skipped; a missing schema fails. Also the DevOps lab's stack (`kubectl kustomize labs/devops/monitoring-stack`) |
 | `tui` | Installs uv 0.13.10 and runs the console UI's tests from `tui/uv.lock` (`uv run --project tui --locked pytest -q tui`), against a fake Proxmox API |
 | `helm` | `.github/scripts/render-helmreleases.py` renders every HelmRelease with its own values (`helm template`, chart from its HelmRepository or GitRepository), then `kubeconform -strict` checks the output |
-| `checks` | `shellcheck` on `mac-mini/*.sh` and `scripts/*.sh`; `docker compose config` on the Pi-hole file (dummy `.env` values); `actionlint` on the workflow; `promtool check rules` and `promtool test rules` on the alert rules (`.github/tests/alert-rules.test.yaml`); `gitleaks` for committed secrets |
+| `checks` | `shellcheck` on `mac-mini/bootstrap.sh`, `mac-mini/macos.sh` and `scripts/*.sh`; `docker compose config` on the Pi-hole file (dummy `.env` values); `actionlint` on both workflows; `promtool check rules` and `promtool test rules` on the alert rules (`.github/tests/alert-rules.test.yaml`); `gitleaks` for committed secrets |
 
 ## `brain`
 
@@ -51,12 +62,14 @@ Locally: `make brain-test`.
 
 ## Dependabot
 
-`.github/dependabot.yml`, weekly: the GitHub Actions in both workflows, the OpenTofu provider in `tofu/` and `tofu/labs/` (grouped, so both stacks move in one pull request), the console UI's Python dependencies (`tui/`, uv) and the Pi-hole image tag (`dns/`). Helm chart versions, the k3s pin, the tool versions in `validate.yml` and the Forgejo pins aren't covered: check them by hand ([Versions](Versions.md)).
+`.github/dependabot.yml`, weekly: the GitHub Actions in both workflows, the OpenTofu provider in `tofu/` and `tofu/labs/` (grouped, so both stacks move in one pull request), the console UI's Python dependencies (`tui/`, uv) and the Pi-hole image tag (`dns/`). Not covered, so check them by hand ([Versions](Versions.md)): Helm chart versions, container images in `gitops/`, the vendored Keycloak operator, the k3s pin, the tool and pip versions in `validate.yml`, the Ansible collection, and the DevOps lab's pins (Forgejo, its runner, the stack's image digests and kubectl).
 
 ## What it doesn't check
 
 - Live behaviour: no cluster, no `tofu plan` against Proxmox, no Flux dry run against an API server.
 - SOPS decryption (no keys in CI) and whether the encrypted secret files exist.
+- The lab playbooks and roles beyond lint and syntax: nothing runs them against a host.
+- The DevOps lab's `prometheus.yml`, dashboard and Forgejo workflow (only the manifests' schemas are checked).
 - Freshness of the pins Dependabot doesn't watch (see above).
 - The brain against a real model: its tests stub Ollama. `./brain eval` measures triage and search on the real notes, on the Mac mini.
 

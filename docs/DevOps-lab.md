@@ -37,23 +37,23 @@ images and packages, and only the platform VLANs (`gateway.mgmt_cidr`) reach it,
   - `/etc/rancher/k3s/config.yaml`, which k3s reads on start ("CLI arguments map to their
     respective YAML key", [configuration](https://docs.k3s.io/installation/configuration)).
 
-  The pinned version, `v1.36.5+k3s1`, is what k3s's stable channel pointed to in
-  October 2026.
+  The pinned version, `v1.36.7+k3s1`, and its SHA-256 are the platform's
+  (`ansible/roles/k3s_server`): change both pins together.
 
 To add a node, add an entry to `labs.devops.vms` and a host under `devops_k3s_agents`, then run
 `make labs-apply` and `make devops`.
 
 ## Build it
 
-After the first `make labs-apply` (which creates both VMs, stopped):
+After the first `make labs-apply` (which creates the three VMs, stopped):
 
 ```sh
-make control                     # ssh names for devdevk3s1 and devk3s2, from the inventory
+make control                     # ssh names for devk3s1, devk3s2 and forge, from the inventory
 make lab LAB=devops CMD=start
 ssh devk3s1 true; ssh devk3s2 true     # accept each host key once
 make devops                      # security updates, then k3s: server first, then the agent
 export KUBECONFIG=~/.config/proxmox-cluster/devops-kubeconfig
-kubectl get nodes                # devdevk3s1 and devk3s2, Ready
+kubectl get nodes                # devk3s1 and devk3s2, Ready
 make stack                       # push labs/devops/monitoring-stack to the forge; its CI deploys it
 ```
 
@@ -64,8 +64,8 @@ make stack                       # push labs/devops/monitoring-stack to the forg
   `kubectl` starts failing on certificates, run `make devops` again to refresh the copy.
 - **The Mac needs a route** to `10.20.20.0/24` via `labgw`
   ([Labs](Labs.md#reaching-the-labs)).
-- **kubectl** is in the Brewfile (`kubernetes-cli`).
-- **`make tui`** shows the lab in its Labs tab and the Kubernetes API (`k3s1:6443`) in Apps.
+- **kubectl** is in the Brewfile (`kubectl`).
+- **`make tui`** shows the lab in its Labs tab and the practice k3s API (`devk3s1:6443`) in Apps.
 
 ## The forge
 
@@ -139,6 +139,13 @@ flowchart LR
   runner -- "kubectl apply -k<br/>as ci-deploy" --> k3s
   prom --> grafana
   mac -- "http :30300" --> grafana
+
+  classDef cExt fill:#EAEEF2,stroke:#57606A,color:#1F2328
+  classDef cLab fill:#D9F2E0,stroke:#2DA44E,color:#1F2328
+  classDef cMon fill:#FFE0D6,stroke:#E6522C,color:#1F2328
+  class mac cExt
+  class repo,runner cLab
+  class prom,grafana cMon
 ```
 
 **Who may do what.** CI holds as little as it can:
@@ -196,7 +203,7 @@ container, runs `kubectl apply -k .` and waits for both rollouts.
   v3.13.6 only as `v3.13.6-distroless`, so that's the variant.
 - **TLS to the kubelets is verified.** k3s signs each kubelet's serving certificate with
   the cluster's server CA and puts the node's addresses in it
-  ([`handlers.go`](https://github.com/k3s-io/k3s/blob/v1.36.5%2Bk3s1/pkg/server/handlers/handlers.go)),
+  ([`handlers.go`](https://github.com/k3s-io/k3s/blob/v1.36.7%2Bk3s1/pkg/server/handlers/handlers.go)),
   and that CA is the one mounted into every pod.
 - **Memory is an estimate.** Prometheus may use up to 768 MiB and Grafana 512 MiB
   (Grafana's "Minimum recommended memory: 512 MB"), on nodes with 2 GB each. The API server's
@@ -229,7 +236,7 @@ platform's 6 GB per node. Run one lab at a time if the cyber range needs the roo
 
 Then run `make devops`. The binaries are replaced and the services restart.
 
-- **kubectl in the workflow** follows k3s: it "is supported within one minor version (older
+- **kubectl in the workflow** (now `v1.36.5`, with k3s at v1.36.7) follows k3s's minor version: it "is supported within one minor version (older
   or newer) of `kube-apiserver`"
   ([version skew policy](https://kubernetes.io/releases/version-skew-policy/#kubectl)). Set
   `KUBECTL_VERSION` and `KUBECTL_SHA256` in `labs/devops/monitoring-stack/.forgejo/workflows/deploy.yml`
@@ -248,11 +255,13 @@ in Grafana with `{job="syslog", host="forge"}`.
 ## Not yet
 
 - Alert rules in the stack's Prometheus, and the pods' logs (they stay on the nodes).
+- Backups of the forge ([above](#day-to-day)).
+- Automatic update proposals: Dependabot watches none of this lab's pins (k3s, Forgejo, the runner, the two image digests, kubectl). Check them by hand ([Versions](Versions.md)).
 
 ## Tested so far
 
-Offline only, first in the former Lab repository and now in this one (CI adds kubeconform on the
-stack and the labs stack's offline plan):
+Offline only (CI repeats the labs stack's offline plan, the playbooks' lint and syntax check, and
+kubeconform on the stack):
 - The OpenTofu plan builds the VMs with their inventory addresses, an image on each node,
   and labgw's `eth1`.
 - The gateway templates render `devops` with DHCP, DNS, internet and the collector rules,

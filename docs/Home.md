@@ -15,7 +15,7 @@ The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane,
 | [Bootstrap and deploy](Bootstrap-and-deploy.md) | The one-time steps and the order to apply everything |
 | [Infrastructure (OpenTofu and Ansible)](Infrastructure-tofu-ansible.md) | VMs, host configuration, the k3s install |
 | [Kubernetes and GitOps](Kubernetes-and-GitOps.md) | Flux layout, infrastructure services, TLS, ingress |
-| [Applications](Applications.md) | Monitoring, Keycloak, PAM v2 |
+| [Applications](Applications.md) | Monitoring and alerts, Keycloak, PAM v2 |
 | [Keycloak lab](Keycloak-lab.md) | Keycloak setup for Grafana and Proxmox sign-in, and hands-on exercises |
 | [Labs](Labs.md) | The practice labs: segments, gateway, build order, memory |
 | [DevOps lab](DevOps-lab.md) | Practice k3s and Forgejo CI on the `devops` segment |
@@ -29,8 +29,23 @@ The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane,
 | [Versions](Versions.md) | Pins, what was verified, and what isn't |
 | [Gaps and open items](Gaps-and-open-items.md) | What's missing, ordered by priority |
 | [Deferred: Wallix](Deferred-Wallix.md) | The PAM trial, parked until it has a home |
-| [Not managed as code](Not-managed-as-code.md) | Subscriptions and the TV |
-| [TV notes](tv-youtube-ads.md) | YouTube ads on the LG TV (webOS) |
+| [Not managed as code](Not-managed-as-code.md) | Subscriptions, and YouTube ads on the LG TV (webOS) |
+
+## Reading the diagrams
+
+The overview diagrams are SVG files in `docs/img/`, with each service's logo. The Mermaid diagrams on the other pages share one colour code:
+
+| Colour | Means |
+|---|---|
+| Orange | Proxmox hosts, and what OpenTofu and Ansible do to them |
+| Blue | Kubernetes and Flux |
+| Red | Monitoring and logs |
+| Purple | Identity and apps (Keycloak, PAM v2) |
+| Green | Labs |
+| Pink | Second brain |
+| Yellow | Secrets and certificates |
+| Grey | Outside the cluster: GitHub, the NAS, the Mac mini, Telegram |
+| White, dashed | A step you do by hand |
 
 ## Repository map
 
@@ -45,6 +60,6 @@ gitops/       Flux manifests: clusters/, infrastructure/, monitoring/, apps/
 mac-mini/     Mac mini bootstrap: Brewfile, launchd agent, models
 brain/        Second brain engine (notes live in ~/Notes, not here)
 dns/          Pi-hole compose file (Synology)
-docs/         These pages, plus settings and the TV and subscription notes
+docs/         These pages
 .github/      CI workflows (validate, brain), Dependabot
 ```

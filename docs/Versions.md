@@ -27,8 +27,11 @@ Research done in December 2026. Sources conflicted in places, so confirm each pi
 | helm | `v3.22.2` (CI) | v3.22.2 (v4.3.3 is the next major) | Current in the v3 line |
 | PAMv2 | `v0.1.1` and its digest | latest release v0.1.1 | Pinned by digest |
 | Practice k3s (DevOps lab) | `v1.36.7+k3s1`, same SHA-256 as the platform | — | Moves with the platform's pin |
-| Forgejo and its runner | `15.0.10` and `13.2.0`, SHA-256 checked (`ansible/roles/forgejo/defaults/main.yml`) | carried over from the former Lab repo, not re-checked | Check the release page before `make devops` |
-| Debian 13 cloud image and CT template | dated builds, sha512 checked (`tofu/labs/variables.tf`) | carried over from the former Lab repo | Newer dated builds appear regularly |
+| Forgejo and its runner | `15.0.10` and `13.2.0`, SHA-256 checked (`ansible/roles/forgejo/defaults/main.yml`) | pinned in October 2026, not re-checked since | Check the release page before `make devops` |
+| DevOps lab stack | Prometheus `3.13.6` (distroless) and Grafana `13.3.2`, both by digest (`labs/devops/monitoring-stack/kustomization.yaml`); kubectl `v1.36.5`, SHA-256 checked, in its workflow | pinned in October 2026, not re-checked since | Dependabot doesn't watch them; kubectl is within one minor of k3s |
+| Debian 13 cloud image and CT template | builds `20261017-2634` and `13.6-1`, sha512 checked (`tofu/labs/variables.tf`) | pinned in October 2026 | Newer dated builds appear regularly |
+| Debian 12 template for the k3s VMs | not pinned: you build one per node (VMIDs 9001–9003) | — | Debian 13 is what the lab VMs run; the two differ on purpose only until the templates are rebuilt |
+| `community.sops` collection | `2.5.2` (`ansible/requirements.yml`) | — | Not watched by Dependabot |
 | Console UI | Textual 8.2.8, PyYAML 6.0.4 (`tui/uv.lock`); uv 0.13.10 in CI | — | Tests pass in CI; Dependabot watches `tui/` |
 
 ## Checking a pin

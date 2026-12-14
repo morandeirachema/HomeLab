@@ -1,6 +1,8 @@
 # Gaps
 
-An audit of the first version, on 2026-12-08, extended the same day after the [research](../../reports/Obsidian%20second%20brain%20and%20NAS%20backup.md), a second audit the same evening (rows 31 to 45), a quality pass on 2026-12-09 (rows 46 to 53), a code review on 2026-12-13 (rows 54 to 66), and a documentation and setup audit the same evening (rows 67 onwards, the playbooks and rulebook from row 75). First what was found and fixed, then what is still open.
+An audit of the first version, on 2026-12-08, extended the same day after the [research](../../reports/Obsidian%20second%20brain%20and%20NAS%20backup.md), a second audit the same evening (rows 31 to 45), a quality pass on 2026-12-09 (rows 46 to 53), a code review on 2026-12-13 (rows 54 to 66), a documentation and setup audit the same evening (rows 67 onwards, the playbooks and rulebook from row 75), and the move into the HomeLab repository on 2026-12-14 with a documentation audit after it (rows 81 onwards). First what was found and fixed, then what is still open.
+
+Rows before 81 describe the vault as it was then: one private GitHub repository named `ObsidianIA` that held the engine and the notes and pushed every ten minutes. Where they say a note "reached GitHub", that was true at the time. Row 81 is what changed it.
 
 ## Found and fixed
 
@@ -86,6 +88,14 @@ An audit of the first version, on 2026-12-08, extended the same day after the [r
 | 78 | Filing could drop the `summary` triage wrote | `./brain eval` searches for filed notes by their summary, and had nothing to measure (row 67's test was done by hand for this reason) | `AGENTS.md` and the inbox playbook say which triage keys to drop and to keep `summary` |
 | 79 | `ask` saved answers and `distill` saved web pages without the safeguards the rules ask for | an answer saved as a note had no `origin: agent`; a fetched page could carry instructions | `ask` marks saved notes `origin: agent`; `distill` treats fetched text as data (hard rule 8) |
 | 80 | `AGENTS.md` left out `Attachments/` and `reports/`, and did not point at the setup guide | agents had no rule for where private attachments go, and might treat reports as notes | both folders are in its layout table; it links `setup.md` |
+| 81 | Engine and notes shared one repository, and every note outside `99-Private/` was pushed to GitHub | the notes could not stay private once the engine's repository became public | the engine, rules, playbooks, docs and tests are in HomeLab's `brain/`; the notes are in `~/Notes`, a git repository with no remote; `make brain-vault` links the engine in; the engine refuses to run from the checkout; this Mac's settings go in `brain.config.json`, over the shipped `config.json` |
+| 82 | With the engine linked in, every archive held links that a restore refuses | every restore drill failed | archives leave out links that point outside the vault; `make brain-vault` puts them back; found by a real backup and drill on `~/Notes`, covered by a test |
+| 83 | `link-vault.sh` compared the path as typed with the checkout | a symlink into the checkout passed as a notes folder | it compares real paths |
+| 84 | The capture playbook still said the inbox "is pushed to GitHub within minutes", and four open gaps below assumed a remote (phone capture through git, drafts on GitHub, GitHub as the offsite copy, two Macs syncing) | agents and readers were told notes leave the Mac when they do not, and that an offsite copy exists when none does | the playbook names what is true (git history, backups, cloud agents); the open gaps are rewritten for a vault with no remote |
+| 85 | The how-to and the agents page said to change settings in `_brain/config.json` | that file is a link into the public HomeLab repository: an edit there changes the checkout, shows up in `git status`, and hard rule 3 forbids agents to make it | both point at `brain.config.json` in the notes folder |
+| 86 | Nothing said that a pulled engine update needs a restart | the background loop keeps the code it started with, so a fix pulled in HomeLab ran in the terminal and not in the service | setup, the engine reference and troubleshooting say to run `./brain service install` again after a pull; still manual, see below |
+| 87 | Setup said `.claude/settings.json` "is not in the repo" and must be written again on a new Mac | it is the notes folder's own file now, in its git history and in every archive, so a restore brings it back | corrected; the engine reference also describes what CI runs today (`link-vault.sh` under `shellcheck`, a smoke test of a linked notes folder), `sync` and `git_sync` without a remote, and the backup line in `status` and on the dashboard |
+| 88 | The research report on backups described GitHub as the offsite copy of the committed history | a reader would count a copy that no longer exists | a dated note at its top; the report itself is left as written |
 
 ## Still open
 
@@ -115,7 +125,7 @@ Ordered by how likely each is to bite.
 
 | Gap | Detail | To close it |
 |---|---|---|
-| No phone capture | captures happen on the Mac only | simplest: Obsidian mobile with a git client (Working Copy on iOS) writing to `00-Inbox/`; the loop already pulls every pass |
+| No phone capture | captures happen on the Mac only. The vault has no git remote now, so the old idea of a git client on the phone would need a private remote first, which puts every note outside `99-Private/` on someone else's server | a way that keeps notes at home is not designed yet: a share on the NAS that the Mac empties into `00-Inbox/`, or Obsidian Sync with its end-to-end encryption |
 | No web clipper, email or voice path | sources have to be pasted | the Obsidian Web Clipper can target `00-Inbox/`; triage will pick the notes up |
 | Triage samples long notes | past 6,000 characters it reads the opening, the middle's headings and the ending, not every paragraph | summarise in sections first, at one model call per section |
 
@@ -131,10 +141,10 @@ Ordered by how likely each is to bite.
 
 | Gap | Detail | To close it |
 |---|---|---|
-| Conflict copies need a human | sync keeps both versions and goes on, but merging the two is yours to do | `doctor` lists them; a merge of non-overlapping lines is done by git already |
-| Attachments go into plain git | large files bloat the repo for good | git LFS for `Attachments/` before adding big files |
+| Conflict copies need a human (only with a remote; this vault has none) | sync keeps both versions and goes on, but merging the two is yours to do | `doctor` lists them; a merge of non-overlapping lines is done by git already |
+| Attachments go into plain git | large files bloat the vault's history for good, and with it the `git bundle` inside every archive | keep big files out of the vault, or add `Attachments/` to its `.gitignore` (the archives still hold them) |
 | The service is macOS only | `service` writes a launchd agent | a systemd user unit running `brain run` on Linux |
-| Nothing stops the service running on two Macs | the lock is per folder; two Macs would both triage the same captures and both write digests, leaving conflict copies (inferred) | run it on one Mac ([setup](setup.md#a-second-mac-or-a-new-one)); a `host` key in the config that the loop checks would enforce it |
+| The notes live on one Mac | with no remote there is nothing to sync through: a second Mac gets a copy from a backup archive, and the two then drift apart. With a remote, the lock is per folder, so two Macs would both triage the same captures and both write digests, leaving conflict copies (inferred) | use one Mac for the notes ([setup](setup.md#a-second-mac-or-a-new-one)); syncing them is undecided |
 | Every sync is one commit named `auto-sync` | history is a timeline, not a story | acceptable; agents make their own commits through `sync` too |
 
 ### Privacy
@@ -144,13 +154,14 @@ Ordered by how likely each is to bite.
 | The secret check is a pattern match | it catches common token and key shapes and `password: …`, not every secret; the loose pattern applies to notes only | keep secrets in a password manager |
 | The private folder is protected from cloud agents by instruction only | no `.claude/settings.json` ships with the repo; a file-tool deny does not stop a shell `cat`; Antigravity's sandbox was not tested | add the optional settings in [agents](agents.md#permissions-that-enforce-the-rules); keep truly sensitive material out of any folder an agent works in |
 | Private text sits unencrypted in `.brain/index.sqlite` | needed for `ask --private` | FileVault; or `"index_private": false` |
-| Frequent pushes include drafts | anything typed outside `99-Private/` is on GitHub within minutes | `"git_sync": false` and sync by hand |
+| Frequent commits include drafts | anything typed outside `99-Private/` is in the vault's git history, and so in every backup archive, within minutes; it would be on a remote as fast if one were added | `"git_sync": false` and commit by hand with `./brain sync` |
+| The unattended service runs whatever the HomeLab checkout holds | the engine reads every note, `99-Private/` included, and it comes from a public repository; a `git pull` changes what runs over the notes | pull only commits you have read; protect `main` in HomeLab (its own open items) |
 
 ### Backup
 
 | Gap | Detail | To close it |
 |---|---|---|
-| No offsite copy of `99-Private/` | GitHub is offsite for committed notes only | Hyper Backup from the NAS ([backup, step 6](backup.md#step-6-an-offsite-copy)) |
+| No offsite copy of any note | no note is on GitHub now, so until the NAS share exists every note is on one disk, and after that in one home | the NAS copy first ([backup, steps 0 to 4](backup.md#set-it-up)), then Hyper Backup from the NAS ([step 6](backup.md#step-6-an-offsite-copy)) |
 | Encryption is off by default, and uses a passphrase | it needs a passphrase only you can choose; the mode (AES-CBC via `openssl`) has no built-in tamper detection | turn it on in step 3; the stronger design is `age` with a public key, so no secret is needed at backup time |
 | Every archive is a full copy | fine for a text vault (under 1 MB now); wasteful with gigabytes of attachments | move to a deduplicating tool, or keep large files out of the vault |
 | Staging keeps 3 archives | if the NAS is unreachable for weeks, older days never reach it | raise `keep_local` |
@@ -165,3 +176,7 @@ Ordered by how likely each is to bite.
 | Notes made from a template outside the inbox get no tags | a project started from the Project template in `02-Projects/` is never triaged, so `tags` stays empty | add tags by hand, or start it in the inbox |
 | No recurring tasks, no completion dates | tasks are plain checkboxes with an optional date | the Obsidian Tasks plugin reads the same `📅` format and adds both |
 | Cloud agents run only when you start them | nothing schedules Claude or Antigravity | a scheduled headless run ([agents](agents.md#optional-scheduled-cloud-runs)) |
+| A pulled engine update waits for a restart | the loop keeps the code it started with; nothing notices that `brain.py` changed under it | `./brain service install` after a pull; or have the loop compare the file's modification time each pass and exit, so launchd restarts it |
+| `README.md` and `reports/` are not linked into the notes folder | several pages in `_brain/docs/` link to the reports; in the HomeLab checkout and on GitHub those links work, but followed inside `~/Notes` (in Obsidian, or by an agent working there) they lead nowhere | read the docs in the checkout or on GitHub; or have `link-vault.sh` link `reports/` too (the engine and Obsidian's filters already skip a folder of that name) |
+| Seed files are copied once | a later change to `seed/` (a template, an Obsidian setting, the `.gitignore`) does not reach a notes folder that already has the file | copy the change by hand, comparing the file with the one in HomeLab's `brain/seed/` |
+| Names from before the merge are still in the code | the launchd label `com.obsidiania.brain`, the staging folder `…/ObsidianIA/backups`, the keychain item `obsidiania-backup`, the notification title and the `--help` text say ObsidianIA; the engine also still skips `reports/`, `research_notes/`, `.github/` and a root `README.md`, which a notes folder no longer has | harmless; a rename needs a migration on this Mac (reinstall the service, move staging, store the passphrase again), so it waits for a reason |

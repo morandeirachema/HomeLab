@@ -181,7 +181,7 @@ brain service status       # running
 tail -f .brain/brain.log   # watch a pass; Ctrl C to leave
 ```
 
-From now on, every ten minutes: triage, index, dashboard, git sync. Every six hours a backup archive. At 21:00 the digest. Sunday 21:00 the weekly draft. It starts at login and catches up on what it missed while the Mac slept.
+From now on, every ten minutes: triage, index, dashboard, a git commit. Every six hours a backup archive. At 21:00 the digest. Sunday 21:00 the weekly draft. It starts at login and catches up on what it missed while the Mac slept.
 
 You have now used every tool. The rest of this guide is about using them well.
 
@@ -433,7 +433,7 @@ What to avoid, and how far each piece of advice is backed by evidence: [best pra
 | 2 to 5 | Capture at least five things a day. Morning **Focus**, evening digest. Nothing else. |
 | 3 | First `/inbox`. Notice how much better filed notes are than raw captures. |
 | 5 | Write your first troubleshooting or decision note on purpose. |
-| 7 | First `/weekly`. Then `brain doctor`. Adjust `digest_hour` in `_brain/config.json` if 21:00 does not suit you. |
+| 7 | First `/weekly`. Then `brain doctor`. Adjust `digest_hour` if 21:00 does not suit you: put `{"digest_hour": 20}` in `brain.config.json` at the top of the notes folder, then `brain service install`. |
 
 After a week you will know which recipes you use. Delete the idea of the rest.
 

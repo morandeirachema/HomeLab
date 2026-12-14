@@ -5,7 +5,8 @@ Wallix Bastion and Wallix AM are a one-month trial. They aren't on this cluster 
 ## What's left in the repo
 
 - `tofu/variables.tf`: the two VM entries are commented out (`wallix-bastion` on VMID 301 and `wallix-am` on VMID 302, VLAN 40). The `wallix` resource in `main.tf` creates nothing while the map is empty.
-- `README.md`: a line under open items.
+- `gitops/apps/pam-v2/release.yaml`: PAM v2's NetworkPolicy already allows egress to VLAN 40.
+- `README.md`: a row in the lab table.
 
 ## When it starts
 

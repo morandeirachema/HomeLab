@@ -1,6 +1,6 @@
 # Secrets
 
-Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux decrypts them with the `sops-age` secret in `flux-system`. Plain-text secrets are never committed. `.gitignore` excludes `tofu/terraform.tfvars`, state files, `*.decrypted.yaml` and age key files.
+Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux decrypts them with the `sops-age` secret in `flux-system`. Plain-text secrets are never committed. `.gitignore` excludes both OpenTofu stacks' `terraform.tfvars` and state, `*.decrypted.yaml`, age key files, `.env` files, kubeconfigs, `*.pem` and `*.key`, and the fetched host certificates (`ansible/lab-tls/`, `dns/tls/`). None of the encrypted files exists yet: each is created from its template, as below.
 
 ## Where each secret lives
 
@@ -10,7 +10,8 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 | `lan_nic` per Proxmox host | you | `ansible/host_vars/<node>.yml` (plain; not secret) | `proxmox_base` |
 | age private key | `age-keygen` | `~/.config/sops/age/keys.txt` on the laptop; copied to the cluster as `sops-age` | SOPS, Flux |
 | `grafana-admin`, `grafana-oauth`, `pve-exporter-credentials`, `alertmanager-telegram` (bot token, chat ID) | you (the bot token from @BotFather) | `gitops/monitoring/secrets.sops.yaml` (encrypted) | Grafana, PVE exporter, Alertmanager |
-| `pam-secrets` (PAMv2 keys and DB URL) | you | `gitops/apps/pam-v2/secrets.sops.yaml` (encrypted) | PAMv2 chart |
+| Proxmox exporter token `monitoring@pve!exporter` (PVEAuditor) | you, with `pveum` on a node ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.8); Proxmox shows it once | inside `pve-exporter-credentials` (`token_value`) in `gitops/monitoring/secrets.sops.yaml` | PVE exporter |
+| `pam-secrets` (PAMv2 keys and DB URL) | you; the database password is the one CloudNativePG generates (`pamv2-pg-app`) | `gitops/apps/pam-v2/secrets.sops.yaml` (encrypted) | PAMv2 chart |
 | `keycloak-initial-admin` (first Keycloak admin) | you | `gitops/apps/keycloak/secrets.sops.yaml` (encrypted) | Keycloak operator |
 | `keycloak-db-app`, `pamv2-pg-app` | CloudNativePG | cluster only (generated) | Keycloak, PAMv2 |
 | `keycloak-tls`, `grafana-tls`, `uptime-kuma-tls`, `lab-ca-secret` | cert-manager | cluster only (generated) | ingress, Keycloak, Traefik (lab CA for the Keycloak backend), Grafana (lab CA) |
@@ -35,6 +36,17 @@ flowchart LR
   enc -- "Flux, with the sops-age secret" --> k8s["Kubernetes Secret"] --> app["Grafana · Keycloak<br/>Alertmanager · PAM v2"]
   enc -- "Ansible community.sops vars plugin" --> vars["Ansible variables"] --> hosts["k3s token · keepalived<br/>Proxmox OIDC secret"]
   key -. "private key" .-> k8s & vars
+
+  classDef cSec fill:#FFF3BF,stroke:#BF8700,color:#1F2328
+  classDef cHand fill:#FFFFFF,stroke:#57606A,color:#1F2328,stroke-dasharray:4 3
+  classDef cK8s fill:#D6E4FF,stroke:#326CE5,color:#1F2328
+  classDef cApp fill:#E3DCF7,stroke:#6E56CF,color:#1F2328
+  classDef cPve fill:#FDE3C8,stroke:#E57000,color:#1F2328
+  class key,enc cSec
+  class plain cHand
+  class k8s cK8s
+  class app cApp
+  class vars,hosts cPve
 ```
 
 ## Setup, once
@@ -69,10 +81,11 @@ sops --encrypt --in-place gitops/monitoring/secrets.sops.yaml
 # then add the file to gitops/monitoring/kustomization.yaml, commit and push
 ```
 
-Do the same for `gitops/apps/pam-v2/` and `gitops/apps/keycloak/`. Keep the encrypted file and delete the plain copy. For files under `gitops/`, `.sops.yaml` encrypts only `data` and `stringData`, so Flux and reviewers can still read the metadata.
+Do the same for `gitops/apps/pam-v2/` and `gitops/apps/keycloak/`: each `kustomization.yaml` has the `secrets.sops.yaml` line commented out, ready to enable. For the Proxmox realm's client secret, copy `ansible/group_vars/proxmox/secrets.sops.yaml.example` the same way. Keep the encrypted file and delete the plain copy. For files under `gitops/`, `.sops.yaml` encrypts only `data` and `stringData`, so Flux and reviewers can still read the metadata.
 
 ## Rules
 
-- Never commit a plain-text secret, `terraform.tfvars`, state, or the age private key.
+- Never commit a plain-text secret, `terraform.tfvars`, state, or the age private key. This repository is public.
+- Back up the age private key outside the lab (a password manager): without it no encrypted file here can be read again.
 - Don't put account emails, tokens or API keys in docs.
 - Rotate anything that was pasted into a chat or a commit.

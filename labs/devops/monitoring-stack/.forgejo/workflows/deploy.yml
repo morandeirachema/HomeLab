@@ -7,7 +7,7 @@
 #
 # secrets.KUBECONFIG is written by make devops: a kubeconfig for the
 # ServiceAccount ci-deploy, which can change the "monitoring" namespace and
-# nothing else (ansible/roles/k3s/tasks/ci.yml).
+# nothing else (ansible/roles/devops_k3s/tasks/ci.yml).
 name: deploy
 
 on:
@@ -17,7 +17,7 @@ on:
 env:
   # kubectl is "supported within one minor version (older or newer) of
   # kube-apiserver" (kubernetes.io/releases/version-skew-policy), so this
-  # follows k3s_version in ansible/roles/k3s/defaults/main.yml. The checksum is
+  # follows devops_k3s_version in ansible/roles/devops_k3s/defaults/main.yml. The checksum is
   # https://dl.k8s.io/release/<version>/bin/linux/amd64/kubectl.sha256.
   KUBECTL_VERSION: v1.36.5
   KUBECTL_SHA256: 33bc88a24c3b09cf55bfd59e6ca977881b61fc3f25ab65bc80c65b430248648e

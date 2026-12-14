@@ -44,64 +44,17 @@ docs/         Documentation: index in the README, settings reference, all guides
 
 ## Architecture
 
-```mermaid
-flowchart TB
-  laptop["Admin laptop<br/>OpenTofu · Ansible · kubectl · SOPS"]
-  gh[("GitHub<br/>this repo")]
+![HomeLab architecture: the admin laptop pushes to GitHub and runs OpenTofu and Ansible against a three-node Proxmox VE cluster; each node runs one k3s VM behind the API VIP 10.10.20.20; Flux reconciles infrastructure, monitoring and apps from GitHub, with Traefik on the ingress VIP 10.10.20.30; Pi-hole on the Synology NAS resolves the lab names, alerts go to Telegram, the labs sit behind labgw on VLANs 120 and 130 and send syslog to monitoring, and the Mac mini runs Ollama and the second brain](docs/img/architecture.svg)
 
-  subgraph pve["Proxmox VE 9 cluster · quorum of 3 · VLAN 10"]
-    direction LR
-    p1["pve01 · N100<br/>16 GB · 500 GB<br/><b>k3s-1 VM</b>"]
-    p2["pve02 · N100<br/>16 GB · 500 GB<br/><b>k3s-2 VM</b>"]
-    p3["pve03 · N150<br/>16 GB · 500 GB<br/><b>k3s-3 VM</b>"]
-  end
-
-  subgraph k8s["k3s on the three VMs · embedded etcd · VLAN 20"]
-    direction TB
-    api["API VIP 10.10.20.20<br/>keepalived"]
-    flux["Flux"]
-    infra["cert-manager · MetalLB<br/>CloudNativePG · Keycloak operator"]
-    mon["Prometheus · Alertmanager · Grafana<br/>Loki · Alloy · Uptime Kuma"]
-    apps["Keycloak · PAM v2"]
-    traefik["Traefik<br/>ingress VIP 10.10.20.30"]
-  end
-
-  subgraph labs["Labs · on demand · VLANs 120, 130"]
-    labgw["labgw<br/>DHCP · DNS · firewall"]
-    lab["DevOps: practice k3s · Forgejo<br/>Cyber range: Kali · targets"]
-  end
-
-  nas["Synology NAS<br/>Pi-hole: DNS, *.lab.local"]
-  mac["Mac mini · 10.10.30.50<br/>lab control node · Ollama (Qwen)<br/>second brain: notes in ~/Notes"]
-  tg(["Telegram"])
-
-  laptop -- "git push" --> gh
-  gh -. "brain/ engine" .-> mac
-  laptop -- "tofu (API) · ansible (SSH)" --> p2
-  p1 & p2 & p3 --> api
-  gh -- "reconcile" --> flux
-  flux --> infra & mon & apps
-  nas -. "names to the ingress VIP" .-> traefik
-  traefik --> apps & mon
-  mon -- "alerts" --> tg
-  laptop -- "make labs-apply · make lab" --> labgw
-  labgw --- lab
-  lab -. "syslog" .-> mon
-```
+<sub>Logos are trademarks of their owners; icons from [Simple Icons](https://simpleicons.org).</sub>
 
 The Mac mini runs the second brain: its engine comes from `brain/` in this repository, its notes stay in `~/Notes` on that Mac and are backed up to the NAS, never pushed to GitHub ([Mac mini and second brain](docs/Mac-mini-and-second-brain.md)).
 
 How a change reaches the lab:
 
-```mermaid
-flowchart LR
-  edit["Edit in Git"] --> pr["Pull request"]
-  pr --> ci{"CI: validate<br/>tofu · ansible · manifests · helm render<br/>alert tests · labs plan · console UI<br/>brain (when brain/ changes)"}
-  ci -- "green" --> main["Merge to main"]
-  main --> flux["Flux applies gitops/<br/>(cluster services and apps)"]
-  main --> run["You run tofu, ansible and make<br/>(VMs, hosts, labs)"]
-  main --> pull["git pull on the Mac mini<br/>(the brain's engine, linked into ~/Notes)"]
-```
+![How a change reaches the lab: an edit in Git becomes a pull request, CI validates it (tofu, ansible, manifests, helm render, alert tests, labs plan, console UI, and the brain workflow when brain/ changes), and once green it merges to main; then Flux applies gitops/, you run tofu, ansible and make for VMs, hosts and labs, and the Mac mini pulls the brain's engine](docs/img/change-flow.svg)
+
+<sub>Logos are trademarks of their owners; icons from [Simple Icons](https://simpleicons.org).</sub>
 
 | VLAN | Subnet | Purpose |
 |---|---|---|
@@ -146,7 +99,7 @@ Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/S
 | Versions | [Versions](docs/Versions.md) |
 | Open items | [Gaps and open items](docs/Gaps-and-open-items.md) |
 | Wallix (deferred) | [Deferred: Wallix](docs/Deferred-Wallix.md) |
-| Subscriptions and TV | [Not managed as code](docs/Not-managed-as-code.md) · [TV notes](docs/tv-youtube-ads.md) · [Subscriptions](docs/subscriptions.md) |
+| Subscriptions and TV | [Not managed as code](docs/Not-managed-as-code.md) |
 | Other folders | [`ansible/`](ansible) · [`tofu/`](tofu) · [`gitops/`](gitops) · [`mac-mini/`](mac-mini/README.md) · [`brain/`](brain/README.md) · [`dns/`](dns/README.md) · [`gitops/apps/pam-v2/`](gitops/apps/pam-v2/README.md) |
 
 ## Deploy
@@ -182,7 +135,7 @@ make brain-vault          # create or update the notes folder on its own
 
 ### Bootstrap
 
-1. Install Proxmox VE on each node, give each a static IP on VLAN 10, form the cluster, and create one cloud-init template per node (VMIDs 9001–9003).
+1. Install Proxmox VE on each node, give each a static IP on VLAN 10, form the cluster, and create one cloud-init Debian 12 template per node (VMIDs 9001–9003).
 2. Run `ansible-playbook site.yml --limit proxmox`. The `proxmox_access` role creates the OpenTofu user `tofu@pve`, a limited role and the API token, and writes the token to `~/.config/proxmox-cluster/tofu-api-token`. Put it in `tofu/terraform.tfvars` (git-ignored). Don't create the token by hand: a `--privsep 1` token with no ACL can do nothing.
 3. Generate an age key and put its public key in `.sops.yaml`.
 4. Put the k3s token and keepalived password in `ansible/group_vars/k3s_servers/secrets.sops.yaml`, and the app secrets in the `secrets.sops.yaml` files next to each template, all SOPS-encrypted.
@@ -209,15 +162,14 @@ Dependabot proposes updates for the Actions, the OpenTofu provider (both stacks)
 
 ## Not managed as code
 
-- Subscriptions (Claude, Antigravity, Obsidian Sync). See [`docs/subscriptions.md`](docs/subscriptions.md).
-- Wallix application configuration.
-- The LG C5 TV. See [`docs/tv-youtube-ads.md`](docs/tv-youtube-ads.md).
+Subscriptions (Claude, Antigravity, Obsidian Sync), the Wallix appliances' own configuration, and the LG C5 TV: [Not managed as code](docs/Not-managed-as-code.md).
 
 ## Open items
 
 Hardware and accounts (only you can do these):
 - The Mac mini's address `10.10.30.50` needs a DHCP reservation on VLAN 30.
-- Pi-hole's own address (`PIHOLE_IP`) and the rest of the NAS `.env` (see `dns/README.md`); then `dns_servers` in `tofu/terraform.tfvars`.
+- Pi-hole's own address (`PIHOLE_IP`) and the rest of the NAS `.env` (see `dns/README.md`); then `dns_servers` in `tofu/terraform.tfvars` and `uplink.dns` in `config/labs.yml`.
+- The Proxmox exporter's user and token (`monitoring@pve!exporter`): no role creates them yet ([Bootstrap and deploy](docs/Bootstrap-and-deploy.md), step 1).
 - UPS: losing two Proxmox nodes loses quorum.
 - Second brain: the NAS backup isn't set up, so the notes exist only on the Mac mini's disk; the background service isn't installed; Obsidian isn't installed ([setup checklist](brain/_brain/docs/setup.md#checklist)).
 - GitHub: private vulnerability reporting (the route [SECURITY.md](SECURITY.md) names), secret scanning and branch protection for `main` are off.
@@ -232,6 +184,9 @@ Not built yet:
 - Backups: Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole config.
 - OpenTofu state is local and git-ignored (it holds secrets, and this repository is public). A remote backend is needed before a second person or machine applies.
 - In-cluster testing: Flux isn't bootstrapped, and CI only validates manifests statically.
+- A heartbeat from outside the cluster: if k3s or Alertmanager is down, nothing tells you.
+
+The full list, numbered and ordered: [Gaps and open items](docs/Gaps-and-open-items.md#open).
 
 Decided: no Proxmox HA. VMs are on node-local storage and k3s already spreads its servers one per node (see [Architecture](docs/Architecture.md)). Alerts go to Telegram once the bot secret exists (see [Applications](docs/Applications.md#alerts)).
 
