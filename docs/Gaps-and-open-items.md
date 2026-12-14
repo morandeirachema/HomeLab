@@ -66,6 +66,14 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 | The realm comment promised a PAM v2 client | Corrected; noted that realm imports don't update an existing realm |
 | Proxmox HA not configured | Decided against: node-local storage can't fail over, and k3s already spreads its servers one per node. See [Architecture](Architecture.md) |
 
+### Code review fixes and Keycloak (December 2026, third pass)
+
+| Item | Change |
+|---|---|
+| The VRRP firewall unit formed a boot ordering cycle with Debian's `cloud-init-network.service`; systemd breaks a cycle by dropping a unit, which could leave VRRP open or the VM offline | Early-boot unit like `netfilter-persistent` (`DefaultDependencies=no`, after local filesystems and module loading) |
+| A run that failed between the k3s download and the restart left the old version running for good (the next run saw the new binary and changed nothing) | `force_handlers: true` on the k3s play, and a restart whenever the node reports another version than `k3s_server_version` |
+| 40 GB VM disks couldn't hold the volumes local-path puts on one VM (Prometheus and Loki alone ask for 60 GB) | 150 GB per VM on the 500 GB nodes; disk plan in [Architecture](Architecture.md#disk-plan-per-node) |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -76,7 +84,7 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 ## Open
 
 Needs you:
-1. **Hardware facts:** disk sizes on the S12 and S13 Pro, and the NIC name on each node (`host_vars/<node>.yml`).
+1. **Hardware facts:** the NIC name on each node (`host_vars/<node>.yml`).
 2. **Age key:** generate it, put the public key in `.sops.yaml`, create the `sops-age` secret in `flux-system`.
 3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. Keycloak client secrets go in the Grafana and PAM files.
 4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars`.
