@@ -85,13 +85,5 @@
     - { ext: crt, mode: "0644" }
     - { ext: key, mode: "0600" }
   when: (lab_tls_dir ~ '/' ~ inventory_hostname ~ '.crt') is file
-  register: proxmox_base_node_cert
   no_log: true # the key
-
-- name: Serve the node certificate from pveproxy
-  ansible.builtin.command:
-    cmd: >-
-      pvenode cert set /root/lab-tls/{{ inventory_hostname }}.crt
-      /root/lab-tls/{{ inventory_hostname }}.key --force --restart
-  when: proxmox_base_node_cert is changed
-  changed_when: true
+  notify: Serve the node certificate
