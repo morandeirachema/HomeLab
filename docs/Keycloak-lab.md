@@ -15,11 +15,21 @@ Keycloak is the lab's identity provider: one account, with group-based roles, si
 
 How the pieces fit:
 
-```
-browser ──► grafana.lab.local ──redirect──► keycloak.lab.local/realms/lab  (sign in, MFA)
-        ◄── code ──────────────────────────┘
-grafana ──code + client secret──► Keycloak token endpoint ──► ID token with "groups": ["lab-admins"]
-grafana: groups → role (role_attribute_path)
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as You (browser)
+  participant G as Grafana<br/>grafana.lab.local
+  participant K as Keycloak<br/>keycloak.lab.local/realms/lab
+  U->>G: Sign in with Keycloak
+  G-->>U: Redirect to Keycloak (client_id=grafana, PKCE challenge)
+  U->>K: Username, password (and OTP, exercise 3)
+  K-->>U: Redirect back with a one-time code
+  U->>G: /login/generic_oauth?code=...
+  G->>K: Code + client secret + PKCE verifier (token endpoint)
+  K-->>G: ID and access tokens: preferred_username, email, groups
+  G->>G: groups to role (role_attribute_path)<br/>lab-admins = Admin, lab-viewers = Viewer, else refused
+  G-->>U: Signed in
 ```
 
 Proxmox works the same way. Its web UI sends the address you opened (for example `https://pve02.lab.local:8006`) as the redirect URL, so the `proxmox` client allows each node's name. Groups arrive as `lab-admins-keycloak`, because Proxmox appends the realm name.

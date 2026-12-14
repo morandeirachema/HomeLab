@@ -2,6 +2,20 @@
 
 Run these in order. Each step depends on the one before it.
 
+```mermaid
+flowchart TB
+  s0["0 · Tools on the laptop"] --> s1["1 · Proxmox nodes<br/>install, cluster, templates,<br/>ansible --limit proxmox (API token)"]
+  s1 --> s2["2 · Secrets setup<br/>age key, tfvars, k3s secrets"]
+  s2 --> s3["3 · VMs<br/>tofu apply"]
+  s3 --> s4["4 · Hosts and k3s<br/>ansible-playbook site.yml"]
+  s4 --> s5["5 · GitOps<br/>sops-age, flux bootstrap"]
+  s5 --> s6["6 · App secrets<br/>SOPS files in gitops/"]
+  s7["7 · DNS<br/>Pi-hole on the NAS"] -. "can come first" .-> s3
+  s6 --> s8["8 · Host certificates<br/>Proxmox and Pi-hole"]
+  s8 --> kc["Keycloak sign-in<br/>(Keycloak lab guide)"]
+  s9["9 · Mac mini<br/>independent"]
+```
+
 ## 0. Tools (on the admin laptop)
 
 OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. Install them yourself; the repo doesn't install anything.
