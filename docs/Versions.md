@@ -7,7 +7,7 @@ Research done in December 2026. Sources conflicted in places, so confirm each pi
 | Proxmox VE | 9.x (not pinned) | 9.3 | Current. 8 is end-of-life |
 | k3s | `v1.36.7+k3s1` (SHA-256 checked against the release) | v1.36.7 (v1.36 channel), v1.37.3 (stable) | Current patch; v1.37 is a minor upgrade, not done |
 | OpenTofu | `>= 1.8.0` (CI uses 1.13.11) | 1.13.11 | Current in CI |
-| bpg/proxmox provider | `~> 0.110`, locked to `0.125.2` in `tofu/.terraform.lock.hcl` | 0.125.2 resolved by `tofu init` | Re-check the locked version before upgrading |
+| bpg/proxmox provider | `~> 0.110` (`tofu/`) and `~> 0.124` (`tofu/labs/`), both locked to `0.125.2` in their `.terraform.lock.hcl` | 0.125.2 resolved by `tofu init` | Dependabot moves both stacks in one PR; re-check the release notes before upgrading |
 | Keycloak operator | 26.6.4 (vendored) | 26.6 line | Current in the upstream docs |
 | cert-manager | `v1.21.3` | v1.21.3 (in the charts.jetstack.io index) | Current |
 | CloudNativePG | chart `0.30.0` (operator 1.31.0) | 0.30.0 | Current |
@@ -21,14 +21,15 @@ Research done in December 2026. Sources conflicted in places, so confirm each pi
 | Pi-hole | `pihole/pihole:2026.11.0` | tag exists on Docker Hub | Pinned |
 | Uptime Kuma | `louislam/uptime-kuma:2.5.13` | tag exists on Docker Hub | Pinned |
 | PVE exporter | `prometheus-pve-exporter:3.12.0` | tag exists on ghcr.io | Pinned |
-| Qwen | `qwen3.5:9b` | official Ollama library tag | Confirm with `ollama pull` |
+| Local models (second brain) | `qwen3.5:9b-q4_K_M` (chat) and `qwen3-embedding:0.6b` (search), in `mac-mini/models.txt` and `brain/_brain/config.json` | both pulled and run on the Mac mini, 2026-12-13 ([model report](../brain/reports/Local%20model%20for%20a%2016%20GB%20Mac%20mini.md)) | In use |
+| Second brain engine | no dependencies beyond Python 3.9+ and git (`brain/_brain/brain.py`) | — | Tests pass in CI on 3.12, 3.x and Apple's 3.9 |
 | kubeconform | `v0.8.0` (CI) | v0.8.0 | Current |
 | helm | `v3.22.2` (CI) | v3.22.2 (v4.3.3 is the next major) | Current in the v3 line |
 | PAMv2 | `v0.1.1` and its digest | latest release v0.1.1 | Pinned by digest |
 | Practice k3s (DevOps lab) | `v1.36.7+k3s1`, same SHA-256 as the platform | — | Moves with the platform's pin |
-| Forgejo and its runner | `15.0.10` and `13.2.0`, SHA-256 checked (`ansible/roles/forgejo/defaults/main.yml`) | from the Lab repo, not re-checked | Check the release page before `make devops` |
-| Debian 13 cloud image and CT template | dated builds, sha512 checked (`tofu/labs/variables.tf`) | from the Lab repo | Newer dated builds appear regularly |
-| Console UI | Textual 8.2.8, PyYAML 6.0.4 (`tui/uv.lock`); uv 0.13.10 in CI | — | Tests pass in CI |
+| Forgejo and its runner | `15.0.10` and `13.2.0`, SHA-256 checked (`ansible/roles/forgejo/defaults/main.yml`) | carried over from the former Lab repo, not re-checked | Check the release page before `make devops` |
+| Debian 13 cloud image and CT template | dated builds, sha512 checked (`tofu/labs/variables.tf`) | carried over from the former Lab repo | Newer dated builds appear regularly |
+| Console UI | Textual 8.2.8, PyYAML 6.0.4 (`tui/uv.lock`); uv 0.13.10 in CI | — | Tests pass in CI; Dependabot watches `tui/` |
 
 ## Checking a pin
 

@@ -4,7 +4,7 @@
   "tags": [
     "k3s"
   ],
-  "description": "Provisioned from dashboards/k3s-overview.json in the monitoring repository (labs/devops/monitoring-stack in the Lab repository). Edit it there, not in the UI.",
+  "description": "Provisioned from dashboards/k3s-overview.json in the monitoring repository (labs/devops/monitoring-stack in the HomeLab repository). Edit it there, not in the UI.",
   "editable": false,
   "timezone": "browser",
   "schemaVersion": 39,

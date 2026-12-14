@@ -1,10 +1,11 @@
 # HomeLab
 
 [![validate](https://github.com/morandeirachema/HomeLab/actions/workflows/validate.yml/badge.svg)](https://github.com/morandeirachema/HomeLab/actions/workflows/validate.yml)
+[![brain](https://github.com/morandeirachema/HomeLab/actions/workflows/brain.yml/badge.svg)](https://github.com/morandeirachema/HomeLab/actions/workflows/brain.yml)
 
-A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-availability k3s control plane, GitOps-managed services, and a local AI and note-taking setup on a Mac mini.
+A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-availability k3s control plane, GitOps-managed services, practice labs, and a second brain (local AI and notes) on a Mac mini.
 
-> **Status:** designed and validated in CI. Not yet applied to hardware.
+> **Status:** the cluster is designed and validated in CI, not yet applied to hardware. The second brain runs on the Mac mini; its notes are not in this repository.
 
 ## What's in the lab
 
@@ -71,10 +72,11 @@ flowchart TB
   end
 
   nas["Synology NAS<br/>Pi-hole: DNS, *.lab.local"]
-  mac["Mac mini · 10.10.30.50<br/>Ollama (Qwen) · Obsidian"]
+  mac["Mac mini · 10.10.30.50<br/>lab control node · Ollama (Qwen)<br/>second brain: notes in ~/Notes"]
   tg(["Telegram"])
 
   laptop -- "git push" --> gh
+  gh -. "brain/ engine" .-> mac
   laptop -- "tofu (API) · ansible (SSH)" --> p2
   p1 & p2 & p3 --> api
   gh -- "reconcile" --> flux
@@ -87,15 +89,18 @@ flowchart TB
   lab -. "syslog" .-> mon
 ```
 
+The Mac mini runs the second brain: its engine comes from `brain/` in this repository, its notes stay in `~/Notes` on that Mac and are backed up to the NAS, never pushed to GitHub ([Mac mini and second brain](docs/Mac-mini-and-second-brain.md)).
+
 How a change reaches the lab:
 
 ```mermaid
 flowchart LR
   edit["Edit in Git"] --> pr["Pull request"]
-  pr --> ci{"CI: validate<br/>tofu · ansible · manifests<br/>helm render · alert tests"}
+  pr --> ci{"CI: validate<br/>tofu · ansible · manifests · helm render<br/>alert tests · labs plan · console UI<br/>brain (when brain/ changes)"}
   ci -- "green" --> main["Merge to main"]
   main --> flux["Flux applies gitops/<br/>(cluster services and apps)"]
-  main --> run["You run tofu and ansible<br/>(VMs and hosts)"]
+  main --> run["You run tofu, ansible and make<br/>(VMs, hosts, labs)"]
+  main --> pull["git pull on the Mac mini<br/>(the brain's engine, linked into ~/Notes)"]
 ```
 
 | VLAN | Subnet | Purpose |
@@ -114,7 +119,10 @@ flowchart LR
 | Hosts | Ansible | `ansible/` |
 | VMs | OpenTofu (bpg/proxmox) | `tofu/` |
 | Cluster apps | Flux | `gitops/` |
+| Labs | OpenTofu, Ansible, `make` | `config/labs.yml`, `tofu/labs/`, `ansible/playbooks/`, `scripts/`, `tui/` |
 | Secrets | SOPS + age | `*.sops.yaml` |
+| Mac mini | Brewfile, bootstrap script, launchd | `mac-mini/` |
+| Second brain | Python engine, linked into the notes folder by `make brain-vault` | `brain/` (the notes: `~/Notes`, never here) |
 
 Secrets are never committed in plain text. `.gitignore` excludes `terraform.tfvars`, state files and decrypted secrets.
 
@@ -132,7 +140,7 @@ Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/S
 | Monitoring, Keycloak, PAM v2 | [Applications](docs/Applications.md) · [Keycloak lab](docs/Keycloak-lab.md) |
 | Labs | [Labs](docs/Labs.md) · [DevOps lab](docs/DevOps-lab.md) · [Cyber range](docs/Cyber-range.md) · [CISSP labs](docs/CISSP-labs.md) · [Remote access](docs/Remote-access.md) |
 | DNS | [DNS (Pi-hole)](docs/DNS-Pi-hole.md) |
-| Mac mini and Obsidian | [Mac mini and second brain](docs/Mac-mini-and-second-brain.md) |
+| Mac mini and second brain | [Mac mini and second brain](docs/Mac-mini-and-second-brain.md) · [brain/](brain/README.md) (engine, setup, how-to, backup) |
 | Secrets | [Secrets](docs/Secrets.md) |
 | CI | [CI pipeline](docs/CI-pipeline.md) |
 | Versions | [Versions](docs/Versions.md) |
@@ -143,12 +151,15 @@ Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/S
 
 ## Deploy
 
-Prerequisites: OpenTofu, Ansible, Flux CLI, SOPS and age, and the Proxmox API token. See [the bootstrap notes](#bootstrap).
+Prerequisites: OpenTofu, Ansible, the Flux CLI, SOPS and age (the Mac mini's Brewfile installs them all). In short, with the details and the one-time steps in [the bootstrap notes](#bootstrap):
 
 ```bash
-cd tofu && tofu init && tofu apply          # VMs
-cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml   # hosts and k3s
-flux bootstrap github --path=gitops/clusters/lab   # GitOps
+cd ansible && ansible-galaxy collection install -r requirements.yml
+ansible-playbook site.yml --limit proxmox   # Proxmox hosts, and the OpenTofu user, role and API token
+cd ../tofu && tofu init && tofu apply       # the k3s VMs
+cd ../ansible && ansible-playbook site.yml  # keepalived and k3s on the VMs
+flux bootstrap github --owner=morandeirachema --repository=HomeLab --branch=main \
+  --path=gitops/clusters/lab --personal     # GitOps, after creating the sops-age secret
 ```
 
 Labs (on demand, see [Labs](docs/Labs.md)):
@@ -164,14 +175,15 @@ make tui                        # console UI
 Mac mini:
 
 ```bash
-./mac-mini/bootstrap.sh   # asks before every download
+./mac-mini/bootstrap.sh   # tools, Ollama, the brain's models, ~/Notes; asks before every download
 ./mac-mini/macos.sh       # always-on lab server settings
+make brain-vault          # create or update the notes folder on its own
 ```
 
 ### Bootstrap
 
-1. Install Proxmox VE on each node and give each a static IP on VLAN 10.
-2. Create an API token: `pveum user add tofu@pve && pveum user token add tofu@pve tofu --privsep 1`, then put it in `tofu/terraform.tfvars` (git-ignored).
+1. Install Proxmox VE on each node, give each a static IP on VLAN 10, form the cluster, and create one cloud-init template per node (VMIDs 9001–9003).
+2. Run `ansible-playbook site.yml --limit proxmox`. The `proxmox_access` role creates the OpenTofu user `tofu@pve`, a limited role and the API token, and writes the token to `~/.config/proxmox-cluster/tofu-api-token`. Put it in `tofu/terraform.tfvars` (git-ignored). Don't create the token by hand: a `--privsep 1` token with no ACL can do nothing.
 3. Generate an age key and put its public key in `.sops.yaml`.
 4. Put the k3s token and keepalived password in `ansible/group_vars/k3s_servers/secrets.sops.yaml`, and the app secrets in the `secrets.sops.yaml` files next to each template, all SOPS-encrypted.
 
@@ -179,17 +191,21 @@ The full order (templates per node, DNS, secrets) is in [Bootstrap and deploy](d
 
 ## CI
 
-Every push and pull request runs `.github/workflows/validate.yml`:
+Two workflows ([CI pipeline](docs/CI-pipeline.md)):
 
-- `tofu fmt`, `tofu validate`, and `tofu test` (mocked Proxmox provider)
-- `ansible-lint`, `yamllint`, and an Ansible syntax check with the SOPS vars plugin installed
-- `kubectl kustomize`, and `kubeconform` on the manifests, CRDs included (community schema catalog)
+`validate` (`.github/workflows/validate.yml`), on every push to `main` and every pull request:
+
+- `tofu fmt`, `tofu validate` and `tofu test` (mocked Proxmox provider); for the labs stack, `validate` and an offline plan that runs every check on `config/labs.yml`
+- `ansible-lint` (production profile), `yamllint`, and a syntax check of every playbook with the SOPS vars plugin installed
+- `kubectl kustomize`, and `kubeconform` on the manifests, CRDs included (community schema catalog), and on the DevOps lab's stack
 - every HelmRelease rendered with `helm template` and its values, then schema-checked
-- `docker compose config` on the Pi-hole file, `actionlint` on the workflow, `gitleaks` for secrets
-- `shellcheck` on the Mac mini bootstrap script
+- the console UI's tests against a fake Proxmox API
+- `shellcheck` on the Mac mini and lab scripts, `docker compose config` on the Pi-hole file, `actionlint`, `gitleaks`
 - `promtool` checks and unit tests for the alert rules
 
-Testing against a live cluster is not in CI yet.
+`brain` (`.github/workflows/brain.yml`), when `brain/` changes: the engine's tests on Python 3.12, the newest 3.x and Apple's `python3`, which also keep its docs in step with the code; `shellcheck`; and a smoke test of the script that builds a notes folder.
+
+Dependabot proposes updates for the Actions, the OpenTofu provider (both stacks), the console UI's dependencies and the Pi-hole image. Testing against a live cluster is not in CI yet.
 
 ## Not managed as code
 
@@ -200,9 +216,11 @@ Testing against a live cluster is not in CI yet.
 ## Open items
 
 Hardware and accounts (only you can do these):
-- Which node is the Mac mini's LAN neighbour: its address `10.10.30.50` needs a DHCP reservation.
+- The Mac mini's address `10.10.30.50` needs a DHCP reservation on VLAN 30.
 - Pi-hole's own address (`PIHOLE_IP`) and the rest of the NAS `.env` (see `dns/README.md`); then `dns_servers` in `tofu/terraform.tfvars`.
 - UPS: losing two Proxmox nodes loses quorum.
+- Second brain: the NAS backup isn't set up, so the notes exist only on the Mac mini's disk; the background service isn't installed; Obsidian isn't installed ([setup checklist](brain/_brain/docs/setup.md#checklist)).
+- GitHub: private vulnerability reporting (the route [SECURITY.md](SECURITY.md) names), secret scanning and branch protection for `main` are off.
 - Labs: a static route for `10.20.20.0/24` via `10.10.30.10` on the router, and VLANs 120 and 130 trunked to the nodes ([Labs](docs/Labs.md)).
 
 Secrets to create before the first reconcile (none are in Git):
@@ -212,7 +230,7 @@ Secrets to create before the first reconcile (none are in Git):
 
 Not built yet:
 - Backups: Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole config.
-- OpenTofu state is local; a remote backend is needed before sharing the repo.
+- OpenTofu state is local and git-ignored (it holds secrets, and this repository is public). A remote backend is needed before a second person or machine applies.
 - In-cluster testing: Flux isn't bootstrapped, and CI only validates manifests statically.
 
 Decided: no Proxmox HA. VMs are on node-local storage and k3s already spreads its servers one per node (see [Architecture](docs/Architecture.md)). Alerts go to Telegram once the bot secret exists (see [Applications](docs/Applications.md#alerts)).

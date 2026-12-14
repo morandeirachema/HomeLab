@@ -1266,8 +1266,15 @@ def sha256_file(p):
     return h.hexdigest()
 
 
+def link_leaves(target):
+    """True for a symlink target a restore refuses: an absolute path, or one that climbs out with '..'."""
+    return os.path.isabs(target) or ".." in Path(target).parts
+
+
 def backup_files():
-    """Everything a restore needs: notes, 99-Private, .git, .obsidian, the engine. Not the rebuildable index."""
+    """Everything a restore needs: notes, 99-Private, .git, .obsidian, brain.config.json. Not the rebuildable
+    index, and not links out of the vault: the engine and the rulebook are linked in from the HomeLab checkout
+    (make brain-vault puts them back), and extract() would refuse them, failing every restore drill."""
     for root, dirs, files in os.walk(VAULT):
         links = [d for d in dirs if (Path(root) / d).is_symlink()]
         dirs[:] = sorted(d for d in dirs if d not in BACKUP_SKIP and d not in links)
@@ -1275,7 +1282,10 @@ def backup_files():
             if name == ".DS_Store" or name.startswith(".backup-") or name.endswith(".lock") or (name.startswith(".") and name.endswith(".tmp")):
                 continue
             p = Path(root) / name
-            if p.is_symlink() or p.is_file():
+            if p.is_symlink():
+                if not link_leaves(os.readlink(p)):
+                    yield p
+            elif p.is_file():
                 yield p
 
 
@@ -1493,7 +1503,7 @@ RESTORE_README = """HOW TO RESTORE: {vault} vault backups
 
 Each {vault}-YYYYMMDD-HHMMSS.tar.gz here is a complete copy of the vault as it was at that moment:
 every note, the 99-Private folder, the full git history (.git) and the Obsidian settings. The engine
-is not inside: the archive holds links to it, and it comes from the HomeLab repository on GitHub.
+is not inside: the vault links to it, and it comes from the HomeLab repository on GitHub (step 3).
 The .sha256 file beside each archive is its checksum.
 If the restored .git folder is ever damaged, .backup-history.bundle inside the archive holds the same
 history: git clone .backup-history.bundle recovered-history
@@ -1719,7 +1729,7 @@ def extract(archive, target):
         for m in tar:
             unsafe = os.path.isabs(m.name) or ".." in Path(m.name).parts
             if m.issym():
-                unsafe = unsafe or os.path.isabs(m.linkname) or ".." in Path(m.linkname).parts
+                unsafe = unsafe or link_leaves(m.linkname)
             if unsafe or not (m.isfile() or m.isdir() or m.issym()):
                 log(f"restore: skipped unsafe entry {m.name}")
                 continue

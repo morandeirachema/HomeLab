@@ -44,7 +44,7 @@ What each layer saves you from:
 
 ## What `./brain backup` does
 
-1. Reads the whole vault except the rebuildable index: every note, `99-Private/`, `.git`, `.obsidian`, `brain.config.json`. The engine is a link into the HomeLab checkout, so the archive holds the link, not the engine: GitHub has the engine.
+1. Reads the whole vault except the rebuildable index: every note, `99-Private/`, `.git`, `.obsidian`, `brain.config.json`. Links that leave the vault are left out: the engine and the rulebook are links into the HomeLab checkout, a restore refuses links to outside its folder, and `make brain-vault` puts them back. GitHub has the engine.
 2. Adds a `git bundle` of the full history, a consistent copy even if something commits while `.git` is being read.
 3. Writes `Notes-YYYYMMDD-HHMMSS.tar.gz` to staging: `~/Library/Application Support/ObsidianIA/backups`, outside the vault so deleting the vault does not take its archives with it.
 4. Optionally encrypts it (step 3).

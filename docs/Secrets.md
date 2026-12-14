@@ -6,7 +6,6 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 
 | Secret | Created by | Stored in | Read by |
 |---|---|---|---|
-| Proxmox API token | `pveum` on the node | `tofu/terraform.tfvars` (git-ignored) | OpenTofu |
 | k3s token, keepalived password | you | `ansible/group_vars/k3s_servers/secrets.sops.yaml` (encrypted; template `secrets.sops.yaml.example`) | Ansible, through the `community.sops` vars plugin |
 | `lan_nic` per Proxmox host | you | `ansible/host_vars/<node>.yml` (plain; not secret) | `proxmox_base` |
 | age private key | `age-keygen` | `~/.config/sops/age/keys.txt` on the laptop; copied to the cluster as `sops-age` | SOPS, Flux |
@@ -16,12 +15,15 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 | `keycloak-db-app`, `pamv2-pg-app` | CloudNativePG | cluster only (generated) | Keycloak, PAMv2 |
 | `keycloak-tls`, `grafana-tls`, `uptime-kuma-tls`, `lab-ca-secret` | cert-manager | cluster only (generated) | ingress, Keycloak, Traefik (lab CA for the Keycloak backend), Grafana (lab CA) |
 | `keycloak-client-secrets` (OIDC client secrets `grafana`, `proxmox`) | you (`openssl rand -hex 32`) | `gitops/apps/keycloak/secrets.sops.yaml`; the same values in `grafana-oauth` and `ansible/group_vars/proxmox/secrets.sops.yaml` (`pve_oidc_client_secret`) | Keycloak (realm import), Grafana, Proxmox |
-| OpenTofu API token `tofu@pve!tofu` | Ansible `proxmox_access` (Proxmox shows it once) | `~/.config/proxmox-cluster/tofu-api-token` (0600), then `tofu/terraform.tfvars` | OpenTofu |
+| OpenTofu API token `tofu@pve!tofu` | Ansible `proxmox_access` (Proxmox shows it once) | `~/.config/proxmox-cluster/tofu-api-token` (0600); for the platform stack also `tofu/terraform.tfvars` (git-ignored) | OpenTofu: the platform reads `pve_api_token`, the labs' `make` targets export the file as `PROXMOX_VE_API_TOKEN` |
 | Host certificates (`pve01–03-tls`, `pihole-tls`) | cert-manager | cluster; copies in `ansible/lab-tls/` (git-ignored) and on the hosts | pveproxy, Pi-hole |
 | `PIHOLE_PASSWORD` | you | NAS project `.env` | Pi-hole |
 | Forgejo admin password (`labadmin`) | Ansible `forgejo` role (random, once) | `~/.config/proxmox-cluster/forgejo-admin-password` (0600) | you |
 | Practice k3s kubeconfig, its Grafana password | Ansible `devops_k3s` role | `~/.config/proxmox-cluster/devops-kubeconfig`, `devops-grafana-admin-password` (0600) | you, the forge's CI (as a repository secret) |
 | Tailscale auth key | you (one-off key from the admin console) | your shell's `TS_AUTHKEY`, never stored | `make remote`, first join only |
+| Second brain: NAS share and user | you | `~/Notes/brain.config.json` on the Mac mini (never in this repo; the shipped `brain/_brain/config.json` is public) | the brain's backup |
+| Second brain: backup passphrase | you (`./brain backup --set-passphrase`) | the macOS login keychain, and your password manager | the brain's backup, with `encrypt: true` |
+| The notes themselves, `99-Private/` included | you | `~/Notes` on the Mac mini: a git repository with no remote | the brain; cloud agents never read `99-Private/` |
 
 How an encrypted secret reaches its user:
 
@@ -38,7 +40,7 @@ flowchart LR
 ## Setup, once
 
 1. Generate the age key: `age-keygen -o ~/.config/sops/age/keys.txt`. Put the **public** key in `.sops.yaml`, replacing `REPLACE_WITH_AGE_PUBLIC_KEY`.
-2. Create the decryption secret in the cluster, from the private key file:
+2. Create the decryption secret in the cluster, from the private key file (create the `flux-system` namespace first if Flux isn't bootstrapped yet: [Bootstrap and deploy](Bootstrap-and-deploy.md#5-gitops)):
 
    ```bash
    kubectl -n flux-system create secret generic sops-age \

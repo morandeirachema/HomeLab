@@ -1,10 +1,10 @@
 # Security
 
-This is a private home lab. It isn't a product, and nothing here is audited.
+This is one person's home lab, in a public repository. It isn't a product, and nothing here is audited. The repository holds code and documentation only: no secret, no state file and no note from the second brain belongs in it.
 
 ## Reporting
 
-Open a private security advisory on GitHub (Security tab > Report a vulnerability), or contact the repository owner directly. Don't open a public issue for a secret or an exposed service.
+Open a private security advisory on GitHub (Security tab > Report a vulnerability) once private vulnerability reporting is enabled for this repository; until then, contact the repository owner directly. Don't open a public issue for a secret or an exposed service.
 
 ## Baseline
 
@@ -17,7 +17,8 @@ Open a private security advisory on GitHub (Security tab > Report a vulnerabilit
 - The Proxmox API is verified by default (`pve_insecure = false`). This needs the lab CA on each Proxmox node first, see docs/Bootstrap-and-deploy.md.
 - The k3s binary is downloaded from its release and checked against the pinned SHA-256. No install script is run.
 - Ansible secrets are SOPS-encrypted and decrypted only at run time (`community.sops` vars plugin). `keepalived.conf`, which holds the VRRP password, is mode 0600.
-- CI scans the repo for committed secrets (gitleaks).
+- CI scans the repo for committed secrets (gitleaks). The full history was scanned before the repository became public (December 2026).
+- The second brain's notes are never in this repository: they live in a separate git repository on the Mac mini with no remote, and the engine refuses to run from this checkout. Machine-specific settings (the NAS share) stay in that folder's `brain.config.json`. Before each commit the engine holds back files that look like they contain a token, a key or a password.
 - Alertmanager reads the Telegram bot token and chat ID from files mounted from a SOPS-encrypted Secret (`bot_token_file`, `chat_id_file`), never from its config.
 
 ## Known accepted risks
@@ -31,4 +32,5 @@ Open a private security advisory on GitHub (Security tab > Report a vulnerabilit
 ## Don't
 
 - Don't commit tokens, keys, kubeconfigs, `.env` files, or `terraform.tfvars`.
+- Don't commit notes, and don't add a git remote to the notes folder unless it is a private repository.
 - Don't create API tokens with `--privsep 0`. Use a dedicated user and a token with limited privileges.

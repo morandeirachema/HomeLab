@@ -1,10 +1,10 @@
 # HomeLab wiki
 
-The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane, Flux GitOps, monitoring, Keycloak, PAM v2, practice labs (DevOps, cyber range, CISSP), a Pi-hole on a Synology NAS, and a Mac mini running a local model and an Obsidian second brain.
+The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane, Flux GitOps, monitoring, Keycloak, PAM v2, practice labs (DevOps, cyber range, CISSP), a Pi-hole on a Synology NAS, and a Mac mini running a local model and an Obsidian second brain (its engine is in `brain/`; its notes stay on the Mac mini).
 
 **The repository is the source of truth.** These pages explain the code in the repo. If a page and a file disagree, fix the page or the file in the same commit. Every configured value is listed in [Settings](Settings.md).
 
-> Status: designed, statically validated in CI (`validate` workflow). Not yet applied to hardware.
+> Status: the cluster is designed and statically validated in CI (`validate` workflow), not yet applied to hardware. The second brain runs on the Mac mini and is tested by the `brain` workflow.
 
 ## Pages
 
@@ -25,7 +25,7 @@ The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane,
 | [DNS (Pi-hole)](DNS-Pi-hole.md) | Records, the NAS setup, the network rules |
 | [Mac mini and second brain](Mac-mini-and-second-brain.md) | Ollama and Qwen, the brain's engine and notes folder, Claude and Antigravity |
 | [Secrets](Secrets.md) | What's secret, where it lives, how it's created |
-| [CI pipeline](CI-pipeline.md) | What the validation workflow checks and what it doesn't |
+| [CI pipeline](CI-pipeline.md) | What the two workflows and Dependabot check, and what they don't |
 | [Versions](Versions.md) | Pins, what was verified, and what isn't |
 | [Gaps and open items](Gaps-and-open-items.md) | What's missing, ordered by priority |
 | [Deferred: Wallix](Deferred-Wallix.md) | The PAM trial, parked until it has a home |
@@ -46,5 +46,5 @@ mac-mini/     Mac mini bootstrap: Brewfile, launchd agent, models
 brain/        Second brain engine (notes live in ~/Notes, not here)
 dns/          Pi-hole compose file (Synology)
 docs/         These pages, plus settings and the TV and subscription notes
-.github/      CI workflow
+.github/      CI workflows (validate, brain), Dependabot
 ```

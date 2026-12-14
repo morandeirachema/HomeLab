@@ -1,6 +1,6 @@
 # Cluster-wide access objects, created once (run_once in site.yml): the OpenTofu API user and
 # token, and the Keycloak sign-in realm with its group permissions.
-# Adapted from the pve_iac role in github.com/morandeirachema/Lab.
+# Adapted from the pve_iac role in the former Lab repository (merged into this one).
 
 # --- OpenTofu API identity --------------------------------------------------------
 proxmox_access_tofu_user: tofu@pve

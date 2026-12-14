@@ -26,6 +26,32 @@ Notes:
 
 The engine, its rules, its playbooks and its docs are in [`brain/`](../brain/README.md). The notes are not in this repository: they live only on the Mac mini, in `~/Notes`, a git repository with no remote.
 
+```mermaid
+flowchart LR
+  gh[("GitHub · public<br/>HomeLab: brain/ = engine,<br/>rules, playbooks, docs")]
+  subgraph mac["Mac mini"]
+    co["~/code/HomeLab<br/>checkout"]
+    subgraph notes["~/Notes · its own git history, no remote: never pushed"]
+      md["the notes<br/>00-Inbox … 99-Private"]
+      links["links: brain, _brain/,<br/>AGENTS.md, .claude/commands, .agents/"]
+      cfg["brain.config.json<br/>NAS share, encryption"]
+    end
+    svc["./brain run<br/>(launchd service)"]
+    oll["Ollama · 127.0.0.1:11434<br/>Qwen 3.5 9B · Qwen3 embedding"]
+    stage["staging archives<br/>~/Library/Application Support"]
+  end
+  nas[("NAS share<br/>verified archives")]
+  cloud(["Claude Code · Antigravity<br/>when you call them"])
+
+  gh -- "git pull" --> co
+  co -- "make brain-vault" --> links
+  links --> svc
+  svc <--> oll
+  svc -- "triage, index, digests,<br/>commits" --> md
+  svc -- "every 6 h" --> stage --> nas
+  cloud -. "read what they open,<br/>never 99-Private" .-> md
+```
+
 ```bash
 make brain-vault      # creates ~/Notes, or updates its links; never overwrites a note
 make brain-test       # the engine's tests, on Apple's python3 like its service

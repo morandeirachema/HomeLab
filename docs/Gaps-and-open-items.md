@@ -98,6 +98,20 @@ The separate Lab repository is folded in. What came over, and what changed on th
 | Scripts | `lab-ctl.sh` and `stack-push.sh` read flow-style inventory entries (Lab's awk assumed block style) |
 | CI | Labs stack validate and offline plan, ansible-lint and syntax check on every playbook, shellcheck on scripts, kubeconform on the DevOps stack, console UI tests |
 
+### Repositories merged, renamed and made public (December 2026, fourth pass)
+
+| Item | Change |
+|---|---|
+| The repository was `ProxmoxCluster` and private | Renamed `HomeLab` and made public. Every commit's author email was rewritten to the GitHub noreply address first, and the whole history was scanned for secrets (none: placeholders and test values only) |
+| The Lab and ObsidianIA repositories existed beside this one | Both merged here and deleted on GitHub |
+| The second brain was a separate repository that pushed every note to GitHub | Its engine, rules, playbooks, docs and tests are in `brain/`. The notes moved to `~/Notes` on the Mac mini, a git repository with no remote; `make brain-vault` links the engine in. The engine refuses to run from this checkout, and machine settings go in `~/Notes/brain.config.json` |
+| `vault/` was an empty Obsidian skeleton with a different layout; the docs sent Obsidian AI plugins to Ollama | Removed; the docs point to `brain/` |
+| The Mac mini pulled `qwen3.5:9b` and `nomic-embed-text`, not the models the brain uses; `bootstrap.sh` would start a second Ollama beside Homebrew's on the same port | `models.txt` lists `qwen3.5:9b-q4_K_M` and `qwen3-embedding:0.6b`; `bootstrap.sh` stops Homebrew's service first |
+| With the engine linked in, every backup held links that a restore refuses, so every restore drill failed | Backups leave out links that point outside the notes folder; `make brain-vault` puts them back. Found by running a real backup and drill on `~/Notes`; covered by a test |
+| Dependabot watched one OpenTofu stack of two, and no Python dependencies; the labs lock file carried the old `~> 0.110` constraint | Both stacks (one grouped PR), `tui/` (uv); the constraint matches `tofu/labs/versions.tf`. Dependabot alerts are on |
+| CI had no checks for the brain | The `brain` workflow: tests on Python 3.12, 3.x and Apple's `python3`, shellcheck, and a smoke test of `link-vault.sh` |
+| Docs audit: the README created the OpenTofu token by hand (`pveum`, a token with no ACL) while the bootstrap guide used Ansible; the CI docs described one workflow and half of Dependabot; the settings page gave the Mac mini's address as Ollama's bind address, had the SOPS rules the wrong way round and missed VLANs 120 and 130; diagrams showed no labs, no host syslog and no second brain; links and comments pointed at the deleted Lab repository | Corrected; diagrams redrawn where they were incomplete, and one added for where the second brain's parts live |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -114,17 +128,20 @@ Needs you:
 4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars`.
 5. **UPS:** losing two Proxmox nodes loses quorum.
 6. **Telegram bot:** create the bot and put its token and chat ID in the monitoring secrets. See [Applications: Alerts](Applications.md#alerts).
+7. **Second brain backup:** the NAS share isn't set up (`backup.destination` is empty), and the notes are in no git remote, so they exist only on the Mac mini's disk. Follow the brain's [backup guide](../brain/_brain/docs/backup.md), steps 0 to 4, then an offsite copy (step 6).
+8. **Second brain service and Obsidian:** `./brain service install` in `~/Notes` (nothing sorts the inbox or makes backups until then), install Obsidian, and write the Claude Code deny rules for `99-Private/` ([setup checklist](../brain/_brain/docs/setup.md#checklist)).
+9. **GitHub settings for a public repository:** enable private vulnerability reporting (the route `SECURITY.md` names), secret scanning with push protection, and branch protection on `main` that requires the `validate` checks.
 
 Needs a live cluster:
-7. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
-8. **PVE exporter:** the config path, port 9221 and the ServiceMonitor `params` match the exporter's defaults; confirm the scrape works.
-9. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted (a chart change in PAMv2).
-10. **Alerts:** the rules pass unit tests, but confirm the metric labels on the live cluster (Prometheus → Alerts), especially `gotk_resource_info` and the etcd scrape.
-11. **OpenTofu role privileges:** `TofuProvisioner` is a trimmed version of the bpg provider's list. Confirm `tofu apply` needs nothing more (a missing privilege shows as a 403).
-12. **Keycloak:** the realm import with placeholders, the operator's ServiceMonitor, and the Grafana and Proxmox sign-ins need a first run (see [Keycloak lab](Keycloak-lab.md)).
-13. **Labs:** add the router's static route (`10.20.20.0/24` via `10.10.30.10`), trunk VLANs 120 and 130, and give the `local` storage the `import` content type ([Labs](Labs.md)). None of the lab playbooks has run on this cluster yet.
+10. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
+11. **PVE exporter:** the config path, port 9221 and the ServiceMonitor `params` match the exporter's defaults; confirm the scrape works.
+12. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted (a chart change in PAMv2).
+13. **Alerts:** the rules pass unit tests, but confirm the metric labels on the live cluster (Prometheus → Alerts), especially `gotk_resource_info` and the etcd scrape.
+14. **OpenTofu role privileges:** `TofuProvisioner` is a trimmed version of the bpg provider's list. Confirm `tofu apply` needs nothing more (a missing privilege shows as a 403).
+15. **Keycloak:** the realm import with placeholders, the operator's ServiceMonitor, and the Grafana and Proxmox sign-ins need a first run (see [Keycloak lab](Keycloak-lab.md)).
+16. **Labs:** add the router's static route (`10.20.20.0/24` via `10.10.30.10`), trunk VLANs 120 and 130, and give the `local` storage the `import` content type ([Labs](Labs.md)). None of the lab playbooks has run on this cluster yet.
 
 Not built:
-14. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
-15. **OpenTofu state is local.** A remote backend is needed before sharing the repo (both stacks: `tofu/` and `tofu/labs/`).
-16. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
+17. **Backups of the cluster:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data. (The second brain has its own backup, item 7.)
+18. **OpenTofu state is local** and git-ignored: it holds secrets, and this repository is public. A remote backend is needed before a second person or machine applies (both stacks: `tofu/` and `tofu/labs/`).
+19. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).

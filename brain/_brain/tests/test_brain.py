@@ -311,6 +311,28 @@ class Backup(Base):
         digest, name = brain.sidecar(archive).read_text().split()
         self.assertEqual((digest, name), (brain.sha256_file(archive), archive.name))
 
+    def test_links_out_of_the_vault_are_left_out_and_the_drill_still_passes(self):
+        """The engine and the rulebook are links into the HomeLab checkout; a restore refuses such links."""
+        outside = Path(tempfile.mkdtemp(prefix="brain-kit-"))
+        (outside / "playbooks").mkdir()
+        (outside / "AGENTS.md").write_text("# rules\n")
+        (TMP / "_brain").symlink_to(outside)                      # a linked folder, absolute target
+        (TMP / "AGENTS.md").symlink_to(outside / "AGENTS.md")     # a linked file
+        (TMP / "05-Notes" / "Alias.md").symlink_to("Bread.md")    # a link inside the vault stays
+        try:
+            archive = brain.make_archive()
+            with tarfile.open(archive) as tar:
+                names = {n.split("/", 1)[1] for n in tar.getnames() if "/" in n}
+            self.assertIn("05-Notes/Alias.md", names)
+            self.assertFalse({"_brain", "AGENTS.md"} & names)
+            ok, out = self.quiet(brain.drill, archive)
+            self.assertTrue(ok, out)
+            self.assertNotIn("FEWER", out)
+            self.assertIn("0 new since", out)
+        finally:
+            for link in ("_brain", "AGENTS.md", "05-Notes/Alias.md"):
+                (TMP / link).unlink()
+
     def test_unchanged_vault_is_not_archived_again(self):
         first = brain.make_archive()
         self.assertIsNone(brain.make_archive())
