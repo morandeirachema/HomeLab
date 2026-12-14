@@ -1,0 +1,150 @@
+# Runs once for the cluster (run_once in site.yml): users, roles, realms and ACLs live in
+# /etc/pve, which every node shares.
+
+# --- OpenTofu API user, role and token ---------------------------------------------
+- name: List roles
+  ansible.builtin.command: pveum role list --output-format json
+  register: proxmox_access_roles
+  changed_when: false
+
+- name: Create or update the OpenTofu role
+  vars:
+    proxmox_access_current: >-
+      {{ proxmox_access_roles.stdout | from_json
+         | selectattr('roleid', 'equalto', proxmox_access_tofu_role) | list }}
+    proxmox_access_current_privs: >-
+      {{ (proxmox_access_current[0].privs | default('')).split(',') | map('trim') | select | sort }}
+  ansible.builtin.command: >-
+    pveum role {{ 'modify' if proxmox_access_current else 'add' }} {{ proxmox_access_tofu_role }}
+    --privs {{ proxmox_access_tofu_privileges | join(',') | quote }}
+  when: not proxmox_access_current or proxmox_access_current_privs != (proxmox_access_tofu_privileges | sort)
+  changed_when: true
+
+- name: List users
+  ansible.builtin.command: pveum user list --output-format json
+  register: proxmox_access_users
+  changed_when: false
+
+- name: Create the OpenTofu user
+  ansible.builtin.command: >-
+    pveum user add {{ proxmox_access_tofu_user }} --comment "OpenTofu (managed by Ansible proxmox_access)"
+  when: proxmox_access_tofu_user not in (proxmox_access_users.stdout | from_json | map(attribute='userid') | list)
+  changed_when: true
+
+- name: List the user's tokens
+  ansible.builtin.command: pveum user token list {{ proxmox_access_tofu_user }} --output-format json
+  register: proxmox_access_tokens
+  changed_when: false
+
+# --privsep 1: the token has its own ACL, and its rights are the intersection of the user's and
+# the token's. Both get the OpenTofu role below. (Without a token ACL a privsep token can do nothing.)
+- name: Create the API token
+  ansible.builtin.command: >-
+    pveum user token add {{ proxmox_access_tofu_user }} {{ proxmox_access_tofu_token }}
+    --privsep 1 --output-format json
+  register: proxmox_access_new_token
+  when: proxmox_access_tofu_token not in (proxmox_access_tokens.stdout | from_json | map(attribute='tokenid') | list)
+  changed_when: true
+  no_log: true
+
+# Not a handler: the secret exists only in this task's output, so it is saved in the same run.
+- name: Save the token secret on this machine # noqa: no-handler
+  when: proxmox_access_new_token is changed
+  delegate_to: localhost
+  become: false
+  block:
+    - name: Create the token folder
+      ansible.builtin.file:
+        path: "{{ proxmox_access_tofu_token_file | dirname }}"
+        state: directory
+        mode: "0700"
+
+    - name: Write user@realm!token=secret
+      ansible.builtin.copy:
+        dest: "{{ proxmox_access_tofu_token_file }}"
+        mode: "0600"
+        content: >-
+          {{ (proxmox_access_new_token.stdout | from_json)['full-tokenid'] }}={{
+             (proxmox_access_new_token.stdout | from_json)['value'] }}
+      no_log: true
+
+- name: List ACLs
+  ansible.builtin.command: pveum acl list --output-format json
+  register: proxmox_access_acls
+  changed_when: false
+
+- name: Grant the OpenTofu role on / to the user and to its token
+  ansible.builtin.command: >-
+    pveum acl modify / --{{ item.kind }} {{ item.id | quote }} --roles {{ proxmox_access_tofu_role }}
+  loop:
+    - { kind: users, id: "{{ proxmox_access_tofu_user }}" }
+    - { kind: tokens, id: "{{ proxmox_access_tofu_user }}!{{ proxmox_access_tofu_token }}" }
+  when: >-
+    proxmox_access_acls.stdout | from_json
+    | selectattr('path', 'equalto', '/')
+    | selectattr('ugid', 'equalto', item.id)
+    | selectattr('roleid', 'equalto', proxmox_access_tofu_role)
+    | list | length == 0
+  changed_when: true
+
+# --- Keycloak sign-in ---------------------------------------------------------------
+# Needs keycloak.lab.local to resolve (the Pi-hole) and the lab CA trusted (proxmox_base).
+- name: List realms
+  ansible.builtin.command: pveum realm list --output-format json
+  register: proxmox_access_realms
+  changed_when: false
+  when: pve_oidc_client_secret is defined
+
+- name: Add the Keycloak realm
+  ansible.builtin.command:
+    argv:
+      - pveum
+      - realm
+      - add
+      - "{{ proxmox_access_oidc_realm }}"
+      - --type=openid
+      - --issuer-url={{ proxmox_access_oidc_issuer }}
+      - --client-id={{ proxmox_access_oidc_client_id }}
+      - --client-key={{ pve_oidc_client_secret }}
+      - --username-claim=preferred_username # can't be changed later
+      - --autocreate=1
+      - --groups-claim=groups
+      - --groups-autocreate=1
+      - --groups-overwrite=1 # Keycloak decides the groups at each sign-in
+      - --comment=Keycloak lab realm (managed by Ansible proxmox_access)
+  when:
+    - pve_oidc_client_secret is defined
+    - proxmox_access_oidc_realm not in (proxmox_access_realms.stdout | from_json | map(attribute='realm') | list)
+  changed_when: true
+  no_log: true # the client secret
+
+- name: List groups
+  ansible.builtin.command: pveum group list --output-format json
+  register: proxmox_access_groups
+  changed_when: false
+  when: pve_oidc_client_secret is defined
+
+# Created ahead of the first sign-in, so the ACLs below can name them.
+- name: Create the groups Keycloak sign-ins map to
+  ansible.builtin.command: >-
+    pveum group add {{ item.group }}-{{ proxmox_access_oidc_realm }}
+    --comment "Keycloak group {{ item.group }} (managed by Ansible proxmox_access)"
+  loop: "{{ proxmox_access_oidc_group_roles }}"
+  when:
+    - pve_oidc_client_secret is defined
+    - (item.group ~ '-' ~ proxmox_access_oidc_realm) not in (proxmox_access_groups.stdout | from_json | map(attribute='groupid') | list)
+  changed_when: true
+
+- name: Give each Keycloak group its role on /
+  ansible.builtin.command: >-
+    pveum acl modify / --groups {{ item.group }}-{{ proxmox_access_oidc_realm }} --roles {{ item.role }}
+  loop: "{{ proxmox_access_oidc_group_roles }}"
+  when:
+    - pve_oidc_client_secret is defined
+    - >-
+      proxmox_access_acls.stdout | from_json
+      | selectattr('path', 'equalto', '/')
+      | selectattr('ugid', 'equalto', item.group ~ '-' ~ proxmox_access_oidc_realm)
+      | selectattr('roleid', 'equalto', item.role)
+      | list | length == 0
+  changed_when: true

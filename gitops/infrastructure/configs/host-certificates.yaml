@@ -1,0 +1,61 @@
+# Certificates for hosts outside the cluster: the Proxmox nodes and the Pi-hole.
+# cert-manager renews these secrets in the cluster, but the copies on the hosts are installed by
+# hand (or by Ansible for Proxmox), so they last a year and are reissued 30 days before expiry.
+# The blackbox exporter alerts 21 days before the served copy expires (TLSCertificateExpiringSoon).
+# How to install them: docs/Bootstrap-and-deploy.md, "Host certificates".
+# RSA keys: both pveproxy and Pi-hole's web server accept them without extra settings.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pve01
+  namespace: cert-manager
+spec:
+  secretName: pve01-tls
+  duration: 8760h # 1 year
+  renewBefore: 720h # 30 days
+  privateKey: { algorithm: RSA, size: 2048, rotationPolicy: Always }
+  dnsNames: [pve01.lab.local]
+  ipAddresses: [10.10.10.11]
+  issuerRef: { name: lab-ca, kind: ClusterIssuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pve02
+  namespace: cert-manager
+spec:
+  secretName: pve02-tls
+  duration: 8760h
+  renewBefore: 720h
+  privateKey: { algorithm: RSA, size: 2048, rotationPolicy: Always }
+  dnsNames: [pve02.lab.local]
+  ipAddresses: [10.10.10.12]
+  issuerRef: { name: lab-ca, kind: ClusterIssuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pve03
+  namespace: cert-manager
+spec:
+  secretName: pve03-tls
+  duration: 8760h
+  renewBefore: 720h
+  privateKey: { algorithm: RSA, size: 2048, rotationPolicy: Always }
+  dnsNames: [pve03.lab.local]
+  ipAddresses: [10.10.10.13]
+  issuerRef: { name: lab-ca, kind: ClusterIssuer }
+---
+# Add PIHOLE_IP under ipAddresses once it's chosen, to reach the admin UI by address too.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pihole
+  namespace: cert-manager
+spec:
+  secretName: pihole-tls
+  duration: 8760h
+  renewBefore: 720h
+  privateKey: { algorithm: RSA, size: 2048, rotationPolicy: Always }
+  dnsNames: [pihole.lab.local]
+  issuerRef: { name: lab-ca, kind: ClusterIssuer }

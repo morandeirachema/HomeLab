@@ -26,3 +26,16 @@ spec:
   # The operator's default Ingress assumes NGINX. Traefik routes instead (ingressroute.yaml).
   ingress:
     enabled: false
+  # Sized for the 6 GB k3s VMs. Without this the operator asks for about 1.7 GiB per pod.
+  # Keycloak sizes its heap from the memory limit (70%).
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1Gi
+    limits:
+      memory: 1536Mi
+  # Prometheus metrics on the management port. The operator then creates a ServiceMonitor
+  # (spec.serviceMonitor, on by default), which Prometheus selects like any other.
+  additionalOptions:
+    - name: metrics-enabled
+      value: "true"

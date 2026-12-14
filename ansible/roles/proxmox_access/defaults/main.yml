@@ -1,0 +1,53 @@
+# Cluster-wide access objects, created once (run_once in site.yml): the OpenTofu API user and
+# token, and the Keycloak sign-in realm with its group permissions.
+# Adapted from the pve_iac role in github.com/morandeirachema/Lab.
+
+# --- OpenTofu API identity --------------------------------------------------------
+proxmox_access_tofu_user: tofu@pve
+proxmox_access_tofu_token: tofu
+proxmox_access_tofu_role: TofuProvisioner
+# Privileges from the bpg/proxmox provider docs ("API Token Authentication"), as listed in the
+# Lab repo for v0.124; this repo's lock file has v0.125.2. Trim with care: a missing privilege
+# shows up as a 403 in tofu plan or apply.
+proxmox_access_tofu_privileges:
+  - Datastore.Allocate
+  - Datastore.AllocateSpace
+  - Datastore.AllocateTemplate
+  - Datastore.Audit
+  - Pool.Allocate
+  - Pool.Audit
+  - SDN.Audit
+  - SDN.Use
+  - Sys.Audit
+  - Sys.Console
+  - Sys.Modify
+  - VM.Allocate
+  - VM.Audit
+  - VM.Clone
+  - VM.Config.CDROM
+  - VM.Config.CPU
+  - VM.Config.Cloudinit
+  - VM.Config.Disk
+  - VM.Config.HWType
+  - VM.Config.Memory
+  - VM.Config.Network
+  - VM.Config.Options
+  - VM.Console
+  - VM.GuestAgent.Audit
+  - VM.Migrate
+  - VM.PowerMgmt
+  - VM.Snapshot
+  - VM.Snapshot.Rollback
+# Proxmox shows a token's secret only once. It is written here (mode 0600), on the machine
+# running Ansible; copy it into tofu/terraform.tfvars as pve_api_token.
+proxmox_access_tofu_token_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/proxmox-cluster/tofu-api-token"
+
+# --- Keycloak sign-in (OpenID Connect) ---------------------------------------------
+# Skipped until pve_oidc_client_secret is set (ansible/group_vars/proxmox/secrets.sops.yaml).
+proxmox_access_oidc_realm: keycloak
+proxmox_access_oidc_issuer: https://keycloak.lab.local/realms/lab
+proxmox_access_oidc_client_id: proxmox
+# Keycloak groups arrive in the 'groups' claim; Proxmox names them <group>-<realm>.
+proxmox_access_oidc_group_roles:
+  - { group: lab-admins, role: Administrator }
+  - { group: lab-viewers, role: PVEAuditor }

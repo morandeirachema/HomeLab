@@ -52,10 +52,13 @@ variable "k3s_nodes" {
     memory   = number # MB
     disk_gb  = number
   }))
+  # 150 GB: local-path doesn't enforce PVC sizes, so one VM may hold the Prometheus (30 GB),
+  # Loki (30 GB), Grafana, Uptime Kuma and Postgres volumes at once, plus the OS, images and etcd.
+  # See docs/Architecture.md, "Disk plan".
   default = {
-    "k3s-1" = { pve_node = "pve01", vmid = 201, ip = "10.10.20.21", cores = 2, memory = 6144, disk_gb = 40 }
-    "k3s-2" = { pve_node = "pve02", vmid = 202, ip = "10.10.20.22", cores = 2, memory = 6144, disk_gb = 40 }
-    "k3s-3" = { pve_node = "pve03", vmid = 203, ip = "10.10.20.23", cores = 2, memory = 6144, disk_gb = 40 }
+    "k3s-1" = { pve_node = "pve01", vmid = 201, ip = "10.10.20.21", cores = 2, memory = 6144, disk_gb = 150 }
+    "k3s-2" = { pve_node = "pve02", vmid = 202, ip = "10.10.20.22", cores = 2, memory = 6144, disk_gb = 150 }
+    "k3s-3" = { pve_node = "pve03", vmid = 203, ip = "10.10.20.23", cores = 2, memory = 6144, disk_gb = 150 }
   }
 }
 

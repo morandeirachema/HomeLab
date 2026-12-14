@@ -14,6 +14,7 @@ kubeconfig*
 *.pem
 *.key
 dns/tls/
+ansible/lab-tls/
 vault/.obsidian/workspace*.json
 vault/.obsidian/cache
 .github/tests/lab-alerts.rules.yaml

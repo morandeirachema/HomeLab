@@ -2,6 +2,8 @@
 # Image tag from the upstream exporter release (3.12.0). Verify the config path and port
 # against the exporter's README before the first deploy.
 # Config comes from the encrypted secret pve-exporter-credentials (key pve.yml, in monitoring/secrets.sops.yaml).
+# TLS: with verify_ssl: true the exporter (proxmoxer, through requests) checks the Proxmox certificate
+# against REQUESTS_CA_BUNDLE, which points at the lab CA. With verify_ssl: false requests ignores it.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -30,12 +32,18 @@ spec:
             capabilities: { drop: [ALL] }
             seccompProfile: { type: RuntimeDefault }
           args: ["--config.file=/etc/pve-exporter/pve.yml"]
+          env:
+            - name: REQUESTS_CA_BUNDLE
+              value: /etc/lab-ca/ca.crt
           ports:
             - name: http
               containerPort: 9221
           volumeMounts:
             - name: config
               mountPath: /etc/pve-exporter
+              readOnly: true
+            - name: lab-ca
+              mountPath: /etc/lab-ca
               readOnly: true
           resources:
             requests: { cpu: 20m, memory: 32Mi }
@@ -44,6 +52,14 @@ spec:
         - name: config
           secret:
             secretName: pve-exporter-credentials
+        # The lab CA: cert-manager writes it as ca.crt into every certificate lab-ca signs.
+        # grafana-tls lives in this namespace; only ca.crt is mounted, not Grafana's key.
+        - name: lab-ca
+          secret:
+            secretName: grafana-tls
+            items:
+              - key: ca.crt
+                path: ca.crt
 ---
 apiVersion: v1
 kind: Service
@@ -60,7 +76,9 @@ spec:
       port: 9221
       targetPort: http
 ---
-# Scrapes each Proxmox node through the exporter. Add one endpoint per node if needed.
+# Asks pve01 for the whole cluster (cluster=1 returns every node, guest and storage). If pve01 is
+# down this scrape fails: ProxmoxExporterDown (critical) fires, and ProxmoxHostDown names the
+# host from its node-exporter scrape (gitops/monitoring/alert-rules.yaml).
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:

@@ -56,6 +56,17 @@
     enabled: true
     state: started
 
+# Catches an upgrade that a failed run left half done: the new binary is on disk, so get_url
+# reports no change, but k3s still runs the old one. The node object reports the running version.
+# On a first install the node isn't registered yet; the command then fails and changes nothing.
+- name: Restart k3s if it runs another version than the pinned one
+  ansible.builtin.command:
+    cmd: k3s kubectl get node {{ ansible_facts['hostname'] }} -o jsonpath={.status.nodeInfo.kubeletVersion}
+  register: k3s_server_running_version
+  changed_when: k3s_server_running_version.rc == 0 and k3s_server_running_version.stdout != k3s_server_version
+  failed_when: false
+  notify: Restart k3s
+
 # Restart now (new binary or unit), not at the end of the play, so the wait below covers it.
 # With serial: 1 in site.yml, the next server only restarts once this one is back, and etcd
 # keeps quorum during an upgrade.

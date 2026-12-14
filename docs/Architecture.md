@@ -10,7 +10,18 @@
 | Mac mini | Apple silicon, 16 GB | — | 16 GB | Ollama (Qwen), Obsidian, Claude and Antigravity apps |
 | NAS | Synology | — | — | Pi-hole (Docker) |
 
-Disk sizes are not confirmed. The Terraform defaults assume 500 GB NVMe per node.
+Each node has a 500 GB disk.
+
+### Disk plan (per node)
+
+| Use | Size | Notes |
+|---|---|---|
+| Proxmox root, swap and free space | about 120 GB | Installer defaults for a 500 GB disk (root up to 96 GB) |
+| k3s VM disk | 150 GB | Thin-provisioned on local-lvm or local-zfs |
+| Debian template (9001–9003) | a few GB | Its disk is copied by each full clone |
+| Free | about 230 GB | Room for the Wallix VMs on pve03 (100 + 60 GB) and snapshots |
+
+Inside a k3s VM, local-path doesn't enforce PVC sizes and places each volume on the node where its pod first runs. The worst case is one VM holding every volume: Prometheus 30 GB (capped at 20 GB of data by `retentionSize`), Loki 30 GB, Postgres 2 × 10 GB, Grafana 5 GB and Uptime Kuma 2 GB. With the OS, container images and etcd, that's about 110 GB, under the 150 GB disk. Kubernetes' node disk alerts fire well before the disk fills.
 
 ## Layers
 

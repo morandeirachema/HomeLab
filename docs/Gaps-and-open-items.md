@@ -66,6 +66,22 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 | The realm comment promised a PAM v2 client | Corrected; noted that realm imports don't update an existing realm |
 | Proxmox HA not configured | Decided against: node-local storage can't fail over, and k3s already spreads its servers one per node. See [Architecture](Architecture.md) |
 
+### Code review fixes and Keycloak (December 2026, third pass)
+
+| Item | Change |
+|---|---|
+| The VRRP firewall unit formed a boot ordering cycle with Debian's `cloud-init-network.service`; systemd breaks a cycle by dropping a unit, which could leave VRRP open or the VM offline | Early-boot unit like `netfilter-persistent` (`DefaultDependencies=no`, after local filesystems and module loading) |
+| A run that failed between the k3s download and the restart left the old version running for good (the next run saw the new binary and changed nothing) | `force_handlers: true` on the k3s play, and a restart whenever the node reports another version than `k3s_server_version` |
+| 40 GB VM disks couldn't hold the volumes local-path puts on one VM (Prometheus and Loki alone ask for 60 GB) | 150 GB per VM on the 500 GB nodes; disk plan in [Architecture](Architecture.md#disk-plan-per-node) |
+| The PVE exporter checked TLS (`verify_ssl: true`) with no lab CA in its pod, so every scrape would fail once the nodes had lab-CA certificates | The lab CA (`ca.crt` only) is mounted and `REQUESTS_CA_BUNDLE` points at it; with `verify_ssl: false` requests ignores it |
+| Losing pve01 (the host the exporter asks) gave only a warning after 10 minutes | `ProxmoxExporterDown` is critical after 5 minutes; `ProxmoxHostDown` (node-exporter on each host) names the host after 3 |
+| Proxmox and Pi-hole certificates were copied by hand, lasted 90 days, and nothing watched the copies | One-year certificates from cert-manager (`host-certificates.yaml`), installed on Proxmox by Ansible; the blackbox exporter alerts 21 days before a served certificate expires |
+| The bootstrap guide made the OpenTofu token with `--privsep 1` but gave it no ACL, so it could do nothing (and said `--privsep 0` means root) | Ansible `proxmox_access` creates the user, a limited role, and the token, with the role on both the user and the token |
+| Grafana's OAuth redirect would be `http://grafana.lab.local:3000/...` (no `root_url`), which Keycloak rejects | `server.root_url: https://grafana.lab.local/` |
+| Keycloak client secrets had to be copied out of the admin console; the Proxmox client allowed only `https://10.10.10.11:8006`; no groups or roles | Secrets from SOPS through realm-import placeholders; redirects for all three nodes by name; groups `lab-admins` and `lab-viewers` map to Grafana and Proxmox roles. Guide and exercises: [Keycloak lab](Keycloak-lab.md) |
+| Keycloak asked for about 1.7 GiB per pod by default on 6 GB VMs | 1 GiB request, 1.5 GiB limit |
+| The k3s VMs had no automatic security updates | `debian_autoupdates` (unattended-upgrades, from the Lab repo) |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -76,9 +92,9 @@ Status after the December 2026 audit and fix pass. **Fixed** means the repo now 
 ## Open
 
 Needs you:
-1. **Hardware facts:** disk sizes on the S12 and S13 Pro, and the NIC name on each node (`host_vars/<node>.yml`).
+1. **Hardware facts:** the NIC name on each node (`host_vars/<node>.yml`).
 2. **Age key:** generate it, put the public key in `.sops.yaml`, create the `sops-age` secret in `flux-system`.
-3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. Keycloak client secrets go in the Grafana and PAM files.
+3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `ansible/group_vars/proxmox/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. The Keycloak client secrets go in the Keycloak file and again in `grafana-oauth` and the Proxmox file.
 4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars`.
 5. **UPS:** losing two Proxmox nodes loses quorum.
 6. **Telegram bot:** create the bot and put its token and chat ID in the monitoring secrets. See [Applications: Alerts](Applications.md#alerts).
@@ -88,8 +104,10 @@ Needs a live cluster:
 8. **PVE exporter:** the config path, port 9221 and the ServiceMonitor `params` match the exporter's defaults; confirm the scrape works.
 9. **PAMv2 database:** `sslmode=require`; upstream recommends `verify-full`, which needs the CNPG CA mounted (a chart change in PAMv2).
 10. **Alerts:** the rules pass unit tests, but confirm the metric labels on the live cluster (Prometheus → Alerts), especially `gotk_resource_info` and the etcd scrape.
+11. **OpenTofu role privileges:** `TofuProvisioner` is a trimmed version of the bpg provider's list. Confirm `tofu apply` needs nothing more (a missing privilege shows as a 403).
+12. **Keycloak:** the realm import with placeholders, the operator's ServiceMonitor, and the Grafana and Proxmox sign-ins need a first run (see [Keycloak lab](Keycloak-lab.md)).
 
 Not built:
-11. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
-12. **OpenTofu state is local.** A remote backend is needed before sharing the repo.
-13. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
+13. **Backups:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data.
+14. **OpenTofu state is local.** A remote backend is needed before sharing the repo.
+15. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).

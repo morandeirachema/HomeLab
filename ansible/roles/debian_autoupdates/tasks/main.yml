@@ -1,0 +1,34 @@
+# Automatic security updates for the k3s VMs, from the debian_autoupdates role in
+# github.com/morandeirachema/Lab. The two APT::Periodic lines are the "Manual Setup" in
+# unattended-upgrades' README; which origins are upgraded stays the package default
+# (/etc/apt/apt.conf.d/50unattended-upgrades). k3s itself isn't an apt package, so it only
+# changes through k3s_server_version. Kernel updates wait for a reboot you choose.
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Turn on the daily update check and unattended upgrade
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      // Managed by Ansible (debian_autoupdates)
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+# keepalived.conf is a managed conffile. unattended-upgrades holds back any package whose
+# upgrade would ask about a conffile, so keep the old one (its README's documented answer).
+- name: Keep the managed config files on upgrades, so nothing is held back
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52unattended-upgrades-local
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      // Managed by Ansible (debian_autoupdates)
+      Dpkg::Options {"--force-confold"};
