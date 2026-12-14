@@ -4,7 +4,11 @@ Start with `./brain status`, then `tail -50 .brain/brain.log`.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ollama  DOWN` | Ollama is not running | open the Ollama app, or `ollama serve`. The loop retries every pass by itself. |
+| `ollama  DOWN` | Ollama is not running | on the Mac mini, where HomeLab's launch agent runs it: `launchctl kickstart -k gui/$(id -u)/com.lab.ollama` (its errors are in `/tmp/com.lab.ollama.err.log`). Elsewhere open the Ollama app, or `ollama serve`. The loop retries every pass by itself. |
+| `error: … is the engine's source in the HomeLab repo, not a notes folder` | `./brain` was run in `brain/` of the HomeLab checkout | run it in the notes folder (`cd ~/Notes`); `make brain-vault` creates or updates that folder |
+| `./brain: No such file or directory`, or the links in the notes folder are broken | the HomeLab checkout was moved or deleted; the links hold its path | `make brain-vault` in the checkout's new place, then `./brain service install`, because the service's plist holds the old path too |
+| `make brain-vault` prints `skip …: a real file or folder is there` | something that is not a link sits where a link belongs (a copied `AGENTS.md`, for example) | move it away and run `make brain-vault` again |
+| An engine change pulled in HomeLab shows in the terminal but not in the background | the running loop keeps the code it started with | `./brain service install` again |
 | `MISSING: ollama pull …` | model not downloaded | run the command shown |
 | `ollama pull` stalls at a few percent or times out | Ollama's file storage (Cloudflare R2) is unreachable from this network; seen on 2026-12-13, likely the blocking of Cloudflare addresses during football matches (inferred) | retry later, the pull resumes; for the embedding model use the Hugging Face route in [setup](setup.md#2-ollama-and-the-two-models) |
 | `zsh: command not found: …` after pasting setup commands | prose or comments were pasted along with the commands | harmless; paste only the command lines |
@@ -28,7 +32,7 @@ Start with `./brain status`, then `tail -50 .brain/brain.log`.
 | macOS privacy prompts name `python3` | the service always runs on Apple's `/usr/bin/python3`, whatever Python you use in the terminal | allow it once; the grant survives upgrades of other Pythons |
 | Config change has no effect | the service read the config at start | `./brain service install` again |
 | `doctor` reports a broken link you just created by renaming | renamed outside Obsidian | `./brain mv` renames and fixes links; or fix the link by hand |
-| Obsidian shows `AGENTS.md`, `_brain/` in search | ignore filters not applied | Settings → Files and links → Excluded files; the repo ships these in `.obsidian/app.json` |
+| Obsidian shows `AGENTS.md`, `_brain/` in search | ignore filters not applied | Settings → Files and links → Excluded files; `make brain-vault` copies these into `.obsidian/app.json` when it creates the folder |
 | Antigravity does not list the skills | old version, or skills not reloaded | start a new conversation or reload skills; needs a version that reads `.agents/skills/` |
 | Claude asks permission for every `./brain` call | no allow rule | add the optional settings in [agents](agents.md#permissions-that-enforce-the-rules) |
 

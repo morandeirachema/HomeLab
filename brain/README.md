@@ -30,6 +30,13 @@ flowchart LR
   anti[Antigravity] -->|playbooks| notes
   claude -->|./brain search| idx
   anti -->|./brain search| idx
+
+  classDef cHand fill:#FFFFFF,stroke:#57606A,color:#1F2328,stroke-dasharray:4 3
+  classDef cBrain fill:#FBE0EC,stroke:#BF3989,color:#1F2328
+  classDef cExt fill:#EAEEF2,stroke:#57606A,color:#1F2328
+  class you cHand
+  class inbox,brain,qwen,idx,notes cBrain
+  class git,nas,claude,anti cExt
 ```
 
 ## Quick start
@@ -84,7 +91,7 @@ Home.md        start page with a generated dashboard
 brain.config.json  this Mac's settings (NAS share, encryption); optional
 ```
 
-Linked in from this folder, so they are HomeLab's and change with it: `brain`, `_brain/`, `AGENTS.md`, `CLAUDE.md`, `.claude/commands/`, `.agents/rules/`, `.agents/skills/`. Copied once from `seed/`, then the notes folder's own: `Templates/`, `.obsidian/`, `Home.md`, `.gitignore`.
+Linked in from this folder, so they are HomeLab's and change with it: `brain`, `_brain/`, `AGENTS.md`, `CLAUDE.md`, `.claude/commands/`, `.agents/rules/`, `.agents/skills/`. Copied once from `seed/`, then the notes folder's own: `Templates/`, `.obsidian/`, `Home.md`, `.gitignore` and the first note, `05-Notes/How this second brain works.md`.
 
 This folder (`brain/` in HomeLab):
 

@@ -120,7 +120,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Loki | 168 h (7 days) | 30 GB PVC, filesystem | `loki.yaml` |
 | Uptime Kuma | — | 2 GB PVC | `uptime-kuma.yaml` |
 | Scraping | every ServiceMonitor, PodMonitor, Probe and rule in the cluster (`*SelectorNilUsesHelmValues: false`) | — | `kube-prometheus-stack.yaml` |
-| Proxmox exporter user | `monitoring@pve`, token name `exporter` (inside the `pve-exporter-credentials` secret); trusts the lab CA through `REQUESTS_CA_BUNDLE` | — | `secrets.example.yaml` (template), `pve-exporter.yaml` |
+| Proxmox exporter user | `monitoring@pve`, token name `exporter`, role PVEAuditor (created by hand; inside the `pve-exporter-credentials` secret); trusts the lab CA through `REQUESTS_CA_BUNDLE` | — | `secrets.example.yaml` (template), `pve-exporter.yaml` |
 | Blackbox exporter | chart `prometheus-blackbox-exporter` 12.1.1 (v0.30.0); module `https_lab_ca`; probes pve01–03:8006, Pi-hole, Keycloak, Grafana every 5 minutes | — | `gitops/monitoring/blackbox-exporter.yaml` |
 | Host certificates | `pve01–03`, `pihole` in `cert-manager`; 1 year, reissued 30 days before expiry, RSA 2048 | — | `gitops/infrastructure/configs/host-certificates.yaml` |
 
@@ -170,8 +170,10 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Binary | `/opt/homebrew/bin/ollama` (Apple silicon path) | same |
 | Chat model | `qwen3.5:9b-q4_K_M` | `mac-mini/models.txt`, `brain/_brain/config.json` |
 | Embedding model | `qwen3-embedding:0.6b` | same |
-| Casks | `obsidian`, `claude`, `antigravity-ide` | `mac-mini/Brewfile` |
-| Formulae | `git`, `age`, `sops`, `ollama` | `mac-mini/Brewfile` |
+| Second brain packages | formulae `ollama`, `llama.cpp`; casks `obsidian`, `claude`, `antigravity-ide`, `lm-studio` | `mac-mini/Brewfile` |
+| Control-node packages | `git`, `age`, `sops`, `opentofu`, `ansible`, `kubectl`, `helm`, `flux`, `k9s`, `jq`, `shellcheck`, `uv`, `gnupg`, `sevenzip`; cask `tailscale-app` | `mac-mini/Brewfile` |
+| Other packages | casks `utm`, `orbstack`, `monitorcontrol`; formulae `openbao`, `step` | `mac-mini/Brewfile` |
+| System settings | firewall with stealth mode, automatic security updates, no sleep, restart after power loss, key-only SSH, Touch ID for sudo | `mac-mini/macos.sh` |
 
 ## Second brain
 
@@ -190,11 +192,14 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | SDN zone | `labs`, type `vlan` on `vmbr0` | `config/labs.yml` |
 | Vnet `devops` | VLAN 120, `10.20.20.0/24`, DHCP .100–.199, internet allowed, gateway `10.20.20.1` | `config/labs.yml` |
 | Vnet `cyber` | VLAN 130, `10.20.30.0/24`, DHCP .100–.199, isolated (DHCP only) | `config/labs.yml` |
-| Lab gateway | LXC `labgw`, VMID 110 on pve01, 1 core, 256 MB, 2 GB; uplink `10.10.30.10/24` on VLAN 30; domain `labs.home.arpa`; management from `10.10.0.0/16` | `config/labs.yml`, `ansible/inventory.yml` |
+| Lab gateway | LXC `labgw`, VMID 110 on pve01, 1 core, 256 MB, 2 GB; uplink `10.10.30.10/24` on VLAN 30; upstream DNS `10.10.30.1` (`uplink.dns`: set it to `PIHOLE_IP`); domain `labs.home.arpa`; management from `10.10.0.0/16` | `config/labs.yml`, `ansible/inventory.yml` |
 | Pools | `infra`, `devops`, `cyber`, `cissp` | `config/labs.yml` |
 | DevOps VMs | `devk3s1` 2001 (pve02, .11), `devk3s2` 2002 (pve03, .12), `forge` 2003 (pve03, .20); 2 cores, 2 GB; 20/20/40 GB | `config/labs.yml`, `ansible/inventory.yml` |
+| DevOps lab versions | practice k3s `v1.36.7+k3s1`; Forgejo `15.0.10`, runner `13.2.0`; stack: Prometheus 3.13.6, Grafana 13.3.2 (by digest), kubectl `v1.36.5` in its workflow | `ansible/roles/devops_k3s/defaults/main.yml`, `ansible/roles/forgejo/defaults/main.yml`, `labs/devops/monitoring-stack/` |
+| Lab images | Debian 13 cloud image `20261017-2634` and container template `13.6-1`, sha512 checked | `tofu/labs/variables.tf` |
 | Lab VMID ranges | DevOps 2000–2999, cyber 3000–3999, CISSP 4000–4999 | `config/labs.yml` |
 | Log collector | Alloy syslog `10.10.20.31:1514` (TCP, RFC 5424), MetalLB pool `collector` (autoAssign off) | `config/labs.yml`, `gitops/monitoring/alloy-syslog.yaml`, `gitops/infrastructure/configs/metallb-pool.yaml` |
+| Lab TLS to Proxmox | `proxmox_insecure` defaults to `true` (labs stack) and `PROXMOX_VE_INSECURE` to `true` (`make lab`, `make tui`), until the nodes serve lab-CA certificates; the platform stack's `pve_insecure` defaults to `false` | `tofu/labs/variables.tf`, `Makefile` |
 | Tailscale | off (`tailscale_enabled: false`); subnet router advertises 10.10.10.0/24, 10.10.20.0/24, 10.10.30.0/24 and 10.20.20.0/24 | `ansible/roles/tailscale/defaults/main.yml` |
 | API token for labs | `PROXMOX_VE_API_TOKEN` from `~/.config/proxmox-cluster/tofu-api-token` (the Makefile exports it) | `Makefile` |
 
@@ -205,7 +210,8 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | SOPS rule 1 (first match wins) | `gitops/**/*.sops.yaml` → age recipient `REPLACE_WITH_AGE_PUBLIC_KEY`, encrypting only `data` and `stringData` | `.sops.yaml` |
 | SOPS rule 2 | every other `*.sops.yaml` (the Ansible group vars) → same recipient, every value encrypted | `.sops.yaml` |
 | age key location | `~/.config/sops/age/keys.txt` (laptop, not in repo) | — |
-| Git-ignored | `tofu/terraform.tfvars`, `tofu/.terraform/`, `tofu/*.tfstate*`, `*.decrypted.yaml`, `age-key*.txt`, `brain/.brain/` | `.gitignore` |
+| Git-ignored | both stacks' `terraform.tfvars`, `.terraform/` and `*.tfstate*`; `*.decrypted.yaml`; age keys (`age-key*.txt`, `*.agekey`, `keys.txt`); `.env*`; kubeconfigs; `*.pem`, `*.key`, `dns/tls/`, `ansible/lab-tls/`; `artifacts/` (lab disk images); `brain/.brain/` | `.gitignore` |
+| Credentials Ansible writes on this machine | `~/.config/proxmox-cluster/`: `tofu-api-token`, `forgejo-admin-password`, `devops-kubeconfig`, `devops-grafana-admin-password` (all 0600) | roles `proxmox_access`, `forgejo`, `devops_k3s` |
 
 ## CI
 
@@ -218,7 +224,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | OpenTofu in CI | `1.13.11` (`opentofu/setup-opentofu` v2.0.2) | same |
 | Python in CI | `3.13` (needed by ansible-core 2.22); ansible-core `2.22.1`, ansible-lint `26.11.1`, yamllint `1.38.0` | same |
 | kubeconform in CI | `v0.8.0`, CRD schemas from the datreeio CRDs-catalog | same |
-| helm in CI | `v3.22.2` (renders every HelmRelease) | same |
+| helm in CI | `v3.22.2` (renders every HelmRelease, with PyYAML `6.0.3`) | same |
 | actionlint, gitleaks in CI | `1.7.12`, `8.30.1` | same |
 | promtool in CI | Prometheus `3.17.0` (checks and unit-tests the alert rules) | same |
 | Tool downloads | each checked against a SHA-256 in the workflow `env:` | same |

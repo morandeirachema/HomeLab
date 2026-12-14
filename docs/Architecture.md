@@ -17,7 +17,7 @@ Each node has a 500 GB disk.
 | Use | Size | Notes |
 |---|---|---|
 | Proxmox root, swap and free space | about 120 GB | Installer defaults for a 500 GB disk (root up to 96 GB) |
-| k3s VM disk | 150 GB | Thin-provisioned on local-lvm or local-zfs |
+| k3s VM disk | 150 GB | Thin-provisioned on `local-lvm`, the installer's default (ext4 and LVM-thin). ZFS isn't needed: [Proxmox HA](#proxmox-ha-why-it-is-off) |
 | Debian template (9001–9003) | a few GB | Its disk is copied by each full clone |
 | Free | about 230 GB | Room for the lab guests (`labgw` 2 GB on pve01; DevOps VMs 20 GB on pve02, 20 + 40 GB on pve03; Kali when imported), the Wallix VMs on pve03 (100 + 60 GB) and snapshots |
 
@@ -37,48 +37,9 @@ Inside a k3s VM, local-path doesn't enforce PVC sizes and places each volume on 
 
 ## Logical view
 
-```mermaid
-flowchart TB
-  subgraph pve["Proxmox cluster · quorum of 3"]
-    direction LR
-    p1["pve01 (N100)<br/>k3s-1 VM"]
-    p2["pve02 (N100)<br/>k3s-2 VM"]
-    p3["pve03 (N150)<br/>k3s-3 VM"]
-  end
+![Logical view: three Proxmox nodes each run one k3s VM; the k3s control plane (API VIP 10.10.20.20) holds the infrastructure, monitoring and apps groups, with Traefik on the MetalLB VIP 10.10.20.30 in front of Keycloak, kube-prometheus-stack and Uptime Kuma; Pi-hole on the NAS resolves *.lab.local to Traefik; the Proxmox nodes send syslog and node-exporter metrics to monitoring and the DevOps lab sends syslog to Alloy on 10.10.20.31; the Mac mini stands apart and sends archives of the notes to the NAS backup share](img/logical-view.svg)
 
-  subgraph k3s["k3s HA control plane on k3s-1..3 · API VIP 10.10.20.20 (keepalived)"]
-    subgraph infra["infrastructure"]
-      cm["cert-manager<br/>lab CA"]
-      mlb["MetalLB"]
-      cnpg["CloudNativePG"]
-      kop["Keycloak operator"]
-    end
-    subgraph monitoring["monitoring"]
-      kps["kube-prometheus-stack"]
-      logs["Loki · Alloy"]
-      probes["Proxmox exporter · blackbox exporter"]
-      kuma["Uptime Kuma"]
-    end
-    subgraph apps["apps"]
-      kc["Keycloak · 2 replicas<br/>Postgres"]
-      pam["PAM v2<br/>Postgres"]
-    end
-    traefik["Traefik · MetalLB VIP 10.10.20.30"]
-  end
-
-  subgraph labs["labs · on demand · behind labgw"]
-    devops["DevOps lab<br/>practice k3s · Forgejo"]
-    cyber["Cyber range · isolated<br/>Kali · targets"]
-  end
-
-  traefik --> kc & kps & kuma
-  pihole["Pi-hole (NAS)"] -. "*.lab.local" .-> traefik
-  pve -. "syslog · node-exporter" .-> monitoring
-  devops -. "syslog to Alloy 10.10.20.31" .-> logs
-  mac["Mac mini 10.10.30.50 · lab control node<br/>Ollama on 127.0.0.1:11434<br/>second brain: notes in ~/Notes"]
-  nasb[("NAS backup share")]
-  mac -. "archives of the notes" .-> nasb
-```
+<sub>Logos are trademarks of their owners; icons from [Simple Icons](https://simpleicons.org).</sub>
 
 The Mac mini stands apart from the cluster: nothing in k3s depends on it and it depends on nothing in k3s. It runs the tools that build the lab (`make`, OpenTofu, Ansible, the console UI) and the second brain ([Mac mini and second brain](Mac-mini-and-second-brain.md)).
 
@@ -109,6 +70,15 @@ flowchart LR
   router --- v10 & v20 & v30 & v40
   router --- nas
   labgw --- labs
+
+  classDef cPve fill:#FDE3C8,stroke:#E57000,color:#1F2328
+  classDef cK8s fill:#D6E4FF,stroke:#326CE5,color:#1F2328
+  classDef cLab fill:#D9F2E0,stroke:#2DA44E,color:#1F2328
+  classDef cExt fill:#EAEEF2,stroke:#57606A,color:#1F2328
+  class pve cPve
+  class vms,api,ing cK8s
+  class labgw,lab cLab
+  class router,mac,wallix,nas cExt
 ```
 
 | VLAN | Subnet | Use | Notes |
@@ -129,7 +99,39 @@ The switch or router must trunk VLANs 10, 20, 30, 40, 120 and 130 to the nodes (
 - **OpenTofu for VMs, Ansible for hosts.** OpenTofu owns the VM lifecycle. Ansible owns the in-OS configuration, including the k3s install.
 - **Local-path storage, no Ceph.** Ceph needs faster networking and more RAM than these nodes have. The trade-off is that PVCs stay on one node, so a node loss loses its local data unless the app replicates it (Postgres does, through CloudNativePG).
 - **Lab CA for TLS.** The `*.lab.local` names aren't public, so cert-manager issues certificates from a lab CA. Clients must trust that CA.
-- **No Proxmox HA.** HA can only restart a VM on another node if its disk is on shared or replicated storage, and every VM here is on node-local storage. It would also be the wrong fix for k3s: its three servers are already spread one per node, and moving a server onto a node that runs another would put two etcd members on one machine. The control plane survives one node failure on its own. The Wallix VMs are trials started by hand.
+- **No Proxmox HA.** The cluster gives one management plane and quorum, not failover: k3s is already redundant across the three nodes, and this hardware can't give HA what it needs. The reasoning, what a node failure does, and what would change the decision: [below](#proxmox-ha-why-it-is-off).
 - **Pi-hole on the NAS.** It's the lab DNS and ad blocker. It's a single point of failure for DNS, so keep a fallback DNS server in DHCP.
 - **Labs behind their own gateway.** The practice labs sit on SDN vnets (VLANs 120 and 130) behind `labgw`, off the platform's VLANs, so a lab guest can't reach the platform and the cyber range reaches nothing ([Labs](Labs.md)).
 - **The second brain's notes stay off GitHub.** This repository is public and holds only the engine (`brain/`). The notes are a separate git repository on the Mac mini with no remote; the NAS backup is their only copy off that Mac.
+
+## Proxmox HA: why it is off
+
+Proxmox HA (`ha-manager`) restarts a guest on another node when its node dies. It is off for every guest here, on purpose.
+
+| HA needs | This lab has |
+|---|---|
+| The guest's disk on another node: shared storage, or ZFS replication | Node-local LVM-thin. The NAS as shared storage would put all three etcd members on one consumer NAS, over the same 1 GbE link. Ceph is out (above). ZFS replication is asynchronous: the copy is 1 to 15 minutes old |
+| Fencing that doesn't misfire: redundant cluster links | One NIC per node (`vmbr0` carries everything), one switch, no UPS. With HA on, a node that runs an HA guest resets itself after about a minute without quorum. A switch reboot would hard-reset all three nodes, and the three k3s servers with them. With HA off, the guests keep running and rejoin when the switch is back |
+| Spare capacity on the surviving nodes | 16 GB per node. A second 6 GB k3s VM would take the whole lab budget, and its 150 GB replica a third of the disk |
+| A guest that isn't redundant by itself | k3s is: three servers, and keepalived moves the API address in seconds. HA takes two minutes or more to fence and restart |
+
+Guest by guest:
+
+| Guest | Without HA, when its node dies | Would HA help? |
+|---|---|---|
+| `k3s-1..3` | The other two keep etcd quorum and the API | No. The design is one server per node, and with a node down there is no free node to move to. A server restarted from a replica comes back with an older disk; etcd expects a member that lost data to be removed and added again, not restarted |
+| `labgw` (pve01) | The labs lose DHCP, DNS and their route until pve01 returns | Technically yes (2 GB, almost no state), but it would arm the reset on the node that also runs a k3s server, for a practice network. It is rebuilt from code instead |
+| DevOps lab, cyber range | Stopped until the node returns | No: on demand and rebuilt from code |
+| Wallix (deferred) | — | No: a trial, started by hand |
+
+What a node failure does today:
+
+- The Kubernetes API, Keycloak (two replicas) and both Postgres clusters carry on. CloudNativePG promotes the other instance, as long as the two instances sit on different VMs (its default preference; check with `kubectl get pods -A -o wide`).
+- Pods whose local-path volume is on the lost VM stay `Pending` until it returns: Prometheus, Loki, Grafana and Uptime Kuma have one replica each. If that VM held Prometheus, no alert is evaluated and Telegram stays quiet ([Gaps](Gaps-and-open-items.md), open item 22).
+- Losing pve01 also takes `labgw` and the Proxmox exporter's view of the cluster.
+- When the node boots again, its k3s VM and `labgw` start by themselves (`on_boot`), once two nodes are up and the cluster has quorum. Set the BIOS to power on after a power cut ([Remote access](Remote-access.md#4-when-a-node-is-off)).
+- If the node's disk died, its local volumes are gone. HA wouldn't change that; backups would ([Gaps](Gaps-and-open-items.md), open item 17).
+
+What to do instead, in order of value: a UPS (open item 5), the heartbeat from outside the cluster (22), backups (17). If monitoring has to survive a node loss, do it in Kubernetes (a second Prometheus and Alertmanager replica on another VM), not with Proxmox HA. That isn't built.
+
+Revisit HA when all of these are true: a second NIC and switch for the cluster link, a UPS, ZFS on the nodes, and a single-instance guest that can't be made redundant itself (an appliance, for example). Then turn it on for that guest only. Until then, install the nodes with the default LVM-thin layout: ZFS's cache takes memory the labs need, and on ZFS a guest only rolls back to its newest snapshot ([Cyber range](Cyber-range.md)).

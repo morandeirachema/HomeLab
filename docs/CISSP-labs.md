@@ -1,8 +1,8 @@
 # CISSP labs (optional)
 
-CISSP is a knowledge exam with no lab requirement. These eight optional projects, one per domain, use the controls this lab really has: you assess them, test them, find where they fall short, and write that down the way the exam expects you to think. Each project names the exam-outline objectives it exercises. The domains, weights and objective titles are quoted from ISC2's [CISSP exam outline](https://www.isc2.org/certifications/cissp/cissp-certification-exam-outline), effective April 15, 2024. From the former Lab repo's CISSP projects, adapted to this cluster.
+CISSP is a knowledge exam with no lab requirement. These eight optional projects, one per domain, use the controls this lab really has: you assess them, test them, find where they fall short, and write that down the way the exam expects you to think. Each project names the exam-outline objectives it exercises. The domains, weights and objective titles are quoted from ISC2's [CISSP exam outline](https://www.isc2.org/certifications/cissp/cissp-certification-exam-outline), effective April 15, 2024.
 
-Write each deliverable as a short Markdown file under `study/cissp/` in this repo. They describe this lab, so they belong next to it. Git keeps their history, which is itself domain 7's change management. Guests an exercise needs go under `labs.cissp.vms` in `config/labs.yml` (VMIDs 4000–4999), on the segment the exercise names.
+Write each deliverable as a short Markdown file under `study/cissp/` in your notes folder (`~/Notes/02-Projects/`), not in this repository: it is public, and a risk register or an access review of your own lab is a map for an attacker. The notes folder is a git repository too, so the history is kept, which is itself domain 7's change management. Guests an exercise needs go under `labs.cissp.vms` in `config/labs.yml` (VMIDs 4000–4999), on the segment the exercise names.
 
 | # | Domain (weight) | Project | Lab parts |
 |---|---|---|---|

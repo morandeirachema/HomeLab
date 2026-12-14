@@ -1,6 +1,6 @@
 # Gaps and open items
 
-Status after the December 2026 audit and fix pass. **Fixed** means the repo now handles it. **Open** means it needs your input, a live cluster, or work that isn't built yet.
+Status after the December 2026 audits. **Fixed** means the repo now handles it. **Open** means it needs your input, a live cluster, or work that isn't built yet. The open items keep their numbers, because other pages refer to them. The second brain has its own list: [brain gaps](../brain/_brain/docs/gaps.md).
 
 ## Fixed in the repo
 
@@ -112,6 +112,27 @@ The separate Lab repository is folded in. What came over, and what changed on th
 | CI had no checks for the brain | The `brain` workflow: tests on Python 3.12, 3.x and Apple's `python3`, shellcheck, and a smoke test of `link-vault.sh` |
 | Docs audit: the README created the OpenTofu token by hand (`pveum`, a token with no ACL) while the bootstrap guide used Ansible; the CI docs described one workflow and half of Dependabot; the settings page gave the Mac mini's address as Ollama's bind address, had the SOPS rules the wrong way round and missed VLANs 120 and 130; diagrams showed no labs, no host syslog and no second brain; links and comments pointed at the deleted Lab repository | Corrected; diagrams redrawn where they were incomplete, and one added for where the second brain's parts live |
 
+### Docs audit and more gaps (December 2026, fifth pass)
+
+Every Markdown file was read against the code it describes.
+
+| Item | Change |
+|---|---|
+| The alerts table still had `ProxmoxExporterDown` as a warning after 10 minutes, and missed `ProxmoxHostDown`, `TLSCertificateExpiringSoon` and `EndpointProbeFailing`; the blackbox exporter wasn't listed as a component | [Applications](Applications.md) matches `alert-rules.yaml` and lists the exporter |
+| Nothing said who creates the Proxmox exporter's user and token (`monitoring@pve!exporter`); no role does | Documented as a manual step ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.8) and listed as open item 20 |
+| The infrastructure page described `site.yml` as two roles, and said `proxmox_base` adds a backup server | It lists the three plays, `proxmox_access`, `debian_autoupdates`, the lab roles and playbooks; the backup-server line is gone (the role only carries a comment) |
+| The GitOps layout left out `host-certificates.yaml`, the `collector` MetalLB pool, Alloy's syslog Service and the blackbox exporter | Added |
+| The PAM v2 folder README created its secret with `kubectl` and said to move to SOPS "once the age key is set up" | It uses `secrets.sops.yaml` like every other app, and says the database password only exists after the database's first start |
+| The DevOps lab page gave the practice k3s as `v1.36.5+k3s1` (it is the platform's `v1.36.7+k3s1`), wrote `devdevk3s1`, said two VMs (three) and pointed the console UI at `k3s1:6443` | Corrected |
+| The bootstrap guide's step 1 jumped from "step 3" to "step 8 below"; it reserved no address for the log collector (.31) and never ran `macos.sh` | Renumbered; .31, the lab gateway (.10) and the Mac mini (.50) are listed; `macos.sh` is in step 9 |
+| The lab gateway forwards DNS to the router (`uplink.dns: 10.10.30.1`), so lab guests can't resolve `lab.local` names; no page said so | Documented in [Labs](Labs.md) and added to open item 4 |
+| The settings page listed four of the Brewfile's packages and half of `.gitignore` | Complete, with the credentials Ansible writes under `~/.config/proxmox-cluster/` and the labs' versions |
+| The CISSP projects told you to commit risk registers and access reviews of this lab to this repository, which is now public | They go in the notes folder (`~/Notes`), which is never pushed |
+| Three pages covered subscriptions and the TV (`Not-managed-as-code.md`, `subscriptions.md`, `tv-youtube-ads.md`) | One page: [Not managed as code](Not-managed-as-code.md) |
+| Comments pointed at things that don't exist: `make tools`, `ansible/roles/k3s/`, `k3s_version`; the Keycloak kustomization had no commented `secrets.sops.yaml` line like the other two | Corrected (comments only; no behaviour changed) |
+| "No Proxmox HA" was two sentences, and one argument was weak (two etcd members on one node is no worse than a missing member) | [Architecture](Architecture.md#proxmox-ha-why-it-is-off) has the full reasoning: storage, fencing with one NIC and one switch, capacity, stale etcd replicas; what a node failure does today; and when to revisit |
+| The two headline diagrams were plain Mermaid | Drawn as SVG with the services' logos (`docs/img/`); the other diagrams share one colour scheme |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -123,9 +144,9 @@ The separate Lab repository is folded in. What came over, and what changed on th
 
 Needs you:
 1. **Hardware facts:** the NIC name on each node (`host_vars/<node>.yml`).
-2. **Age key:** generate it, put the public key in `.sops.yaml`, create the `sops-age` secret in `flux-system`.
+2. **Age key:** generate it, put the public key in `.sops.yaml`, create the `sops-age` secret in `flux-system`. Keep a copy of the private key outside the lab: without it no encrypted file can be read again.
 3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `ansible/group_vars/proxmox/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. The Keycloak client secrets go in the Keycloak file and again in `grafana-oauth` and the Proxmox file.
-4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars`.
+4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars` and `uplink.dns` in `config/labs.yml` (until then the lab gateway forwards to the router, and lab guests can't resolve `lab.local`).
 5. **UPS:** losing two Proxmox nodes loses quorum.
 6. **Telegram bot:** create the bot and put its token and chat ID in the monitoring secrets. See [Applications: Alerts](Applications.md#alerts).
 7. **Second brain backup:** the NAS share isn't set up (`backup.destination` is empty), and the notes are in no git remote, so they exist only on the Mac mini's disk. Follow the brain's [backup guide](../brain/_brain/docs/backup.md), steps 0 to 4, then an offsite copy (step 6).
@@ -145,3 +166,12 @@ Not built:
 17. **Backups of the cluster:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data. (The second brain has its own backup, item 7.)
 18. **OpenTofu state is local** and git-ignored: it holds secrets, and this repository is public. A remote backend is needed before a second person or machine applies (both stacks: `tofu/` and `tofu/labs/`).
 19. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
+
+Found in the fifth pass:
+
+20. **Proxmox exporter identity** (needs you, then code): the user `monitoring@pve` and its token `exporter` with PVEAuditor on `/` are created by hand ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.8). `proxmox_access` could create them the way it creates the OpenTofu token.
+21. **No metrics from the Mac mini or the NAS** (not built): Prometheus scrapes the cluster and the Proxmox hosts only. The second brain's own health is `./brain status`, on the Mac.
+22. **No heartbeat from outside the cluster** (not built): `Watchdog` is routed to nothing, and Prometheus, Alertmanager and Uptime Kuma all run in k3s. If the cluster, the VM that holds Prometheus's volume, or the internet link is down, Telegram just stays quiet. Send `Watchdog` to a dead man's switch outside the lab, or run one check from the NAS or the Mac mini.
+23. **Pins nobody watches** (not built): Dependabot covers the Actions, the OpenTofu provider, the console UI and the Pi-hole image. Helm charts, container images in `gitops/`, the Keycloak operator, k3s, the CI tools, the Ansible collection and the DevOps lab's pins (Forgejo, runner, image digests, kubectl) are checked by hand ([Versions](Versions.md)).
+24. **DevOps lab** (not built): no backup of the forge's repositories, no alert rules in its Prometheus, and its pods' logs stay on the nodes ([DevOps lab](DevOps-lab.md#not-yet)).
+25. **A node failure can take monitoring with it** (accepted for now): Prometheus, Loki, Grafana and Uptime Kuma have one replica on node-local storage. Proxmox HA is not the fix ([Architecture](Architecture.md#proxmox-ha-why-it-is-off)); item 22 is the first step.

@@ -1,18 +1,22 @@
 # Infrastructure: OpenTofu and Ansible
 
+This page covers the platform: the k3s VMs and the hosts under them. The labs have their own OpenTofu stack (`tofu/labs/`, built from `config/labs.yml`) and their own playbooks; they are described in [Labs](Labs.md).
+
 ## OpenTofu (`tofu/`)
 
 | File | Purpose |
 |---|---|
 | `versions.tf` | Required versions and the `bpg/proxmox` provider (`~> 0.110`) |
 | `variables.tf` | API endpoint and token, datastore, one template VMID per node (`template_vmids`), VM DNS servers, the k3s node map, the Wallix map (empty) |
-| `main.tf` | `proxmox_virtual_environment_vm.k3s` (full clone of the template on the same node, 2 vCPU, 6 GB, 150 GB disk, VLAN 20) |
+| `main.tf` | `proxmox_virtual_environment_vm.k3s` (full clone of the template on the same node, 2 vCPU, 6 GB, 150 GB disk, VLAN 20, user `debian`), and the `wallix` resource, which creates nothing while its map is empty |
 | `outputs.tf` | k3s IPs and Wallix VMIDs |
 | `terraform.tfvars.example` | Copy to `terraform.tfvars` (git-ignored) |
 | `tests/k3s.tftest.hcl` | `tofu test`: plan-only checks with a mocked provider (no Proxmox needed) |
+| `labs/` | The labs' stack, with its own state and lock file ([Labs](Labs.md)) |
 
 Notes:
 - State is local and git-ignored. A remote backend is a gap (see [Gaps](Gaps-and-open-items.md)).
+- The API token comes from Ansible (`proxmox_access`, below), not from `pveum` by hand.
 - `pve_insecure` defaults to `false`: give each node a lab-CA certificate first (see [Bootstrap and deploy](Bootstrap-and-deploy.md)). Set it to `true` only until then.
 - Each node needs its own template (VMIDs are unique across the cluster, and a local disk can't be cloned to another node). A plan fails with a clear message if a node has no entry in `template_vmids`.
 - The Wallix block in `variables.tf` is commented out. It's deferred, see [Deferred: Wallix](Deferred-Wallix.md).
@@ -33,24 +37,46 @@ tofu apply
 
 | File | Purpose |
 |---|---|
-| `inventory.yml` | Groups `proxmox` (pve01–03) and `k3s_servers` (k3s-1–3), with the API VIP |
-| `ansible.cfg` | Inventory, and the `community.sops` vars plugin that decrypts `*.sops.yaml` in group_vars and host_vars |
+| `inventory.yml` | Groups `proxmox` (pve01–03) and `k3s_servers` (k3s-1–3), with the API VIP; for the labs, `lab_gateway` (`labgw`) and `devops` (`devk3s1`, `devk3s2`, `forge`), which OpenTofu reads too |
+| `ansible.cfg` | Inventory, the roles path, and the `community.sops` vars plugin that decrypts `*.sops.yaml` in group_vars and host_vars |
 | `requirements.yml` | The `community.sops` collection (install with `ansible-galaxy collection install -r requirements.yml`) |
-| `site.yml` | Runs `proxmox_base` on the Proxmox hosts, then `keepalived` and `k3s_server` one host at a time |
-| `group_vars/proxmox/main.yml` | Gateway, and `lan_nic: CHANGE_ME` (must be set per host) |
+| `site.yml` | Three plays: `proxmox_base` on every Proxmox host; `proxmox_access` on the first one (its objects are cluster-wide); then `debian_autoupdates`, `keepalived` and `k3s_server` on the k3s servers, one host at a time |
+| `playbooks/` | The labs and their tools: `lab-gateway.yml`, `devops.yml`, `log-forward.yml`, `remote-access.yml`, `control-node.yml`, each behind a `make` target ([Labs](Labs.md), [Remote access](Remote-access.md)) |
+| `group_vars/proxmox/main.yml` | Gateway, `lan_nic: CHANGE_ME` (must be set per host), and `lab_tls_dir` (where the host certificates are fetched to) |
+| `group_vars/proxmox/secrets.sops.yaml` | `pve_oidc_client_secret` for the Keycloak realm, SOPS-encrypted (you create it from the `.example`; the realm is skipped until it exists) |
+| `group_vars/all/labs.yml` | Loads `config/labs.yml` as `lab` in every play, and derives the routed lab nets |
 | `group_vars/k3s_servers/main.yml` | Plain settings (`k3s_nic`) |
 | `group_vars/k3s_servers/secrets.sops.yaml` | The k3s token and keepalived password, SOPS-encrypted (you create it from `secrets.sops.yaml.example`) |
-| `host_vars/` | Per-host values, such as the NIC name |
-| `roles/proxmox_base` | Proxmox no-subscription repo, base packages, VLAN-aware bridge `vmbr0`, PBS note |
+| `host_vars/` | Per-host values, such as the NIC name (`pve01.yml.example` is the template) |
+| `roles/proxmox_base` | Proxmox no-subscription repo, base packages (node-exporter included), VLAN-aware bridge `vmbr0`, the lab CA and the node's certificate |
+| `roles/proxmox_access` | The OpenTofu user, role and API token; the Keycloak sign-in realm and its groups |
+| `roles/debian_autoupdates` | Unattended security updates on the k3s VMs (and, from the lab playbooks, on `labgw` and the DevOps VMs) |
 | `roles/keepalived` | Holds the API VIP; VRRP firewall applied at boot by `vrrp-firewall.service` |
 | `roles/k3s_server` | Installs k3s with `--cluster-init` on the first server, then joins the others |
+| `roles/lab_gateway`, `devops_k3s`, `forgejo`, `log_forward`, `tailscale`, `control_node` | The labs' roles, used by `playbooks/` ([Labs](Labs.md), [DevOps lab](DevOps-lab.md), [Remote access](Remote-access.md)) |
 
 ### `proxmox_base`
 
 - Asserts that `lan_nic` and `lan_gateway` are set, so it can't overwrite networking with placeholders.
 - Removes the PVE and Ceph enterprise repositories, which return 401 without a subscription.
 - Writes `/etc/network/interfaces` with `vmbr0` as VLAN-aware (VLANs 2–4094), keeping `source /etc/network/interfaces.d/*` for Proxmox SDN. Reloads with `ifreload -a`.
-- Adds the Proxmox backup server with `pvesm add pbs`, which is a manual step (documented in the task).
+- Installs `vlan`, `ifupdown2`, `chrony` and `prometheus-node-exporter` (Prometheus scrapes the hosts on port 9100).
+- Trusts the lab CA and installs the node's certificate (`pvenode cert set`), once the files are in `ansible/lab-tls/` ([Bootstrap and deploy](Bootstrap-and-deploy.md#8-host-certificates)). Until then those tasks are skipped.
+- It doesn't add backup storage. A comment in the tasks shows the `pvesm add pbs` command for when a Proxmox Backup Server exists ([Gaps](Gaps-and-open-items.md)).
+
+### `proxmox_access`
+
+- Runs on one node: users, roles, tokens, realms and ACLs live in `/etc/pve`, which the cluster shares.
+- Creates the role `TofuProvisioner` (privileges in the role's defaults), the user `tofu@pve` and the token `tofu@pve!tofu` with privilege separation, and grants the role on `/` to both. A privsep token can only do what its own ACL and its user's both allow.
+- Writes the token secret, which Proxmox shows once, to `~/.config/proxmox-cluster/tofu-api-token` (mode 0600) on the machine running Ansible.
+- With `pve_oidc_client_secret` set: adds the OpenID realm `keycloak` and the groups `lab-admins-keycloak` (Administrator) and `lab-viewers-keycloak` (PVEAuditor) on `/` ([Keycloak lab](Keycloak-lab.md)).
+- It doesn't create the Proxmox exporter's user and token: that is still by hand ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.8).
+
+### `debian_autoupdates`
+
+- Installs `unattended-upgrades` and turns on the daily check. Which origins are upgraded stays the package default.
+- Keeps managed config files on upgrade (`--force-confold`), so a package such as keepalived isn't held back.
+- k3s isn't an apt package, so it only changes through `k3s_server_version`. Kernel updates wait for a reboot you choose.
 
 ### `keepalived`
 
@@ -63,16 +89,16 @@ tofu apply
 
 - Asserts that the token isn't `CHANGE_ME` and is at least 32 characters.
 - Downloads the pinned k3s binary with `get_url` and checks its SHA-256. No install script runs; the role writes its own systemd unit.
-- Flags: `--cluster-init` (first server), `--tls-san` (the API VIP), `--disable servicelb` (MetalLB replaces it), `--flannel-iface {{ k3s_nic }}`, `--etcd-expose-metrics` (etcd metrics on the node IP, port 2381, for Prometheus).
+- Flags: `--cluster-init` (first server), `--token-file`, `--tls-san` (the API VIP), `--disable servicelb` (MetalLB replaces it), `--flannel-iface {{ k3s_nic }}`, `--secrets-encryption`, `--etcd-expose-metrics` (etcd metrics on the node IP, port 2381, for Prometheus), `--write-kubeconfig-mode 0600`.
 - Local-path storage stays on. Don't add `--disable local-storage`, because the apps need it.
-- The version is set in `roles/k3s_server/defaults/main.yml`.
+- The version is set in `roles/k3s_server/defaults/main.yml`. Changing it restarts each server on the new binary, one at a time; a server that reports another version than the pin is restarted too.
 
 Commands:
 
 ```bash
 cd ansible
 ansible-galaxy collection install -r requirements.yml
-ansible-lint site.yml
+ansible-lint --profile production site.yml playbooks/*.yml
 ansible-playbook site.yml --check   # dry run, where the role supports it
 ansible-playbook site.yml
 ```

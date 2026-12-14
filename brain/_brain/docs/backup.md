@@ -172,7 +172,7 @@ If you encrypted on the Mac in step 3 the archives are encrypted twice here. Tha
 
 ### Step 7: Time Machine as an extra layer
 
-Worth having for the rest of the Mac (the Ollama models, your settings, this repo's working state). Not to be relied on alone: it has a record of stopping quietly, especially to network shares.
+Worth having for the rest of the Mac (the Ollama models, your settings, the HomeLab checkout). Not to be relied on alone: it has a record of stopping quietly, especially to network shares.
 
 1. A **separate** shared folder, for example `timemachine`, no recycle bin, no folder encryption, with its own user and a quota of two to three times the Mac's used space.
 2. Control Panel → File Services → Advanced → **Enable Bonjour Time Machine broadcast via SMB**, pointing at that folder.

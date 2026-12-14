@@ -1,6 +1,6 @@
 # PAMv2 via its own Helm chart (deploy/helm/pamv2 at tag v0.1.1).
-# Secrets are NOT in this file. Create the pam-secrets Secret in the pamv2
-# namespace before the first reconcile (see the README in this folder).
+# Secrets are NOT in this file. The pam-secrets Secret comes from secrets.sops.yaml,
+# SOPS-encrypted from secrets.example.yaml (see the README in this folder).
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

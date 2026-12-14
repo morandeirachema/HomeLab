@@ -23,7 +23,7 @@ cd HomeLab && make brain-vault      # creates ~/Notes, links the engine in, git 
 cd ~/Notes
 ```
 
-`make brain-vault` links `brain`, `_brain/`, `AGENTS.md`, `CLAUDE.md`, `.claude/commands/` and `.agents/` from HomeLab's `brain/` folder, so a `git pull` in HomeLab updates the engine. It copies `Templates/`, `.obsidian/`, `Home.md` and `.gitignore` once; after that they are the notes folder's own. Run it again at any time: it never overwrites a note. Another place: `make brain-vault NOTES=~/somewhere`.
+`make brain-vault` links `brain`, `_brain/`, `AGENTS.md`, `CLAUDE.md`, `.claude/commands/` and `.agents/` from HomeLab's `brain/` folder, so a `git pull` in HomeLab updates the engine. It copies `Templates/`, `.obsidian/`, `Home.md`, `.gitignore` and a first note (`05-Notes/How this second brain works.md`) once; after that they are the notes folder's own, and a later change to them in HomeLab does not reach an existing folder. Run it again at any time: it never overwrites a note, and it refuses a folder inside the HomeLab checkout. Run it again if the checkout moves, because the links hold its path. Another place: `make brain-vault NOTES=~/somewhere`.
 
 The folder name matters: backup archives are named after it (`Notes-YYYYMMDD-HHMMSS.tar.gz`), and every path in these docs assumes `~/Notes`. If you choose another place, change the paths in the shell shortcuts (step 4) to match.
 
@@ -119,7 +119,7 @@ tail -f .brain/brain.log     # watch one pass; Ctrl C to leave
 
 The service runs on Apple's `/usr/bin/python3`, whatever Python your terminal uses, because macOS ties privacy permissions to the binary's path. On the first passes macOS may ask whether `python3` may use the network volume or devices on the local network: allow both, or backups to the NAS fail.
 
-What it then does, and when: [architecture, one pass of the loop](architecture.md#one-pass-of-the-loop). After any change to `brain.config.json` or `config.json`, run `./brain service install` again: the service reads the file only at start.
+What it then does, and when: [architecture, one pass of the loop](architecture.md#one-pass-of-the-loop). After any change to `brain.config.json` or `config.json`, run `./brain service install` again: the service reads the file only at start. The same after a `git pull` in HomeLab that changes the engine: the running loop keeps the code it started with.
 
 ## 8. The agents
 
@@ -156,9 +156,9 @@ Update the last column when you finish a step; `./brain status` and `./brain doc
 
 1. Clone HomeLab, then restore the notes folder from the newest archive ([backup](backup.md#a-new-mac-with-nothing-but-the-nas)); if archives are encrypted you need the passphrase from your password manager, then `./brain backup --set-passphrase` to put it in the new keychain.
 2. `make brain-vault` in HomeLab links the engine into the restored folder; then steps 2 to 4. The search index is not in the archive; `./brain index` builds it.
-3. Steps 5 to 9. `.claude/settings.json` is not in the repo either; write it again.
+3. Steps 5 to 9. `.claude/settings.json` is the notes folder's own file, so it comes back with the archive: check that the deny rules are still in it. `brain.config.json` comes back too.
 4. Run the service on one Mac only. Two loops on two Macs both triage and both write digests; sync copes, but expect conflict copies (inferred).
 
 ## Taking it out again
 
-`./brain service uninstall` removes the only thing installed outside the vault besides the staging folder (`~/Library/Application Support/ObsidianIA/backups`, which holds archives: keep it until you have a copy elsewhere). `ollama rm <model>` frees the models' disk space. The vault itself is plain Markdown and needs nothing to open.
+`./brain service uninstall` removes the launchd agent. What else sits outside the vault: the staging folder (`~/Library/Application Support/ObsidianIA/backups`, which holds archives: keep it until you have a copy elsewhere), the backup passphrase in the login keychain if you set one (item `obsidiania-backup`), the shell shortcuts from step 4, and the HomeLab checkout the links point into. `ollama rm <model>` frees the models' disk space. The vault itself is plain Markdown and needs nothing to open.
