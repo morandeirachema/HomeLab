@@ -16,6 +16,7 @@ The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane,
 | [Infrastructure (OpenTofu and Ansible)](Infrastructure-tofu-ansible.md) | VMs, host configuration, the k3s install |
 | [Kubernetes and GitOps](Kubernetes-and-GitOps.md) | Flux layout, infrastructure services, TLS, ingress |
 | [Applications](Applications.md) | Monitoring, Keycloak, PAM v2 |
+| [Keycloak lab](Keycloak-lab.md) | Keycloak setup for Grafana and Proxmox sign-in, and hands-on exercises |
 | [DNS (Pi-hole)](DNS-Pi-hole.md) | Records, the NAS setup, the network rules |
 | [Mac mini and second brain](Mac-mini-and-second-brain.md) | Ollama and Qwen, the Obsidian vault, Claude and Antigravity |
 | [Secrets](Secrets.md) | What's secret, where it lives, how it's created |

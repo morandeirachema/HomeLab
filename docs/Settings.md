@@ -45,7 +45,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | k3s VM login | user `debian`, SSH key from `ssh_public_key` | `tofu/main.tf` |
 | Wallix VMs | VMIDs 301–302, VLAN 40 (commented out, deferred) | `tofu/variables.tf` |
 | Proxmox API | `pve_endpoint` `https://10.10.10.11:8006/`, `pve_insecure = false` (needs the lab CA on the nodes) | `tofu/terraform.tfvars` (git-ignored), `tofu/variables.tf` |
-| Proxmox token | `tofu@pve!tofu` (dedicated user, `--privsep 1`) | `tofu/terraform.tfvars` |
+| Proxmox token | `tofu@pve!tofu` (`--privsep 1`; role `TofuProvisioner` on `/` for the user and the token), created by Ansible | `ansible/roles/proxmox_access/defaults/main.yml`, `tofu/terraform.tfvars` |
 
 ## Hosts configuration (Ansible)
 
@@ -116,17 +116,22 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Loki | 168 h (7 days) | 30 GB PVC, filesystem | `loki.yaml` |
 | Uptime Kuma | — | 2 GB PVC | `uptime-kuma.yaml` |
 | Scraping | every ServiceMonitor, PodMonitor, Probe and rule in the cluster (`*SelectorNilUsesHelmValues: false`) | — | `kube-prometheus-stack.yaml` |
-| Proxmox exporter user | `monitoring@pve`, token name `exporter` (inside the `pve-exporter-credentials` secret) | — | `secrets.example.yaml` (template) |
+| Proxmox exporter user | `monitoring@pve`, token name `exporter` (inside the `pve-exporter-credentials` secret); trusts the lab CA through `REQUESTS_CA_BUNDLE` | — | `secrets.example.yaml` (template), `pve-exporter.yaml` |
+| Blackbox exporter | chart `prometheus-blackbox-exporter` 12.1.1 (v0.30.0); module `https_lab_ca`; probes pve01–03:8006, Pi-hole, Keycloak, Grafana every 5 minutes | — | `gitops/monitoring/blackbox-exporter.yaml` |
+| Host certificates | `pve01–03`, `pihole` in `cert-manager`; 1 year, reissued 30 days before expiry, RSA 2048 | — | `gitops/infrastructure/configs/host-certificates.yaml` |
 
 ## Identity (Keycloak)
 
 | Setting | Value | Set in |
 |---|---|---|
 | Hostname | `keycloak.lab.local` | `keycloak.yaml` |
-| Realm | `lab` (brute-force protection on, SSL external) | `realm-lab.yaml` |
-| Client `grafana` | redirect `https://grafana.lab.local/login/generic_oauth` | `realm-lab.yaml` |
-| Client `proxmox` | redirect `https://10.10.10.11:8006/*` | `realm-lab.yaml` |
-| Grafana OIDC | auth/token/userinfo under `keycloak.lab.local/realms/lab` | `kube-prometheus-stack.yaml` |
+| Resources | 2 instances, 200m CPU and 1 GiB requested, 1.5 GiB limit each; `metrics-enabled` | `keycloak.yaml` |
+| Realm | `lab` (brute-force protection on, SSL external, passwords of 12+ characters) | `realm-lab.yaml` |
+| Groups | `lab-admins`, `lab-viewers`; `groups` claim without path in ID token, access token and userinfo | `realm-lab.yaml` |
+| Client `grafana` | redirect `https://grafana.lab.local/login/generic_oauth`, PKCE S256, secret from `keycloak-client-secrets` | `realm-lab.yaml` |
+| Client `proxmox` | redirects `https://pve01–03.lab.local:8006`, secret from `keycloak-client-secrets` | `realm-lab.yaml` |
+| Grafana OIDC | auth/token/userinfo under `keycloak.lab.local/realms/lab`; `root_url` `https://grafana.lab.local/`; `lab-admins` → Admin, `lab-viewers` → Viewer, strict | `kube-prometheus-stack.yaml` |
+| Proxmox realm | `keycloak` (OpenID, username from `preferred_username`, users and groups auto-created, groups overwritten at sign-in); `lab-admins-keycloak` → Administrator, `lab-viewers-keycloak` → PVEAuditor | `ansible/roles/proxmox_access/defaults/main.yml` |
 | Grafana client secret | secret `grafana-oauth`, key `client-secret` | `kube-prometheus-stack.yaml` (env var) |
 
 ## PAMv2

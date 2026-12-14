@@ -15,7 +15,9 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 | `keycloak-initial-admin` (first Keycloak admin) | you | `gitops/apps/keycloak/secrets.sops.yaml` (encrypted) | Keycloak operator |
 | `keycloak-db-app`, `pamv2-pg-app` | CloudNativePG | cluster only (generated) | Keycloak, PAMv2 |
 | `keycloak-tls`, `grafana-tls`, `uptime-kuma-tls`, `lab-ca-secret` | cert-manager | cluster only (generated) | ingress, Keycloak, Traefik (lab CA for the Keycloak backend), Grafana (lab CA) |
-| Keycloak client secrets | Keycloak | copied into the SOPS files above | Grafana, Proxmox |
+| `keycloak-client-secrets` (OIDC client secrets `grafana`, `proxmox`) | you (`openssl rand -hex 32`) | `gitops/apps/keycloak/secrets.sops.yaml`; the same values in `grafana-oauth` and `ansible/group_vars/proxmox/secrets.sops.yaml` (`pve_oidc_client_secret`) | Keycloak (realm import), Grafana, Proxmox |
+| OpenTofu API token `tofu@pve!tofu` | Ansible `proxmox_access` (Proxmox shows it once) | `~/.config/proxmox-cluster/tofu-api-token` (0600), then `tofu/terraform.tfvars` | OpenTofu |
+| Host certificates (`pve01–03-tls`, `pihole-tls`) | cert-manager | cluster; copies in `ansible/lab-tls/` (git-ignored) and on the hosts | pveproxy, Pi-hole |
 | `PIHOLE_PASSWORD` | you | NAS project `.env` | Pi-hole |
 
 ## Setup, once
