@@ -8,10 +8,10 @@
 # Safe to run again: it never overwrites a note or a file you changed.
 set -euo pipefail
 
-kit="$(cd "$(dirname "$0")" && pwd)"
+kit="$(cd "$(dirname "$0")" && pwd -P)"
 vault="${1:?usage: link-vault.sh <notes folder>}"
 mkdir -p "$vault"
-vault="$(cd "$vault" && pwd)"
+vault="$(cd "$vault" && pwd -P)" # the real path: a symlink into the checkout must not pass the check below
 repo="$(dirname "$kit")"
 
 case "$vault/" in
