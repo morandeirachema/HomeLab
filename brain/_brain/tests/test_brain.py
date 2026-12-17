@@ -1220,5 +1220,97 @@ class EndToEndFindings(Base):
         self.assertIn("- late 📅 2026-12-01 (OVERDUE since 2026-12-01)\n- later 📅 2026-12-20 (due 2026-12-20, not yet due)\n- undated", material)
 
 
+class PrivateFolder(Base):
+    """The HomeLab audit of 2026-12-17: 99-Private/ reached git, the backup destination in clear text, and
+    doctor's output, which cloud agents read."""
+
+    def git(self, *a):
+        return subprocess.run(["git", "-C", str(TMP), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                              capture_output=True, text=True, check=True).stdout
+
+    def init_git(self):
+        self.git("init", "-q")
+        self.git("config", "user.name", "t")         # do_sync commits with the repository's identity
+        self.git("config", "user.email", "t@t")
+
+    def test_doctor_counts_private_problems_without_naming_them(self):
+        note("05-Notes/Bank.md", "---\ntype: note\n---\n# Bank\nA public note with enough text, links [[Gone]].\n")
+        note("99-Private/Bank.md", "Same name. See [[Dr Alvarez psychiatrist]].\n")
+        note("99-Private/Health (conflict 2026-12-01).md", "the other copy\n")
+        report = brain.doctor()
+        listed = json.dumps({k: v for k, v in report.items() if k != "private"})
+        for private_text in ("99-Private", "Alvarez", "Health"):
+            self.assertNotIn(private_text, listed)
+        self.assertEqual(report["broken_links"], ["05-Notes/Bank.md -> [[Gone]]"])
+        for kind in ("broken links: 1", "duplicate names: 1", "conflict copies: 1"):
+            self.assertIn(kind, report["private"])
+        full = brain.doctor(private=True)
+        self.assertIn("99-Private/Bank.md -> [[Dr Alvarez psychiatrist]]", full["broken_links"])
+        self.assertEqual(full["duplicate_names"], ["05-Notes/Bank.md = 99-Private/Bank.md"])
+        self.assertEqual(full["conflict_copies"], ["99-Private/Health (conflict 2026-12-01).md"])
+        self.assertEqual(full["private"], [])
+
+    def test_doctor_on_the_command_line(self):
+        note("99-Private/Secret plan.md", "links [[Nowhere at all]]\n")
+        code, out, _ = cli("doctor")
+        self.assertNotIn("Secret plan", out)
+        self.assertNotIn("Nowhere", out)
+        self.assertIn("!!  Kinds of problem in 99-Private/", out)
+        self.assertIn("broken links: 1", out)
+        self.assertEqual(code, 0)  # nothing an agent may fix
+        code, out, _ = cli("doctor", "--private")
+        self.assertIn("99-Private/Secret plan.md -> [[Nowhere at all]]", out)
+        self.assertEqual(code, 1)
+
+    def test_sync_never_commits_the_private_folder_or_the_index(self):
+        self.init_git()
+        (TMP / ".gitignore").write_text("*.tmp\n")  # a notes folder's own .gitignore, without the seed's rules
+        note("05-Notes/Fine.md", "normal\n")
+        note("99-Private/.gitkeep", "")
+        note("99-Private/Health.md", "the diagnosis\n")
+        note("99-Private/Keys.md", "pass" + "word: hunter2hunter2\n")  # a private secret is not named either
+        note(".brain/index.sqlite", "chunks of private text")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            brain.do_sync()
+        tracked = self.git("ls-files").splitlines()
+        self.assertIn("05-Notes/Fine.md", tracked)
+        self.assertIn("99-Private/.gitkeep", tracked)
+        self.assertEqual([t for t in tracked if t.startswith((".brain/", "99-Private/")) and t != "99-Private/.gitkeep"], [])
+        printed = out.getvalue() + (TMP / ".brain" / "held.json").read_text()
+        for private_text in ("Health", "Keys", "index.sqlite"):
+            self.assertNotIn(private_text, printed)
+        self.assertIn("3 file(s) in 99-Private/ or .brain/", printed)
+
+    def test_a_private_note_tracked_before_the_rules_is_not_committed_again(self):
+        self.init_git()
+        note("99-Private/Old.md", "first version\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "before the rules")
+        (TMP / ".gitignore").write_text("99-Private/*\n!99-Private/.gitkeep\n.brain/\n")
+        note("99-Private/Old.md", "second version, more private\n")
+        brain.do_sync(quiet=True)
+        self.assertEqual(self.git("show", "HEAD:99-Private/Old.md"), "first version\n")
+        self.assertIn(".gitignore", self.git("show", "--name-only", "--format=", "HEAD"))
+
+    @unittest.skipUnless(shutil.which("openssl"), "needs openssl")
+    def test_an_archive_made_before_encryption_never_reaches_the_destination(self):
+        note("05-Notes/Bread.md", "# Bread\n")
+        note("99-Private/Bank.md", "the cat's birthday\n")
+        brain.do_backup()  # no destination yet: a clear archive waits in staging
+        (clear,) = brain.archives(brain.staging_dir())
+        older = clear.with_name(f"{TMP.name}-20261201-090000.tar.gz")  # a day of its own, so retention would keep it
+        clear.rename(older)
+        brain.sidecar(clear).rename(brain.sidecar(older))
+        nas = STAGE / "nas" / "vault"
+        brain.CFG["backup"].update(destination=str(nas), encrypt=True)
+        os.environ["BRAIN_BACKUP_PASS"] = "correct horse"
+        brain.do_backup()  # nothing changed, but the newest archive is clear, so an encrypted one is made
+        on_nas = [p.name for p in brain.archives(nas)]
+        self.assertEqual(len(on_nas), 1)
+        self.assertTrue(on_nas[0].endswith(".tar.gz.enc"))
+        self.assertTrue(older.exists())  # left in staging for you to delete, never copied
+        self.assertIn("1 unencrypted archive(s)", " ".join(text for _, text in brain.backup_problems()))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -135,7 +135,7 @@ Every Markdown file was read against the code it describes.
 
 ### Code audit (December 2026, sixth pass)
 
-The code was read against itself and its docs, area by area: platform, GitOps, labs, Mac mini and second brain, CI. Every check CI runs that needs no download was run again by hand: `tofu fmt`, shellcheck, yamllint, ansible-lint, the syntax checks, `kubectl kustomize`, and the brain's tests. A link check covered every Markdown file. All passed, so the bugs below are ones that lint and syntax checks can't see. What it found and didn't fix is open items 26 to 59.
+The code was read against itself and its docs, area by area: platform, GitOps, labs, Mac mini and second brain, CI. Every check CI runs that needs no download was run again by hand: `tofu fmt`, shellcheck, yamllint, ansible-lint, the syntax checks, `kubectl kustomize`, and the brain's tests. A link check covered every Markdown file. All passed, so the bugs below are ones that lint and syntax checks can't see. What it found and didn't fix is open items 26 to 59; item 26 was fixed next (below).
 
 | Gap | What changed |
 |---|---|
@@ -143,6 +143,17 @@ The code was read against itself and its docs, area by area: platform, GitOps, l
 | The Brewfile tapped `homebrew/bundle`. That tap is deprecated, so Homebrew refuses it, `brew bundle` exits 1, and `bootstrap.sh` stopped before the Ollama agent, the models and the notes folder | Removed: `brew bundle` is part of Homebrew |
 | `mac-mini/bootstrap.sh` was committed without the executable bit, so `./mac-mini/bootstrap.sh`, as every page writes it, failed with "permission denied" | Mode 755 |
 | The VRRP firewall script listed the peers in an order that changed from run to run (`difference` goes through a set), so Ansible rewrote the script and restarted `vrrp-firewall` on runs that changed nothing | The peers are sorted; the script now renders the same under every hash seed |
+
+### The second brain's private folder (December 2026, after the sixth pass)
+
+Open item 26. Each fix has a test that fails on the old engine.
+
+| Gap | What changed |
+|---|---|
+| With encryption on, backups still copied older unencrypted archives to the NAS, and the guide's first copy (step 2.4) came before the encryption decision (step 3) | No unencrypted archive is copied while `encrypt` is on, and the next backup makes an encrypted one. `doctor` and `status` count the unencrypted ones left for you to delete. Step 2.4 sends you to step 3 first |
+| `./brain doctor`, which cloud agents run, listed `99-Private/` paths and the link targets inside private notes | Problems there are counted, not named. `doctor --private` names them, and hard rule 2 forbids agents that flag |
+| A notes folder with its own `.gitignore` could commit `99-Private/` and the index | Sync never commits a file in `99-Private/` or `.brain/`, whatever the `.gitignore` says, and never prints a private name. `make brain-vault` adds missing rules and says how to untrack files git already holds |
+| `./brain sync` never said what it held back in a notes folder without a remote | It prints that right after the commit |
 
 ### Checked against upstream (no change needed)
 
@@ -191,12 +202,7 @@ Found in the sixth pass. Items marked "likely" depend on upstream behaviour that
 
 Second brain, before the NAS backup is set up:
 
-26. **Private notes can leave the private folder** (code, in `brain/`). Three ways, listed in the [brain gaps](../brain/_brain/docs/gaps.md#privacy):
-    - Private notes reach the NAS unencrypted. Step 2.4 of the backup guide copies an archive before step 3 decides on encryption. After encryption is on, `replicate()` still copies the older plaintext archives in staging.
-    - `./brain doctor` lists `99-Private/` file names and the links inside private notes. Hard rule 7 has cloud agents run it.
-    - A notes folder with its own `.gitignore` never gets the `99-Private/*` rule, so a sync commits private notes.
-
-    Fix the first before following [backup step 2.4](../brain/_brain/docs/backup.md#set-it-up).
+26. **Private notes could leave the private folder.** Fixed; see "The second brain's private folder" above and the [brain gaps](../brain/_brain/docs/gaps.md#found-and-fixed), rows 89 to 92. Before the NAS backup, run `make brain-vault` once on the Mac mini: it adds any missing `.gitignore` rule and says whether git already holds private files.
 
 First reconcile:
 

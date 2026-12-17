@@ -827,8 +827,10 @@ def cmd_resume(a):
     print("background jobs resumed; they run on the next pass")
 
 
-def doctor():
-    """Health report for the vault: a dict of problem lists."""
+def doctor(private=False):
+    """Health report for the vault: a dict of problem lists.
+    Cloud agents run this and must not see into 99-Private/, so by default no item names a private note or what
+    one links to: problems there are only counted, under "private". private=True lists them, for the user."""
     all_notes = list(notes())
     stems = {}
     for p in all_notes:
@@ -839,6 +841,15 @@ def doctor():
     filing = tuple(f + "/" for f in CFG["filing_folders"])
     out = {k: [] for k in ("broken_links", "duplicate_names", "possible_secrets", "private_attachments", "conflict_copies", "orphans",
                            "no_frontmatter", "empty", "stale_inbox", "overdue_tasks", "not_indexed")}
+    hidden = {}
+
+    def shown(kind, item_paths):
+        """True when an item may be listed; otherwise it is only counted, as a problem of that kind in 99-Private/."""
+        if private or not any(x.startswith(PRIVATE + "/") for x in item_paths):
+            return True
+        hidden[kind] = hidden.get(kind, 0) + 1
+        return False
+
     outgoing, incoming = {}, set()
     for p in all_notes:
         text = read(p)
@@ -853,20 +864,21 @@ def doctor():
         for t in targets:
             if t.lower() in stems:
                 incoming.update(stems[t.lower()])
-            elif t.lower() not in files:
+            elif t.lower() not in files and shown("broken links", [rel(p)]):
                 out["broken_links"].append(f"{rel(p)} -> [[{t}]]")
         for t in links_in(text, paths=True):  # [[folder/Name]] must still point at that folder
             low, name = t.lower().lstrip("/"), t.split("/")[-1].lower()
-            if (name in stems or name in files) and low not in paths and not any(x.endswith("/" + low) for x in paths):
+            if ((name in stems or name in files) and low not in paths and not any(x.endswith("/" + low) for x in paths)
+                    and shown("broken links", [rel(p)])):
                 out["broken_links"].append(f"{rel(p)} -> [[{t}]] (no longer in that folder)")
         if rel(p).startswith(filing):
             if not fm or not fm.get("type"):
                 out["no_frontmatter"].append(rel(p))
             if len(re.sub(r"^#.*$", "", body, flags=re.M).strip()) < 20:
                 out["empty"].append(rel(p))
-    out["duplicate_names"] = [" = ".join(v) for v in stems.values() if len(v) > 1]
+    out["duplicate_names"] = [" = ".join(v) for v in stems.values() if len(v) > 1 and shown("duplicate names", v)]
     out["private_attachments"] = private_only_files()
-    out["conflict_copies"] = sorted(rel(f) for f in every if CONFLICT_RE.search(f.stem))
+    out["conflict_copies"] = sorted(rel(f) for f in every if CONFLICT_RE.search(f.stem) and shown("conflict copies", [rel(f)]))
     out["orphans"] = [r for r in outgoing if r.startswith(filing) and not outgoing[r] and r not in incoming]
     cutoff = time.time() - CFG["stale_inbox_days"] * 86400
     out["stale_inbox"] = [rel(p) for p in (VAULT / INBOX).glob("*.md") if p.stat().st_mtime < cutoff]
@@ -875,15 +887,17 @@ def doctor():
     with contextlib.closing(db()) as con:
         indexed = {r[0] for r in con.execute("SELECT path FROM chunks GROUP BY path HAVING SUM(vec IS NULL) = 0")}
     out["not_indexed"] = [rel(p) for p in all_notes if rel(p) not in indexed
-                          and (CFG["index_private"] or not rel(p).startswith(PRIVATE + "/"))]
+                          and (CFG["index_private"] or not rel(p).startswith(PRIVATE + "/"))
+                          and shown("notes not indexed", [rel(p)])]
     out["no_next_action"] = [rel(p) for p, fm, text in active_projects()
                              if fm.get("status", "active") == "active" and not re.search(r"^\s*[-*] \[ \] \S", text, re.M)]
     out["backup"] = [text for _, text in backup_problems()]
+    out["private"] = [f"{kind}: {n}" for kind, n in sorted(hidden.items())]
     return out
 
 
 def cmd_doctor(a):
-    report = doctor()
+    report = doctor(private=a.private)
     if a.json:
         print(json.dumps(report, ensure_ascii=False, indent=1))
     else:
@@ -895,7 +909,8 @@ def cmd_doctor(a):
                   "empty": "Empty notes", "stale_inbox": f"In the inbox for over {CFG['stale_inbox_days']} days",
                   "overdue_tasks": "Overdue tasks", "not_indexed": "Not in the search index (run ./brain index)",
                   "no_next_action": "Active projects with no next action (no open task)",
-                  "backup": "Backup problems"}
+                  "backup": "Backup problems",
+                  "private": f"Kinds of problem in {PRIVATE}/, counted, not named (./brain doctor --private names them: yours, never an agent's)"}
         for key, items in report.items():
             print(f"{'ok ' if not items else '!! '} {labels[key]}: {len(items)}")
             for item in items[:a.limit]:
@@ -1104,6 +1119,8 @@ def do_sync(quiet=False):
         if r.returncode:
             raise RuntimeError("git commit failed: " + (r.stderr or r.stdout).strip()[-300:])
         log("sync: committed")
+    if held and not quiet:  # before the remote check: a notes folder has no remote
+        print("Not committed:\n" + "\n".join(f"  {h}" for h in held))
     if not git("remote").stdout.strip():
         return
     r = git("pull", "--rebase", "--autostash")
@@ -1119,8 +1136,6 @@ def do_sync(quiet=False):
         log("sync: pushed")
     elif not quiet:
         log("sync: up to date with remote")
-    if held and not quiet:
-        print("Not committed:\n" + "\n".join(f"  {h}" for h in held))
 
 
 CONFLICT_RE = re.compile(r" \(conflict \d{4}-\d{2}-\d{2}(?: \d+)?\)$")
@@ -1184,16 +1199,34 @@ def staged_secrets():
     return out
 
 
+KEEP_OUT_OF_GIT = (PRIVATE + "/", ".brain/")
+
+
+def staged_private():
+    """Staged paths in 99-Private/ (but its .gitkeep) or .brain/. The seed's .gitignore keeps them out, but a notes
+    folder with its own .gitignore may lack the rules, and a file tracked before they existed is staged on every change."""
+    names = git("diff", "--cached", "--name-only", "-z").stdout.split("\0")
+    return [n for n in names if n.startswith(KEEP_OUT_OF_GIT) and n != f"{PRIVATE}/.gitkeep"]
+
+
 def hold_back():
-    """Unstage what must not reach the git history: files with a likely secret, attachments only private notes use.
-    Returns sentences for the log; notifies when the set changes."""
-    held = {}
+    """Unstage what must not reach the git history: anything in 99-Private/ or .brain/, files with a likely secret,
+    attachments only private notes use. Returns sentences for the log; notifies when the set changes.
+    Nothing here names a file in 99-Private/: agents run ./brain sync, which prints these sentences."""
+    held, private = {}, staged_private()
+    if private:
+        held[PRIVATE + "/"] = (f"{len(private)} file(s) in {PRIVATE}/ or .brain/, which the notes folder's .gitignore "
+                               "must exclude (make brain-vault adds the rules)")
     for path, n, kind in staged_secrets():
-        held.setdefault(path, f"{path}:{n} looks like {kind}")
+        if not path.startswith(KEEP_OUT_OF_GIT):
+            held.setdefault(path, f"{path}:{n} looks like {kind}")
     for path in private_only_files():
         held.setdefault(path, f"{path} is used only by private notes; move it into {PRIVATE}/")
+    if private:
+        git("reset", "-q", "--", *private)
     for path in held:
-        git("reset", "-q", "--", path)
+        if path != PRIVATE + "/":
+            git("reset", "-q", "--", path)
     f = STATE / "held.json"
     if sorted(held) != load_json(f).get("held", []):
         STATE.mkdir(exist_ok=True)
@@ -1535,13 +1568,16 @@ Written by ./brain backup. Full guide: brain/_brain/docs/backup.md in the HomeLa
 
 
 def replicate(dest):
-    """Copy what the destination lacks, verify every copy end to end, then apply retention there."""
+    """Copy what the destination lacks, verify every copy end to end, then apply retention there.
+    With encryption on, archives made before it stay in staging: they hold 99-Private/ in clear text."""
     local = archives(staging_dir())
     wanted = gfs({p.name for p in local} | {p.name for p in archives(dest)})
     copied = 0
     for p in reversed(local):
         target = dest / p.name
         if p.name not in wanted or not sidecar(p).exists() or (target.exists() and target.stat().st_size == p.stat().st_size):
+            continue
+        if bcfg("encrypt") and not p.name.endswith(".enc"):
             continue
         tmp = dest / f".{p.name}.partial"
         shutil.copyfile(p, tmp)
@@ -1600,7 +1636,9 @@ def _do_backup(force, scheduled):
     last = st.get("checked_at")
     due = not scheduled or not last or (now - dt.datetime.fromisoformat(last)).total_seconds() >= bcfg("every_hours") * 3600
     if due:
-        made = make_archive(force)
+        newest = archives(staging_dir())[:1]
+        # just turned encryption on: the newest archive is in clear text and would not be copied, so make an encrypted one
+        made = make_archive(force or bool(bcfg("encrypt") and newest and not newest[0].name.endswith(".enc")))
         bstate({"checked_at": f"{now:%Y-%m-%dT%H:%M:%S}"})
         if not made and not scheduled:
             log("backup: nothing changed since the last archive")
@@ -1642,7 +1680,26 @@ def backup_problems():
     drill = days_since(st.get("drill_at"))
     if st.get("replicated_at") and (drill is None or drill >= bcfg("drill_days")):
         out.append((False, f"no restore drill in the last {bcfg('drill_days')} days (./brain restore --drill)"))
+    clear = unencrypted_archives()
+    if clear:
+        out.append((False, f"{clear} unencrypted archive(s) in staging or on the backup destination although encryption is on: "
+                           f"they hold {PRIVATE}/ in clear text; delete them yourself once an encrypted one is on the destination "
+                           "(backup.md, step 3)"))
     return out
+
+
+def unencrypted_archives():
+    """How many of this vault's archives are in clear text, with encryption on: in staging, and on the destination
+    if it is already mounted. Never mounts it, so doctor and status stay quick."""
+    if not bcfg("encrypt"):
+        return 0
+    folders = [staging_dir()]
+    if bcfg("destination"):
+        dest = Path(bcfg("destination")).expanduser()
+        share = Path(*dest.parts[:3]) if len(dest.parts) > 2 and dest.parts[1] == "Volumes" else None
+        if dest.is_dir() and (share is None or os.path.ismount(share)):
+            folders.append(dest)
+    return sum(1 for folder in folders for p in archives(folder) if not p.name.endswith(".enc"))
 
 
 def backup_line():
@@ -2005,6 +2062,7 @@ def parser():
     p = add("doctor", cmd_doctor, "vault health: broken links, orphans, duplicates, stale inbox")
     p.add_argument("--json", action="store_true")
     p.add_argument("--limit", type=int, default=10)
+    p.add_argument("--private", action="store_true", help="name the problems in 99-Private too (never for cloud agents)")
     p = add("digest", cmd_digest, "write the AI digest into a daily note")
     p.add_argument("date", nargs="?", type=iso_day, help="YYYY-MM-DD; default today")
     add("weekly", cmd_weekly, "draft this week's review")
