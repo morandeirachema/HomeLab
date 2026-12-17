@@ -1,6 +1,6 @@
 # Bootstrap and deploy
 
-Run these in order. Each step depends on the one before it.
+Run these in order. Each step depends on the one before it. For the whole setup in one checklist, with the router, the labs, the second brain's backups and the workarounds for known gaps: [Setup](Setup.md).
 
 ```mermaid
 flowchart TB

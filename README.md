@@ -87,7 +87,8 @@ Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/S
 |---|---|
 | Overview | [Home](docs/Home.md) · [Architecture](docs/Architecture.md) |
 | All settings | [Settings](docs/Settings.md) |
-| Setup order | [Bootstrap and deploy](docs/Bootstrap-and-deploy.md) |
+| Setup, start to finish | [Setup](docs/Setup.md): every step in order, from bare hardware to labs and backups, with what only you can do |
+| Platform deploy order | [Bootstrap and deploy](docs/Bootstrap-and-deploy.md) |
 | Proxmox, VMs, k3s | [Infrastructure (OpenTofu and Ansible)](docs/Infrastructure-tofu-ansible.md) |
 | Flux, ingress, TLS | [Kubernetes and GitOps](docs/Kubernetes-and-GitOps.md) |
 | Monitoring, Keycloak, PAM v2 | [Applications](docs/Applications.md) · [Keycloak lab](docs/Keycloak-lab.md) |
@@ -103,6 +104,8 @@ Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/S
 | Other folders | [`ansible/`](ansible) · [`tofu/`](tofu) · [`gitops/`](gitops) · [`mac-mini/`](mac-mini/README.md) · [`brain/`](brain/README.md) · [`dns/`](dns/README.md) · [`gitops/apps/pam-v2/`](gitops/apps/pam-v2/README.md) |
 
 ## Deploy
+
+Setting it all up for the first time? Follow [Setup](docs/Setup.md): every step in one order, from the router and the nodes to the labs and the second brain's backups, with the steps only you can do marked and the workaround wherever a known gap gets in the way.
 
 Prerequisites: OpenTofu, Ansible, the Flux CLI, SOPS and age (the Mac mini's Brewfile installs them all). In short, with the details and the one-time steps in [the bootstrap notes](#bootstrap):
 
