@@ -19,9 +19,9 @@ What protects it:
 
 | Layer | Protection | Strength |
 |---|---|---|
-| Git | `.gitignore` excludes its contents | solid, unless you force-add |
-| Engine | `search` and `ask` skip it unless you pass `--private`; digests, weekly drafts, tasks and the dashboard never read it | solid; covered by tests |
-| Cloud agents | hard rule 2 in `AGENTS.md` forbids reading it or passing `--private` | an instruction, not a barrier |
+| Git | `.gitignore` excludes its contents; `make brain-vault` adds the rule to a `.gitignore` that lacks it, and sync never commits a file in it or in `.brain/`, whatever the `.gitignore` says | solid for new files; a file committed before the rule stays in older commits |
+| Engine | `search` and `ask` skip it unless you pass `--private`; `doctor` counts its problems without naming them unless you pass `--private`; digests, weekly drafts, tasks and the dashboard never read it | solid; tests cover `search`, `doctor` and tasks, not yet the digest, weekly drafts or dashboard ([gaps](gaps.md#privacy)) |
+| Cloud agents | hard rule 2 in `AGENTS.md` forbids reading it or passing `--private`; what they run (`doctor`, `sync`) never prints a private note's name | an instruction, not a barrier |
 | Claude Code | optional `deny` rules in `.claude/settings.json` ([agents](agents.md#permissions-that-enforce-the-rules)) | a real block for file tools, once you add it |
 
 What does not protect it:

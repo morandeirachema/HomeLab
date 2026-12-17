@@ -34,7 +34,7 @@ Qwen's reply is constrained by a JSON schema (fixed lists for type and folder) a
 | `digest [YYYY-MM-DD]` | writes the `AI digest` block into that day's note from: the daily note, up to 25 notes modified that day (first 1,500 characters each) and up to 30 open tasks. Ends with a **Recall** line naming `recall_notes` older evergreen notes, rotated daily. Skipped when nothing happened. Rerunning replaces the block. |
 | `weekly` | writes the `AI draft` block into `01-Daily/Weekly/YYYY-Www.md` from the daily notes and up to 60 other notes changed in the seven days ending today (the loop uses the seven days ending on `weekly_day`). Creates the note with an empty `My review` section if missing. |
 | `dashboard` | rewrites the block in `Home.md`: inbox count, open and overdue tasks, the date of the last backup archive and of the last copy on the destination, active projects, seven most recently changed notes. |
-| `doctor [--json] [--limit N]` | health report, below. Exit code 1 when there are broken links, duplicate names or possible secrets. |
+| `doctor [--json] [--limit N] [--private]` | health report, below. Problems in `99-Private/` are counted, not named: cloud agents run `doctor`, so nothing it prints names a private note or what one links to. `--private` names them, for you only. Exit code 1 when it lists broken links, duplicate names or possible secrets. |
 
 `doctor` checks:
 
@@ -51,8 +51,9 @@ Qwen's reply is constrained by a JSON schema (fixed lists for type and folder) a
 | Stale inbox | in `00-Inbox/` longer than `stale_inbox_days` |
 | Overdue tasks | open tasks whose date has passed |
 | No next action | active projects with no open task. A project is a note with `type: project`, or an untyped note at the top of `02-Projects/`; a meeting or idea filed there is not one |
-| Backup problems | no destination, stale or missing copy on the NAS, a damaged archive, no restore drill in 90 days |
+| Backup problems | no destination, stale or missing copy on the NAS, a damaged archive, no restore drill in 90 days, archives left unencrypted after `backup.encrypt` was turned on |
 | Not indexed | notes missing from the index or without embeddings |
+| Problems in `99-Private/` | how many broken links, duplicate names, conflict copies and unindexed notes the checks above found there; `--private` lists them in their own rows instead |
 
 ### Backup and restore
 
@@ -76,7 +77,7 @@ Staging is `~/Library/Application Support/ObsidianIA/backups` on macOS: outside 
 |---|---|
 | `status` | vault path, whether Ollama answers and both models are pulled, index size, inbox count, service state (and a pause, if one is on), the backup dates with any backup problem, last pass / digest / weekly. |
 | `index [--rebuild]` | embeds new and changed notes, forgets deleted ones. `--rebuild` starts over. A change of `embed_model`, of its task prefixes, or of the build Ollama holds under that name (a new `ollama pull` or `ollama cp`) triggers a rebuild by itself. |
-| `sync` | `git add -A`; holds back (leaves uncommitted) any file whose new lines look like a secret and any attachment only private notes use, logs them and notifies you once; commits as `vault: auto-sync <time>` if anything else changed. It stops there when the vault has no git remote, which is how `make brain-vault` sets it up. With a remote: `git pull --rebase --autostash`; push if ahead. When the rebase stops on a conflict it is aborted and the remote is merged instead: a file both devices changed keeps this machine's version in place and the other one beside it as `Name (conflict YYYY-MM-DD).md`, you are notified, and `doctor` lists the copies. A pull that fails for another reason (network, authentication) is an error. |
+| `sync` | `git add -A`; holds back (leaves uncommitted) anything in `99-Private/` (but its `.gitkeep`) or `.brain/`, whatever the `.gitignore` says, any file whose new lines look like a secret, and any attachment only private notes use; prints and logs what it held back, never naming a private file, and notifies you once; commits as `vault: auto-sync <time>` if anything else changed. It stops there when the vault has no git remote, which is how `make brain-vault` sets it up. With a remote: `git pull --rebase --autostash`; push if ahead. When the rebase stops on a conflict it is aborted and the remote is merged instead: a file both devices changed keeps this machine's version in place and the other one beside it as `Name (conflict YYYY-MM-DD).md`, you are notified, and `doctor` lists the copies. A pull that fails for another reason (network, authentication) is an error. |
 | `pause [--hours 2]` / `resume` | stop the background loop for a while (it ends by itself), for a reorganisation that must not be committed halfway; `status` shows it |
 | `run [--once]` | the loop described in [architecture](architecture.md#one-pass-of-the-loop). Only one can run per vault. `--once` does a single pass. |
 | `service install` | writes `~/Library/LaunchAgents/com.obsidiania.brain.plist` and starts it: runs at login, restarted if it exits, output to `.brain/brain.log`. Run it again to restart the loop: after a config change, and after a `git pull` in HomeLab that changes the engine, because the running loop keeps the code and the config it started with. The plist holds the path of the HomeLab checkout, so run it again if the checkout moves too. |
@@ -112,7 +113,7 @@ Missing keys fall back to these defaults, and the shipped `config.json` holds th
 | `backup.every_hours` | `6` | minimum time between archives made by the loop |
 | `backup.keep_local` | `3` | archives kept in staging |
 | `backup.keep_daily` / `keep_weekly` / `keep_monthly` | `7` / `4` / `12` | on the destination: the newest archive of each of the last N days, weeks and months |
-| `backup.encrypt` | `false` | encrypt archives with AES-256 before they leave staging; needs `backup --set-passphrase` |
+| `backup.encrypt` | `false` | encrypt archives with AES-256 before they leave staging; needs `backup --set-passphrase`. While it is on, no unencrypted archive is copied to the destination, and the next backup makes an encrypted one even if nothing changed |
 | `backup.warn_days` | `3` | notify when the newest copy on the destination is older than this |
 | `backup.drill_days` | `90` | `doctor` reminds you when the last restore drill is older than this |
 | `backup.verify_days` | `7` | how often every archive on the destination is re-read against its checksum |
@@ -158,7 +159,7 @@ python3 -m unittest discover -s _brain/tests -v
 
 Run it from the notes folder or from `brain/` in HomeLab; `make brain-test` in HomeLab runs the same on Apple's `python3`. The tests never touch the real vault: they point `BRAIN_VAULT` at a temporary folder.
 
-`test_brain.py` runs against a temporary vault with the model stubbed, and covers property quoting and round trips, damaged state files, missed-digest catch-up, the weekly window, renamed vaults, concurrent backups, folder-qualified links, the secret and private-attachment guards, pause, backup (archive contents, retention, verified copy, damaged archives, restore, drill, encryption, alerts), frontmatter round trips, chunking, link parsing and rewriting, capture, tasks, keyword search and private filtering, doctor, dashboard, triage sanitising, settle time, error isolation, the job schedule (including catch-up), the launchd plist, every command as typed (arguments, output, exit codes, usage errors), the digest and weekly with a stubbed model, the model call's request and reply checks, `backup --list` and `--verify`, and that index connections are closed.
+`test_brain.py` runs against a temporary vault with the model stubbed, and covers property quoting and round trips, damaged state files, missed-digest catch-up, the weekly window, renamed vaults, concurrent backups, folder-qualified links, the secret and private-attachment guards, the private folder kept out of git, out of `doctor`'s output and off the destination in clear text, pause, backup (archive contents, retention, verified copy, damaged archives, restore, drill, encryption, alerts), frontmatter round trips, chunking, link parsing and rewriting, capture, tasks, keyword search and private filtering, doctor, dashboard, triage sanitising, settle time, error isolation, the job schedule (including catch-up), the launchd plist, every command as typed (arguments, output, exit codes, usage errors), the digest and weekly with a stubbed model, the model call's request and reply checks, `backup --list` and `--verify`, and that index connections are closed.
 
 `test_docs.py` keeps the documentation in step with the engine: every relative link and heading anchor resolves; every command and option is in this reference; every command an agent may use is in `AGENTS.md`; every config key is documented and the shipped `config.json` has no unknown keys; every playbook has both entry points with the same description and is named in `AGENTS.md` and `CLAUDE.md`; playbooks that move or sync notes pause first; and no doc hard-codes a test count. A failure names the file to fix.
 

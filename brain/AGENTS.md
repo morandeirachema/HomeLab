@@ -79,7 +79,7 @@ Full reference: `_brain/docs/engine.md`. Installing and configuring: `_brain/doc
 ## Hard rules
 
 1. Never delete a note. Move it to `06-Archive/`.
-2. Never read, search or quote `99-Private/` (cloud agents). Do not pass `--private` to `./brain search` or `./brain ask`.
+2. Never read, search or quote `99-Private/` (cloud agents). Do not pass `--private` to `./brain search`, `./brain ask` or `./brain doctor`.
 3. Do not edit the linked files (`brain`, `_brain/`, `AGENTS.md`, `CLAUDE.md`, `.claude/commands/`, `.agents/`): they belong to the HomeLab repository, which is public. Do not edit `.obsidian/`, `.brain/`, the `Dashboard` block in `Home.md`, or any text between `<!-- brain:…:start -->` and `<!-- brain:…:end -->` markers; the engine rewrites those.
 4. Move and rename notes with `./brain mv`, which rewrites every `[[link]]` to them. Never rename with plain `mv`.
 5. Do not invent facts in notes. Mark anything you inferred with `(inferred)` and add the `source:` when there is one.

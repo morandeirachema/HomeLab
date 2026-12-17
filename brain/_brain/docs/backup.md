@@ -97,12 +97,12 @@ First check that the volume is **Btrfs** (Storage Manager shows it). Snapshots a
    }}
    ```
    `mount_url` lets the engine remount the share by itself when it is missing.
-4. Run it:
+4. If the archives will be encrypted (step 3, recommended), do step 3 now and come back: an archive copied before holds `99-Private/` in clear text and stays on the NAS, and in its snapshots, until you delete it. Then run it:
    ```sh
    ./brain backup
    ./brain backup --list
    ```
-   You should see `copied Notes-….tar.gz to /Volumes/vault-backup/Notes and verified it`, and the archive listed under both `staging` and `destination`.
+   You should see `copied Notes-….tar.gz.enc to /Volumes/vault-backup/Notes and verified it` (`.tar.gz` without encryption), and the archive listed under both `staging` and `destination`.
 
 The engine will not write under `/Volumes/vault-backup` unless that path is a real mounted volume. A folder left behind by a lost connection is your local disk, and filling it with "backups" is a classic silent failure.
 
@@ -123,6 +123,8 @@ To encrypt on the Mac:
 ```
 
 Put the same passphrase in your password manager now. If the Mac dies, the keychain dies with it, and without the passphrase every archive is noise. Then set `"encrypt": true` in the `backup` block and run `./brain backup --force`. Archives now end in `.tar.gz.enc`.
+
+From then on the engine never copies an unencrypted archive to the NAS, and if the newest archive is one, the next backup makes an encrypted one even when nothing changed. Archives made before stay where they are: `./brain doctor` and `./brain status` count them until they are gone. Once an encrypted copy is on the NAS, delete them yourself from staging (`~/Library/Application Support/ObsidianIA/backups`) and from the share, with their `.sha256` files; a NAS snapshot taken meanwhile holds them too. The engine leaves that to you: deleting archives is not its job, nor an agent's.
 
 What it is: AES-256-CBC through the system `openssl`, key derived with PBKDF2 (600,000 rounds). It needs nothing installed, and any Mac, Linux box or the NAS itself can decrypt it. Its limit: this mode has no built-in tamper detection, so integrity rests on the checksum file, which catches corruption but not a deliberate forger. The research report prefers `age` with a public key, because then no secret is needed on the Mac at backup time; that would be the next improvement and is listed in [gaps](gaps.md).
 
