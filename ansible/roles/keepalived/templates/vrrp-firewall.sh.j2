@@ -5,7 +5,7 @@
 set -eu
 iptables -w -N VRRP-PEERS 2>/dev/null || true
 iptables -w -F VRRP-PEERS
-{% for peer in groups['k3s_servers'] | difference([inventory_hostname]) %}
+{% for peer in groups['k3s_servers'] | difference([inventory_hostname]) | sort %}
 iptables -w -A VRRP-PEERS -s {{ hostvars[peer].ansible_host }} -j ACCEPT
 {% endfor %}
 iptables -w -A VRRP-PEERS -j DROP

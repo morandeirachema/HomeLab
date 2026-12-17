@@ -1,6 +1,6 @@
 # Gaps
 
-An audit of the first version, on 2026-12-08, extended the same day after the [research](../../reports/Obsidian%20second%20brain%20and%20NAS%20backup.md), a second audit the same evening (rows 31 to 45), a quality pass on 2026-12-09 (rows 46 to 53), a code review on 2026-12-13 (rows 54 to 66), a documentation and setup audit the same evening (rows 67 onwards, the playbooks and rulebook from row 75), and the move into the HomeLab repository on 2026-12-14 with a documentation audit after it (rows 81 onwards). First what was found and fixed, then what is still open.
+An audit of the first version, on 2026-12-08, extended the same day after the [research](../../reports/Obsidian%20second%20brain%20and%20NAS%20backup.md), a second audit the same evening (rows 31 to 45), a quality pass on 2026-12-09 (rows 46 to 53), a code review on 2026-12-13 (rows 54 to 66), a documentation and setup audit the same evening (rows 67 onwards, the playbooks and rulebook from row 75), and the move into the HomeLab repository on 2026-12-14 with a documentation audit after it (rows 81 onwards). A code audit of the whole HomeLab repository on 2026-12-17 added open gaps below, each marked *(2026-12-17)*. Its list for the rest of the lab is in [HomeLab's gaps](../../../docs/Gaps-and-open-items.md#open). First what was found and fixed, then what is still open.
 
 Rows before 81 describe the vault as it was then: one private GitHub repository named `ObsidianIA` that held the engine and the notes and pushed every ten minutes. Where they say a note "reached GitHub", that was true at the time. Row 81 is what changed it.
 
@@ -135,6 +135,8 @@ Ordered by how likely each is to bite.
 |---|---|---|
 | A bulk edit dates every note it touches | a reorganisation committed today makes the notes it changed "touched today" | run `./brain pause` during the change; the digest is advisory |
 | Digests can repeat instructions found in notes | shown in testing ([privacy](privacy.md#note-text-is-untrusted-input)) | no full fix with a small model; keep digests advisory |
+| A pause starts at the next pass *(2026-12-17)* | the loop checks for a pause before a pass, not between its jobs, so a pass already running when you type `./brain pause` still triages and commits | after pausing, wait until `./brain status` shows the pass has ended |
+| A pass that crosses midnight writes the wrong day's digest *(2026-12-17)* | tonight's digest job records the scheduled day as done, but `do_digest` is called without a date and writes into the note for the day it runs | pass the day, as the catch-up jobs do |
 | Notifications are best effort | sent for stale backups, damaged archives and an hour of failed sync; macOS may not show them from a background job | check `Home.md` or `./brain status`; consider a mail or chat webhook |
 
 ### Sync and devices
@@ -151,7 +153,10 @@ Ordered by how likely each is to bite.
 
 | Gap | Detail | To close it |
 |---|---|---|
-| The secret check is a pattern match | it catches common token and key shapes and `password: …`, not every secret; the loose pattern applies to notes only | keep secrets in a password manager |
+| **`doctor` shows private note names** *(2026-12-17)* | its broken-link, duplicate-name and not-indexed lists include `99-Private/` paths and the link targets inside private notes, and hard rule 7 and the playbooks have cloud agents run it and fix what it lists | leave `99-Private/` out of those lists unless `--private` is passed, as `search` does |
+| **A notes folder with its own `.gitignore` can commit `99-Private/`** *(2026-12-17)* | `link-vault.sh` copies a seed file only when it is missing, so an existing `.gitignore` without `99-Private/*` and `.brain/` stays as it is; the next sync commits private notes and the index, and `hold_back()` doesn't check the folder | compare `~/Notes/.gitignore` with `seed/.gitignore` now; then have `link-vault.sh` check the two rules and `hold_back()` unstage anything under `99-Private/` |
+| The secret check is a pattern match | it catches common token and key shapes and `password: …`, not every secret; the loose pattern applies to notes only. Missed *(2026-12-17)*: a name joined with `_` (`DB_PASSWORD=…`, `client_secret: …`), `**Password:** …`, a password in a table cell, recovery codes; and a staged file whose name holds a quote skips the check | keep secrets in a password manager; widen the pattern |
+| Two privacy claims rest on code, not tests *(2026-12-17)* | [privacy](privacy.md) says digests, weekly drafts and the dashboard never read `99-Private/`, "covered by tests"; only tasks and search have a test with a private note | add a private note to the digest, weekly and dashboard tests |
 | The private folder is protected from cloud agents by instruction only | no `.claude/settings.json` ships with the repo; a file-tool deny does not stop a shell `cat`; Antigravity's sandbox was not tested | add the optional settings in [agents](agents.md#permissions-that-enforce-the-rules); keep truly sensitive material out of any folder an agent works in |
 | Private text sits unencrypted in `.brain/index.sqlite` | needed for `ask --private` | FileVault; or `"index_private": false` |
 | Frequent commits include drafts | anything typed outside `99-Private/` is in the vault's git history, and so in every backup archive, within minutes; it would be on a remote as fast if one were added | `"git_sync": false` and commit by hand with `./brain sync` |
@@ -161,6 +166,8 @@ Ordered by how likely each is to bite.
 
 | Gap | Detail | To close it |
 |---|---|---|
+| **Plaintext archives reach the NAS after encryption is turned on** *(2026-12-17)* | [backup](backup.md#set-it-up) step 2.4 copies an archive before step 3 decides on encryption; after that, `replicate()` copies every archive retention keeps, encrypted or not, so `99-Private/` reaches the share (and the offsite copy) in clear text, and nothing removes the older plaintext archives | decide on encryption before step 2.4; have `replicate()` skip plaintext archives once `encrypt` is on; after turning it on, remove the plaintext archives from staging and the share yourself (hard rule 10: not an agent) |
+| Vaults share one staging folder *(2026-12-17)* | without `backup.staging`, every vault uses the same folder and state, and `archives()` matches every vault name that state ever recorded; a second vault (`BRAIN_VAULT=…`) can delete the first one's archives in retention, and its restore drill can pass on the other's archive | one staging folder per vault, or match the vault's own name only |
 | No offsite copy of any note | no note is on GitHub now, so until the NAS share exists every note is on one disk, and after that in one home | the NAS copy first ([backup, steps 0 to 4](backup.md#set-it-up)), then Hyper Backup from the NAS ([step 6](backup.md#step-6-an-offsite-copy)) |
 | Encryption is off by default, and uses a passphrase | it needs a passphrase only you can choose; the mode (AES-CBC via `openssl`) has no built-in tamper detection | turn it on in step 3; the stronger design is `age` with a public key, so no secret is needed at backup time |
 | Every archive is a full copy | fine for a text vault (under 1 MB now); wasteful with gigabytes of attachments | move to a deduplicating tool, or keep large files out of the vault |
@@ -171,6 +178,8 @@ Ordered by how likely each is to bite.
 
 | Gap | Detail | To close it |
 |---|---|---|
+| **`inbox --move` can re-point links** *(2026-12-17)* | a filed note whose name is taken becomes `Name 2`, and `relink` then rewrites every `[[Name]]` in the vault to it, links to the note that already had the name included; `doctor` sees nothing wrong afterwards | on a clash, leave the note in the inbox and report it |
+| A typo in `brain.config.json` stops everything *(2026-12-17)* | the config is read when the engine starts, so a JSON error crashes it; launchd restarts it every minute, and the notifications live in the loop, so nothing says so | catch the error, run on the shipped config and notify; meanwhile, run `./brain status` after editing the file |
 | Frontmatter support is a YAML subset | notes with nested maps or block scalars are skipped by triage; rewritten frontmatter loses comments | accept, or add a YAML dependency |
 | Link rewriting matches by note name | two notes with the same name cannot be told apart, which is why `doctor` fails on duplicates | keep names unique |
 | Notes made from a template outside the inbox get no tags | a project started from the Project template in `02-Projects/` is never triaged, so `tags` stays empty | add tags by hand, or start it in the inbox |

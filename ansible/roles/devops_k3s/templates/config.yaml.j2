@@ -7,5 +7,5 @@ tls-san:
   - "{{ inventory_hostname }}.{{ lab.gateway.domain }}"
 {% else %}
 server: "https://{{ hostvars[devops_k3s_server_host].ansible_host }}:6443"
-token: "{{ hostvars[devops_k3s_server_host].k3s_node_token }}"
+token: "{{ hostvars[devops_k3s_server_host].devops_k3s_node_token }}"
 {% endif %}
