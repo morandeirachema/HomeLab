@@ -133,6 +133,17 @@ Every Markdown file was read against the code it describes.
 | "No Proxmox HA" was two sentences, and one argument was weak (two etcd members on one node is no worse than a missing member) | [Architecture](Architecture.md#proxmox-ha-why-it-is-off) has the full reasoning: storage, fencing with one NIC and one switch, capacity, stale etcd replicas; what a node failure does today; and when to revisit |
 | The two headline diagrams were plain Mermaid | Drawn as SVG with the services' logos (`docs/img/`); the other diagrams share one colour scheme |
 
+### Code audit (December 2026, sixth pass)
+
+The code was read against itself and its docs, area by area: platform, GitOps, labs, Mac mini and second brain, CI. Every check CI runs that needs no download was run again by hand: `tofu fmt`, shellcheck, yamllint, ansible-lint, the syntax checks, `kubectl kustomize`, and the brain's tests. A link check covered every Markdown file. All passed, so the bugs below are ones that lint and syntax checks can't see. What it found and didn't fix is open items 26 to 59.
+
+| Gap | What changed |
+|---|---|
+| `make devops` could not finish. When Lab's `k3s` role became `devops_k3s`, three names were missed: the agent config still read `k3s_node_token`, and the forge read group `k3s_server` and fact `k3s_ci_kubeconfig`. None exists, so the agent play failed, Forgejo never installed, and the deploy kubeconfig never reached the forge. The render and API checks under [DevOps lab: Tested so far](DevOps-lab.md#tested-so-far) were run before the rename | The names are `devops_k3s_node_token`, `devops_k3s_server` and `devops_k3s_ci_kubeconfig`. Rendered against the real inventory, the agent config carries the server's address and token, and the forge's condition finds the kubeconfig. The old template fails the same check |
+| The Brewfile tapped `homebrew/bundle`. That tap is deprecated, so Homebrew refuses it, `brew bundle` exits 1, and `bootstrap.sh` stopped before the Ollama agent, the models and the notes folder | Removed: `brew bundle` is part of Homebrew |
+| `mac-mini/bootstrap.sh` was committed without the executable bit, so `./mac-mini/bootstrap.sh`, as every page writes it, failed with "permission denied" | Mode 755 |
+| The VRRP firewall script listed the peers in an order that changed from run to run (`difference` goes through a set), so Ansible rewrote the script and restarted `vrrp-firewall` on runs that changed nothing | The peers are sorted; the script now renders the same under every hash seed |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -175,3 +186,75 @@ Found in the fifth pass:
 23. **Pins nobody watches** (not built): Dependabot covers the Actions, the OpenTofu provider, the console UI and the Pi-hole image. Helm charts, container images in `gitops/`, the Keycloak operator, k3s, the CI tools, the Ansible collection and the DevOps lab's pins (Forgejo, runner, image digests, kubectl) are checked by hand ([Versions](Versions.md)).
 24. **DevOps lab** (not built): no backup of the forge's repositories, no alert rules in its Prometheus, and its pods' logs stay on the nodes ([DevOps lab](DevOps-lab.md#not-yet)).
 25. **A node failure can take monitoring with it** (accepted for now): Prometheus, Loki, Grafana and Uptime Kuma have one replica on node-local storage. Proxmox HA is not the fix ([Architecture](Architecture.md#proxmox-ha-why-it-is-off)); item 22 is the first step.
+
+Found in the sixth pass. Items marked "likely" depend on upstream behaviour that couldn't be checked offline; each names the check.
+
+Second brain, before the NAS backup is set up:
+
+26. **Private notes can leave the private folder** (code, in `brain/`). Three ways, listed in the [brain gaps](../brain/_brain/docs/gaps.md#privacy):
+    - Private notes reach the NAS unencrypted. Step 2.4 of the backup guide copies an archive before step 3 decides on encryption. After encryption is on, `replicate()` still copies the older plaintext archives in staging.
+    - `./brain doctor` lists `99-Private/` file names and the links inside private notes. Hard rule 7 has cloud agents run it.
+    - A notes folder with its own `.gitignore` never gets the `99-Private/*` rule, so a sync commits private notes.
+
+    Fix the first before following [backup step 2.4](../brain/_brain/docs/backup.md#set-it-up).
+
+First reconcile:
+
+27. **Keycloak realm scopes** (likely to fail). `realm-lab.yaml` declares a `clientScopes` list holding only `groups`. Keycloak creates its built-in scopes (`profile`, `email`, `basic` and the rest) only when an import has no such list. Grafana's `openid profile email` request would then fail with `invalid_scope`, and Proxmox would get no `preferred_username`. Check the realm's Client scopes after the first import. Fix: list the built-in scopes, or put the groups mapper on each client and drop the list.
+28. **Keycloak first-admin secret name** (likely to fail). `keycloak-initial-admin` is also the operator's own default name (`<name>-initial-admin`). The operator may treat the secret as its own and create a `basic-auth` one with a `temp-admin` user before step 6 adds the SOPS secret. Flux can't change a Secret's `type`, so the whole `apps` layer would then fail. Rename it, for example to `keycloak-bootstrap-admin`.
+29. **The first install stalls on missing secrets** (docs and code). Step 6 of [Bootstrap and deploy](Bootstrap-and-deploy.md#6-app-secrets) says nothing applies until the secrets exist, but the HelmReleases do apply. Grafana (`grafana-admin`, `grafana-oauth`) and PAMv2 (`pam-secrets`) can't become ready, and Helm gives up after 5 minutes. No release sets `install.remediation`, so they stay failed until `flux reconcile helmrelease --force`. The blackbox exporter depends on kube-prometheus-stack, so it never installs either. Set `install.remediation.retries: -1`, or create the secrets before `flux bootstrap`, and correct the sentence.
+30. **The PVE exporter has nowhere to write** (likely). It runs with `readOnlyRootFilesystem: true` and no `emptyDir` at `/tmp`, and its gunicorn server needs a temp directory, so the pod likely crash-loops. Mount an `emptyDir` at `/tmp`. This is worth checking before item 11.
+
+Alerts:
+
+31. **`FluxResourceSuspended` never reaches Telegram** (code). It is `severity: info`, and the chart's default inhibit rule lets `InfoInhibitor` silence every info alert that has no warning or critical alert beside it in the same namespace. [Applications](Applications.md#alerts) says every alert is sent. Make it `warning`.
+32. **cert-manager alerts name the wrong namespace** (likely). cert-manager's ServiceMonitor doesn't set `honorLabels`, so a certificate's `namespace` arrives as `exported_namespace`. The descriptions and the `kubectl describe` hint would then say `cert-manager` for every certificate. The unit test feeds the label the real scrape won't have. Use `exported_namespace`, as the Flux rules do, or set `honorLabels: true`.
+
+Platform:
+
+33. **Rebuilding k3s-1 starts a new cluster** (design). `k3s.service.j2` gives the first inventory host `--cluster-init` every time, and keepalived gives it the top priority with preemption. A rebuilt k3s-1 would form an empty one-member cluster and take the API VIP. Write down how to replace a server (join the rebuilt node with `--server`) before it's needed.
+34. **The keepalived check doesn't test the API** (likely). k3s answers `/ping` as soon as it listens, before the API server is ready. After every rolling restart, k3s-1 takes the VIP back about 6 seconds later and refuses requests until its API server is up. Consider `preempt_delay`, or a check that authenticates.
+35. **`proxmox_base` trusts `lan_nic`** (code). It checks only that the name is set, then rewrites `bridge-ports` and runs `ifreload -a` on all three nodes at once. A wrong name (pve03 is an S13, not an S12) cuts every node off, and only a console fixes it. Assert `lan_nic in ansible_facts.interfaces`, and run the play with `serial: 1`.
+36. **The Proxmox nodes don't use the Pi-hole** (docs). Their Keycloak realm needs `keycloak.lab.local` to resolve. Step 7 only changes the router's DHCP and the k3s VMs, and the nodes keep the DNS the installer set. Add the nodes to step 7, or manage their DNS in `proxmox_base`.
+37. **A lost OpenTofu token file is a dead end** (code). `proxmox_access` writes the file only in the run that creates the token. `make access` on a second machine (step 0 allows the laptop or the Mac mini) writes nothing, and the Makefile's advice ("run `make access` first") can't help. Warn when the token exists but the file doesn't, and document deleting and re-creating the token.
+38. **The templates ship the final TLS settings** (docs). `tofu/terraform.tfvars.example` has `pve_insecure = false`, and `monitoring/secrets.example.yaml` has `verify_ssl: true`. Both must be the opposite until step 8. The first `tofu plan` then fails on the certificate, and the exporter pages Telegram as critical. Ship the bootstrap values, with a comment saying when to flip them.
+39. **No step installs your SSH key for root on the nodes** (docs). The inventory and the OpenTofu provider use `root` with your key, but step 1 never runs `ssh-copy-id root@pve0N`.
+40. **Changing cloud-init later may reboot every k3s VM at once** (likely). The VMs don't set `reboot_after_update`, which the bpg provider defaults to true. Setting `dns_servers` after the first apply could restart all three together and lose etcd quorum. Check the provider, then set `reboot_after_update = false`.
+41. **`k3s.lab.local` isn't in the API certificate** (code). The Pi-hole publishes the name for the API VIP, but k3s gets only `--tls-san 10.10.20.20`.
+42. **`site.yml --check` stops at the second play** (docs and code). [Infrastructure](Infrastructure-tofu-ansible.md) documents it, but in check mode the `pveum … list` commands return nothing and `from_json` fails. Add `check_mode: false` to those read-only commands.
+43. **Secrets in `--diff` and in the process list** (security). With `--diff`, the keepalived config prints the VRRP password and the DevOps agent config prints the join token; add `diff: false` to both tasks. The Tailscale auth key and the OIDC client key are on the node's command line while their command runs.
+44. **One OpenTofu test can't fail** (test). `each_vm_clones_the_template_on_its_own_node` compares two values the code takes from the same variable.
+
+Logs and capacity:
+
+45. **The syslog listener takes logs from anyone the gateway lets through** (security). Alloy's `10.10.20.31:1514` takes plain TCP from the DevOps net, where CI jobs run, and a sender can set any `host`. Loki's retention is by time only, and local-path doesn't cap volumes. A flood can fill the VM disk that also holds etcd. List it in `SECURITY.md`, and cap Loki's ingestion rate.
+46. **The big pods have no memory requests** (capacity). Prometheus, Grafana, Alertmanager, Loki, Alloy and the four Postgres instances set none. The scheduler can stack them on one 6 GB VM, and they are the first evicted.
+47. **The disk plan undercounts the volumes** (docs). [Architecture](Architecture.md#disk-plan-per-node) counts Postgres as 2 × 10 GB. There are two clusters of two (4 × 10 GB) plus PAMv2's 5 GB, so the worst case is about 135 GB of the 150 GB disk.
+
+Labs:
+
+48. **One-way routing from VLAN 30** (likely). labgw's uplink and the Mac mini both sit on VLAN 30. The Mac's traffic to the DevOps lab goes through the router, but replies come straight back from labgw, and a router with a stateful firewall drops such connections. Add a route on the Mac, or move labgw's uplink to a VLAN with no clients.
+49. **`make unpack OVA=~/…` fails in zsh** (docs). zsh doesn't expand `~` in that word, so the script gets a literal `~` and prints no error. The console UI suggests the same form. Write `$HOME`, or have the script expand `~` and say when the file is missing.
+50. **The labs' TLS switch is probably ignored** (likely). `tofu/labs/providers.tf` sets `insecure = var.proxmox_insecure` (default `true`), and an explicit setting beats the environment, so the Makefile's `PROXMOX_VE_INSECURE=false` advice has no effect. Set `proxmox_insecure` in `tofu/labs/terraform.tfvars`.
+51. **Smaller lab items**:
+    - The OVA check passes when the manifest leaves the disk out.
+    - The vnet-tag check doesn't refuse tag 1, the untagged management network.
+    - The console UI runs any `make` target without asking.
+    - Comments name `ansible/roles/k3s` and a `pam` vnet, and say lab-ctl finds guests "by pool". It uses tags.
+
+Mac mini:
+
+52. **After a power cut nothing runs until someone logs in** (design). `macos.sh` turns on restart after power loss, but Ollama and the brain run as login agents. FileVault, which the brain's privacy page recommends, blocks automatic login, so backups and triage stop without notice. Document it; item 22's outside check would catch it.
+53. **Smaller Mac mini items**:
+    - `macos.sh` says `pam_reattach` comes from the Brewfile, but the Brewfile doesn't install it.
+    - The pages promise automatic security updates, but macOS updates wait for you. Only Rapid Security Responses and XProtect install by themselves.
+    - Under `pipefail`, `bootstrap.sh` may fail to stop Homebrew's Ollama (shellcheck SC2337).
+54. **Conflicting Pi-hole advice** (docs). [DNS](DNS-Pi-hole.md) and `dns/README.md` say to make the Pi-hole the only DNS server and also to keep a fallback. Clients that use the fallback miss `lab.local` and the blocking. The upstream resolvers aren't set (`FTLCONF_dns_upstreams`), so the image's defaults apply.
+
+CI, GitHub and versions:
+
+55. **gitleaks scans only the final files** (security). `gitleaks dir` misses a secret added and then removed inside one pull request, which still lands in the public history. Scan the commits (`gitleaks git`, with a full checkout).
+56. **Nothing checks that `*.sops.yaml` files are encrypted** (security). A plaintext `secrets.sops.yaml` would pass CI. Fail any such file without a `sops:` block.
+57. **Unpinned and missing checks** (CI). shellcheck comes from the runner image, and version 0.12 already flags `bootstrap.sh`, so CI will fail when the image updates; pin it like the other tools. Nothing checks the links in `docs/`; they all pass today.
+58. **Dependabot** (needs you). Security updates are off; alerts are on. The OpenTofu provider has had no update PR, although 0.126.0 came out on 13 December. Check Dependabot's log on GitHub: it may not read OpenTofu lock files.
+59. **PAMv2 is four releases behind** (versions). [Versions](Versions.md) says v0.1.1 is the latest; v0.4.0 came out on 17 December.

@@ -1,7 +1,8 @@
 # Mac mini (second brain host and lab control node). Apply with: brew bundle --file=mac-mini/Brewfile
 # Verify cask names with `brew search` before the first run.
 
-tap "homebrew/bundle"
+# No tap for `brew bundle` itself: it is built into Homebrew, and the old
+# homebrew/bundle tap is deprecated, so tapping it makes `brew bundle` fail.
 tap "fluxcd/tap"
 
 # Second brain

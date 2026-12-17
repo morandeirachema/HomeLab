@@ -351,9 +351,9 @@
       Authorization: "token {{ forgejo_api_token.content | b64decode | trim }}"
     body_format: json
     body:
-      data: "{{ hostvars[groups['k3s_server'][0]].k3s_ci_kubeconfig }}"
+      data: "{{ hostvars[groups['devops_k3s_server'][0]].devops_k3s_ci_kubeconfig }}"
     status_code: [201, 204]
   register: forgejo_ci_secret_stored
-  when: hostvars[groups['k3s_server'][0]].k3s_ci_kubeconfig is defined
+  when: hostvars[groups['devops_k3s_server'][0]].devops_k3s_ci_kubeconfig is defined
   changed_when: forgejo_ci_secret_stored.status == 201
   no_log: true
