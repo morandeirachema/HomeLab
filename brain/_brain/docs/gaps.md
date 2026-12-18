@@ -100,6 +100,8 @@ Rows before 81 describe the vault as it was then: one private GitHub repository 
 | 90 | `doctor` listed `99-Private/` paths and the link targets inside private notes (found 2026-12-17) | cloud agents run it (hard rule 7, the playbooks) and fix what it lists | problems there are counted, not named; `doctor --private` names them, and hard rule 2 forbids agents that flag; tested |
 | 91 | A notes folder with its own `.gitignore` could commit `99-Private/` and `.brain/` (found 2026-12-17) | seed files are copied only when missing, so the rules never arrived, and `git add -A` took private notes and the index into the history | sync never commits a file in either, whatever the `.gitignore` says, and never names one; `make brain-vault` adds missing rules and says how to untrack files git already holds; tested |
 | 92 | `./brain sync` printed what it held back only after the push step, which a notes folder without a remote never reaches | nothing told you, or an agent running `sync`, that a file was left uncommitted | it prints right after the commit |
+| 93 | A backup that kept failing raised no alert while no destination was set (found 2026-12-18) | `status` and the dashboard kept the last good date; a full disk or a missing keychain item went unnoticed | two backup intervals without a completed run is an alert, destination or not; tested |
+| 94 | No test tied `mac-mini/models.txt` to the configured models, and the brain's CI ignored files outside `brain/` that its tests read (found 2026-12-18) | after a model change, bootstrap pulled the old models with CI green | a test compares `models.txt` with `chat_model` and `embed_model`; the workflow runs when it or `docs/Gaps-and-open-items.md` changes |
 
 ## Still open
 

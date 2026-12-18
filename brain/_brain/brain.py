@@ -1667,6 +1667,12 @@ def backup_problems():
     st, out = bstate(), []
     if not st.get("archived_at"):
         out.append((False, "no backup has been made yet (./brain backup)"))
+    # Each backup run records checked_at, even when nothing changed. Two intervals without one
+    # means the runs fail (a full disk, a missing keychain item) or the loop is not running.
+    if st.get("checked_at"):
+        hours = (dt.datetime.now() - dt.datetime.fromisoformat(st["checked_at"])).total_seconds() / 3600
+        if hours >= 2 * bcfg("every_hours"):
+            out.append((True, f"no backup has completed for {int(hours)} hours; the log says why (./brain status)"))
     if not bcfg("destination"):
         out.append((False, "no backup destination: every copy is on this disk (set backup.destination)"))
         return out

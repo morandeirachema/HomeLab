@@ -36,6 +36,7 @@ How to read it:
   | 10 | .11, .12, .13: the nodes |
   | 20 | .20: API address · .21–.23: the k3s VMs · .30: ingress · .31: log collector |
   | 30 | .10: lab gateway · .50: Mac mini (a DHCP reservation) |
+| 40 | .41–.45: the PAM lab ([part 12](#12-labs)) |
 
 - [ ] **You:** a Telegram bot now: steps 1 and 2 of [Applications: Alerts](Applications.md#alerts) give you a token and a chat ID. Alertmanager won't start without them (gap 6).
 - [ ] **You:** a GitHub personal access token that can administer this repository, for `flux bootstrap` in [part 7](#7-gitops) (it adds a deploy key and pushes to `main`).
@@ -79,7 +80,7 @@ Do this before the VMs, so they get the Pi-hole from their first boot. Details: 
 
 - [ ] **You:** choose `PIHOLE_IP`, a free LAN address outside the DHCP range.
 - [ ] **You:** on the NAS, create a Container Manager project from `dns/docker-compose.yml`, with an `.env` holding `PIHOLE_PASSWORD`, `PIHOLE_IP`, `LAN_SUBNET`, `LAN_GATEWAY` and `NAS_PARENT_IF` (`eth0`, or `ovs_eth0` when Open vSwitch is on). Start it.
-- [ ] Check: `dig @<PIHOLE_IP> keycloak.lab.local` answers.
+- [ ] Check: `dig @<PIHOLE_IP> keycloak.lab.local` answers. The admin UI may not answer on HTTPS until its certificate arrives in [part 8](#8-host-certificates) (gap 64); DNS doesn't need it.
 - [ ] **You:** on the router, give out `PIHOLE_IP` as the DHCP DNS server and allow port 53 to it from VLANs 10 to 40 ([network rules](DNS-Pi-hole.md#network-rules)). Gap 54: a fallback DNS server keeps working when the NAS is down, but clients that use it don't resolve `lab.local`.
 - [ ] Keep `PIHOLE_IP` for `dns_servers` ([part 5](#5-secrets)), the nodes ([part 4](#4-proxmox-nodes)) and `uplink.dns` ([part 12](#12-labs)). The Pi-hole's own certificate comes in [part 8](#8-host-certificates).
 
@@ -144,8 +145,9 @@ Details: [Bootstrap and deploy, steps 3 and 4](Bootstrap-and-deploy.md#3-vms) an
   ```bash
   (cd tofu && tofu init && tofu plan && tofu apply)
   ```
-- [ ] keepalived and k3s, one server at a time (run Ansible from `ansible/`, where `ansible.cfg` loads the SOPS plugin):
+- [ ] keepalived and k3s, one server at a time (run Ansible from `ansible/`, where `ansible.cfg` loads the SOPS plugin). Accept the VMs' host keys first:
   ```bash
+  for ip in 10.10.20.21 10.10.20.22 10.10.20.23; do ssh debian@$ip true; done
   (cd ansible && ansible-playbook site.yml)
   ```
 - [ ] A kubeconfig for the cluster, pointed at the API address. Keep it outside the repository:
@@ -259,6 +261,7 @@ Details: [Labs: Build order](Labs.md#build-order), [DevOps lab](DevOps-lab.md#bu
   make devops
   export KUBECONFIG=~/.config/proxmox-cluster/devops-kubeconfig && kubectl get nodes   # the lab's own k3s, not the platform's
   make stack
+  export KUBECONFIG=~/.config/proxmox-cluster/kubeconfig   # back to the platform, for make pam and the rest
   ```
   From the Mac mini, if the router drops the lab's replies (they come back from labgw directly, gap 48), add a route on the Mac. It lasts until the next restart: `sudo route -n add -net 10.20.20.0/24 10.10.30.10`.
 - [ ] **You:** open `http://10.20.20.20:3000/` as `labadmin` (password in `~/.config/proxmox-cluster/forgejo-admin-password`) and change the password ([The forge](DevOps-lab.md#the-forge)). After `make stack`, watch its run under Actions; Grafana is at `http://10.20.20.11:30300/` ([Deploy from CI](DevOps-lab.md#deploy-from-ci-the-monitoring-stack)).
@@ -270,6 +273,16 @@ Details: [Labs: Build order](Labs.md#build-order), [DevOps lab](DevOps-lab.md#bu
   ```
 - [ ] **You:** from the Proxmox console, log in to Kali as `kali`/`kali`, run `passwd`, then [check the isolation](Cyber-range.md#check-the-isolation-first) before anything else. Snapshot the clean state with the lab stopped: `make lab LAB=cyber CMD=stop`, then `make lab LAB=cyber CMD=snapshot NAME=clean`.
 - [ ] Once certificates are trusted (part 8), set `proxmox_insecure = false` in `tofu/labs/terraform.tfvars`. The `PROXMOX_VE_INSECURE` variable alone doesn't change it (gap 50).
+
+- [ ] The PAM lab ([PAM lab](PAM-lab.md)), once the WALLIX media, the Windows Server ISO and the trial licence are ready. It runs in turns with the labs above: `make pam CMD=start` stops them and k3s-3.
+  ```bash
+  # upload the files to their nodes (PAM-lab.md, step 3), then in tofu/terraform.tfvars:
+  #   pam_lab_enabled = true and pam_lab_media = { ... }
+  (cd tofu && tofu plan && tofu apply)   # only with the PAM lab stopped
+  export KUBECONFIG=~/.config/proxmox-cluster/kubeconfig
+  make pam CMD=start
+  make pam CMD=stop
+  ```
 
 The CISSP projects need no setup of their own ([CISSP labs](CISSP-labs.md)). The console UI is `make tui`.
 

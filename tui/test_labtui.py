@@ -199,6 +199,22 @@ def test_pam_guests_are_labelled_but_not_a_lab(settings):
     assert "pam" not in labs  # no lab-wide start that would skip make pam's k3s-3 swap
 
 
+def guest(name, tags, status="stopped"):
+    return labtui.Guest(vmid=1, name=name, node="pve03", kind="qemu", status=status, cpu=0,
+                        maxcpu=2, mem=0, maxmem=0, uptime=0, tags=tags, template=False)
+
+
+def test_starts_that_would_skip_the_pam_swap_are_refused():
+    k3s3, bastion = guest("k3s-3", ["k3s", "k3s-3"]), guest("bastion-2", ["lab", "pam"])
+    forge = guest("forge", ["devops", "lab"])
+    assert labtui.start_refusal([k3s3, bastion, forge], bastion)
+    assert labtui.start_refusal([k3s3, bastion, forge], k3s3)
+    assert labtui.start_refusal([k3s3, bastion, forge], forge) is None
+    running = guest("bastion-2", ["lab", "pam"], status="running")
+    assert labtui.start_refusal([running, forge], forge)  # no other lab while PAM runs
+    assert labtui.start_refusal([running, forge])          # nor a lab-wide start
+
+
 def test_api_errors_are_reported(settings):
     settings.token = "wrong"
     with pytest.raises(labtui.APIError, match="HTTP 401"):

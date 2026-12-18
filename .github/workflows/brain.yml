@@ -1,17 +1,22 @@
 name: brain
 
 # The second brain's engine (brain/): its tests, which also keep its docs in step with it, and the
-# script that creates a notes folder. Runs only when brain/ changes. The notes are never in this repo.
+# script that creates a notes folder. Runs when brain/ or a file its tests read changes. The notes
+# are never in this repo.
 on:
   push:
     branches: [main]
     paths:
       - "brain/**"
       - ".github/workflows/brain.yml"
+      - "mac-mini/models.txt"          # test_docs checks it against config.json
+      - "docs/Gaps-and-open-items.md"  # brain/_brain/docs/gaps.md links to its "Open" heading
   pull_request:
     paths:
       - "brain/**"
       - ".github/workflows/brain.yml"
+      - "mac-mini/models.txt"          # test_docs checks it against config.json
+      - "docs/Gaps-and-open-items.md"  # brain/_brain/docs/gaps.md links to its "Open" heading
 
 permissions:
   contents: read

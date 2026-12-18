@@ -8,7 +8,10 @@
 #   scripts/lab-ctl.sh LAB rollback NAME   roll every guest back to NAME (on ZFS only the newest works)
 #   scripts/lab-ctl.sh LAB snapshots       list each guest's snapshots
 #
-# LAB is a lab name from config/labs.yml (OpenTofu tags its guests with it).
+# LAB is a lab name from config/labs.yml (OpenTofu tags its guests with it), or infra
+# (labgw). Other tags are refused: k3s or terraform would reach the platform's VMs, and
+# pam or k3s-3 must go through scripts/pam-lab.sh (make pam), which sets LAB_CTL_SWAP=1.
+# While the PAM lab runs, no other lab starts: it is using their memory.
 # Guests are found wherever they run now, so migrations do not matter.
 #
 # Environment (all optional):
@@ -42,6 +45,14 @@ for v in LAB_START_DELAY LAB_TASK_TIMEOUT; do
 done
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
+LABS=$(awk '/^labs:/ { p = 1; next } p && /^[^ #]/ { p = 0 } p && /^  [a-z0-9_-]+:/ { sub(/^  /, ""); sub(/:.*/, ""); print }' \
+         "$REPO_ROOT/config/labs.yml" | tr '\n' ' ')
+case " infra $LABS" in
+  *" $LAB "*) ;;
+  *) if [[ ${LAB_CTL_SWAP:-} == 1 && ( $LAB == pam || $LAB == k3s-3 ) ]]; then :
+     elif [[ $LAB == pam || $LAB == k3s-3 ]]; then die "use make pam CMD=$CMD: the PAM lab swaps with k3s-3 (scripts/pam-lab.sh)"
+     else die "unknown lab '$LAB': one of infra ${LABS}(config/labs.yml)"; fi ;;
+esac
 if [[ -z ${PROXMOX_VE_ENDPOINT:-} ]]; then
   # The first ansible_host after the proxmox group's key, as OpenTofu uses the first node.
   # Works for both block style and flow style ({ ansible_host: ... }) host entries.
@@ -106,7 +117,12 @@ task() {  # task <node> <path> [curl --data... args]
 }
 
 # "<vmid> <node> <qemu|lxc> <status> <name>" per guest tagged $LAB, by VMID.
-GUESTS=$(api GET "/cluster/resources?type=vm" | jq -r --arg lab "$LAB" '
+RESOURCES=$(api GET "/cluster/resources?type=vm")
+if [[ $CMD == start && $LAB != pam ]]; then
+  pam_up=$(jq -r '[ .[] | select(((.tags // "") | split(";") | index("pam")) != null and .status == "running") | .name ] | join(", ")' <<<"$RESOURCES")
+  [[ -z $pam_up ]] || die "the PAM lab is running ($pam_up) and uses this memory: make pam CMD=stop first"
+fi
+GUESTS=$(jq -r --arg lab "$LAB" <<<"$RESOURCES" '
   [ .[] | select(((.tags // "") | split(";") | index($lab)) != null) ]
   | sort_by(.vmid)[] | "\(.vmid) \(.node) \(.type) \(.status) \(.name // "-")"')
 [[ -n $GUESTS ]] || die "no guests tagged '$LAB' (is the lab deployed? see tofu/labs/)"

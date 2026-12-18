@@ -22,6 +22,9 @@ spec:
   privateKey:
     algorithm: ECDSA
     size: 256
+    # Keep the key at renewal (cert-manager 1.18+ defaults to Always), so leaves keep chaining
+    # to the CA that clients already trust. Alert LabCAExpiringSoon says when to reinstall it.
+    rotationPolicy: Never
   issuerRef:
     name: selfsigned-bootstrap
     kind: ClusterIssuer

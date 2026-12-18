@@ -15,6 +15,10 @@ resource "proxmox_virtual_environment_vm" "k3s" {
   }
 
   lifecycle {
+    # Power is not OpenTofu's after creation: make pam stops k3s-3 for the PAM lab, and an
+    # apply meanwhile must not start it next to the lab (on_boot still starts it at boot).
+    ignore_changes = [started]
+
     precondition {
       condition     = contains(keys(var.template_vmids), each.value.pve_node)
       error_message = "No template VMID for ${each.value.pve_node}: add it to template_vmids (one template per node)."
@@ -76,9 +80,10 @@ resource "proxmox_virtual_environment_vm" "k3s" {
 # WALLIX's database replication refuses cloned VMs.
 locals {
   pam_lab = { for name, vm in var.pam_lab_vms : name => merge(vm, {
-    image = try(var.pam_lab_media[name].image, null)
-    iso   = try(var.pam_lab_media[name].iso, null)
-    disk  = vm.windows ? "sata0" : "scsi0"
+    image     = try(var.pam_lab_media[name].image, null)
+    iso       = try(var.pam_lab_media[name].iso, null)
+    installed = try(var.pam_lab_media[name].installed, false)
+    disk      = vm.windows ? "sata0" : "scsi0"
   }) if var.pam_lab_enabled }
 }
 
@@ -140,8 +145,8 @@ resource "proxmox_virtual_environment_vm" "pam_lab" {
     ignore_changes = [started] # lab-ctl starts and stops these
 
     precondition {
-      condition     = !each.value.windows || each.value.iso != null
-      error_message = "${each.key}: a Windows VM needs an installer: set pam_lab_media[\"${each.key}\"].iso."
+      condition     = !each.value.windows || each.value.iso != null || each.value.installed
+      error_message = "${each.key}: a Windows VM needs an installer: set pam_lab_media[\"${each.key}\"].iso (or installed = true once Windows is in)."
     }
   }
 }

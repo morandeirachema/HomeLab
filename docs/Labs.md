@@ -43,7 +43,7 @@ flowchart TB
 |---|---|---|
 | Declaration | `config/labs.yml` | The uplink, storage, segments, gateway, pools, every lab's VMs, the log collector |
 | Addresses | `ansible/inventory.yml` | `lab_gateway` and `devops` groups; OpenTofu reads them too |
-| Proxmox objects | `tofu/labs/` (its own state) | SDN zone and vnets, pools, `labgw`, lab VMs from cloud-init or imported disk images. Plan-time checks refuse duplicate VMIDs, bad names, addresses outside their net, and vnet tags 10–40 (the platform's) |
+| Proxmox objects | `tofu/labs/` (its own state) | SDN zone and vnets, pools, `labgw`, lab VMs from cloud-init or imported disk images. Plan-time checks refuse duplicate VMIDs, bad names, addresses outside their net, and vnet tags 10, 20, 30 and 40 (the platform's) |
 | Configuration | `ansible/playbooks/` | `lab-gateway.yml`, `devops.yml`, `log-forward.yml`, `remote-access.yml`, `control-node.yml` |
 | Operation | `Makefile`, `scripts/`, `tui/` | `make lab`, `make tui`, `make unpack`, `make kali` ([Remote access](Remote-access.md)) |
 
@@ -112,13 +112,13 @@ Not everything has to run at once. The labs fall into two groups that take turns
 
 | Node | Guests | Memory left | Disk (GiB, of about 195 free) | vCPU on 4 threads |
 |---|---|---|---|---|
-| pve01 | k3s-1, labgw, bastion-1 (4 GB, 50 GiB) | about 4 GB | 52 | 4 |
+| pve01 | k3s-1, labgw, bastion-1 (4 GB, 50 GiB) | about 4 GB | 52 | 5 |
 | pve02 | k3s-2, am-1 (4 GB, 50 GiB), the DC (Windows Server Core, 2 GB, 64 GiB) | about 2.5 GB | 134, with devk3s1's disk | 6 |
 | pve03 | bastion-2, am-2 (4 GB, 50 GiB each); k3s-3 stopped | about 6.5 GB | 160, with the DevOps disks | 4 |
 
 Each pair is split across two nodes. The DC runs Server Core: with the Desktop Experience (4 GB recommended) pve02 would keep 0.5 GB. Sizes are the vendors' minimums (open item 61).
 
-**Everything else:** the DevOps lab and the cyber range, with all three k3s VMs. The table above gives about 19 GB for the range, 17 GB after Kali's 2 GB, and Kali's 81 GiB disk fits on any node.
+**Everything else:** the DevOps lab and the cyber range, with all three k3s VMs. The table above gives about 19 GB for the range, 17 GB after Kali's 2 GB, Disks don't take turns: a stopped VM keeps its disk. With the PAM lab built, pve01 has about 140 GiB free and pve02 and pve03 about 60 and 35 GiB, so put Kali's 81 GiB disk on pve01.
 
 ## Checks
 

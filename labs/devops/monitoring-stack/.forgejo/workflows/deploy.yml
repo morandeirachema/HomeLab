@@ -46,6 +46,11 @@ jobs:
           KUBECONFIG=$(mktemp)
           export KUBECONFIG
           printf '%s\n' "$KUBECONFIG_DATA" > "$KUBECONFIG"
-          kubectl apply -k .
+          # Prune what left the repository, and the ConfigMaps each config change leaves
+          # behind. Only these namespaced kinds (the account can't list cluster-wide ones);
+          # PersistentVolumeClaims are never pruned, so a rename can't delete the data.
+          kubectl apply -k . --prune -l app.kubernetes.io/part-of=monitoring \
+            --prune-allowlist=core/v1/ConfigMap --prune-allowlist=core/v1/Service \
+            --prune-allowlist=apps/v1/Deployment
           kubectl rollout status deployment/prometheus --timeout=5m
           kubectl rollout status deployment/grafana --timeout=5m

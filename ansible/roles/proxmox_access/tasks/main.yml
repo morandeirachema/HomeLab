@@ -118,6 +118,22 @@
   changed_when: true
   no_log: true # the client secret
 
+# pveum never shows the stored secret, so it is set again on every run: a secret changed
+# in SOPS then reaches Proxmox (sign-ins would fail with the old one).
+- name: Keep the Keycloak realm's client secret current
+  ansible.builtin.command:
+    argv:
+      - pveum
+      - realm
+      - modify
+      - "{{ proxmox_access_oidc_realm }}"
+      - --client-key={{ pve_oidc_client_secret }}
+  when:
+    - pve_oidc_client_secret is defined
+    - proxmox_access_oidc_realm in (proxmox_access_realms.stdout | from_json | map(attribute='realm') | list)
+  changed_when: false
+  no_log: true # the client secret
+
 - name: List groups
   ansible.builtin.command: pveum group list --output-format json
   register: proxmox_access_groups

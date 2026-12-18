@@ -21,6 +21,12 @@ env:
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
   PROMETHEUS_VERSION: 3.17.0
   PROMETHEUS_SHA256: 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
+  # kustomize builds the manifests as Flux's kustomize-controller would, not the copy inside
+  # the runner's kubectl; yq extracts the alert rules. Both checked like the tools above.
+  KUSTOMIZE_VERSION: v5.8.3
+  KUSTOMIZE_SHA256: cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61
+  YQ_VERSION: v4.55.1
+  YQ_SHA256: 6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9
   # Schemas for CRDs (Flux, cert-manager, CNPG, MetalLB, Keycloak, Prometheus Operator, Traefik).
   CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
 
@@ -66,7 +72,7 @@ jobs:
           python-version: "3.13"
       - run: pip install ansible-core==2.22.1 ansible-lint==26.11.1 yamllint==1.38.0
       - name: yamllint (vendored Keycloak manifests excluded)
-        run: find gitops labs -name '*.yaml' -not -path '*/keycloak-operator/*' -print0 | xargs -0 yamllint -d relaxed ansible dns config
+        run: find gitops labs \( -name '*.yaml' -o -name '*.yml' \) -not -path '*/keycloak-operator/*' -print0 | xargs -0 yamllint -d relaxed ansible dns config
       - name: ansible-lint (production profile), the platform and the lab playbooks
         working-directory: ansible
         run: ansible-lint --profile production site.yml playbooks/*.yml
@@ -88,11 +94,18 @@ jobs:
           echo "${KUBECONFORM_SHA256}  kubeconform-linux-amd64.tar.gz" | sha256sum -c -
           tar -xzf kubeconform-linux-amd64.tar.gz kubeconform
           sudo mv kubeconform /usr/local/bin/
+      - name: Install kustomize
+        run: |
+          curl -sSfLO "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          echo "${KUSTOMIZE_SHA256}  kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | sha256sum -c -
+          tar -xzf "kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" kustomize
+          sudo mv kustomize /usr/local/bin/
+          kustomize version
       - name: Build and validate kustomize output
         run: |
           for k in gitops/infrastructure/controllers gitops/infrastructure/configs gitops/monitoring gitops/apps; do
             echo "== $k"
-            kubectl kustomize "$k" > /dev/null
+            kustomize build "$k" > /dev/null
           done
       - name: Schema check, CRDs included (missing schemas fail)
         run: |
@@ -101,7 +114,7 @@ jobs:
             -skip kustomize.config.k8s.io/v1beta1/Kustomization,apiextensions.k8s.io/v1/CustomResourceDefinition \
             gitops
       - name: Schema check, the DevOps lab's stack (deployed by its forge, not by Flux)
-        run: kubectl kustomize labs/devops/monitoring-stack | kubeconform -strict -summary -
+        run: kustomize build labs/devops/monitoring-stack | kubeconform -strict -summary -
 
   tui:
     runs-on: ubuntu-latest
@@ -153,7 +166,10 @@ jobs:
           PIHOLE_IP: 192.0.2.53
           LAN_SUBNET: 192.0.2.0/24
           LAN_GATEWAY: 192.0.2.1
-        run: docker compose -f dns/docker-compose.yml config -q
+        # The runner image's Compose plugin, not pinned: its version is printed for the log.
+        run: |
+          docker compose version
+          docker compose -f dns/docker-compose.yml config -q
       - name: actionlint
         run: |
           cd "$RUNNER_TEMP"
@@ -167,8 +183,11 @@ jobs:
           curl -sSfLO "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
           echo "${PROMETHEUS_SHA256}  prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz" | sha256sum -c -
           tar -xzf "prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz" --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
+          curl -sSfLo yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+          echo "${YQ_SHA256}  yq" | sha256sum -c -
+          chmod +x yq
           cd "$GITHUB_WORKSPACE/.github/tests"
-          yq '.spec' "$GITHUB_WORKSPACE/gitops/monitoring/alert-rules.yaml" > lab-alerts.rules.yaml
+          "$RUNNER_TEMP/yq" '.spec' "$GITHUB_WORKSPACE/gitops/monitoring/alert-rules.yaml" > lab-alerts.rules.yaml
           "$RUNNER_TEMP/promtool" check rules lab-alerts.rules.yaml
           "$RUNNER_TEMP/promtool" test rules alert-rules.test.yaml
       - name: gitleaks (committed secrets in the working tree)

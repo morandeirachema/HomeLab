@@ -10,11 +10,17 @@
 # with no spare: losing one more node stops the API until k3s-3 is back. Pods whose
 # local-path volume is on k3s-3 stay Pending meanwhile.
 #
-# Needs kubectl, with KUBECONFIG pointing at the platform cluster (the API VIP), plus
-# what scripts/lab-ctl.sh needs (curl, jq, the Proxmox token). Runs with macOS's bash 3.2.
+# Alerts: start silences what k3s-3's absence sets off (its VM, node, etcd member and
+# scrape targets) for 24 hours, through amtool inside the Alertmanager pod; stop expires
+# those silences. Other alerts still reach Telegram.
+#
+# Needs kubectl, with KUBECONFIG pointing at the platform cluster (the API VIP), not the
+# DevOps lab's devops-kubeconfig, plus what scripts/lab-ctl.sh needs (curl, jq, the
+# Proxmox token). Runs with macOS's bash 3.2.
 set -euo pipefail
 
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+warn() { printf 'WARN: %s\n' "$*" >&2; }
 log()  { printf '==> %s\n' "$*"; }
 usage() { sed -n '2,/^set /s/^# \{0,1\}//p' "$0"; exit 1; }
 
@@ -23,9 +29,14 @@ case $CMD in start|stop|status) ;; *) usage ;; esac
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 LAB_CTL="$REPO_ROOT/scripts/lab-ctl.sh"
+export LAB_CTL_SWAP=1        # lets lab-ctl reach the pam and k3s-3 tags
 NODE=k3s-3                  # the k3s VM's name, Proxmox tag and Kubernetes node name
 PEERS="k3s-1 k3s-2"         # must stay up: etcd's quorum while k3s-3 is off
-command -v kubectl >/dev/null || die "missing command: kubectl"
+NODE_ID=qemu/203            # k3s-3's VMID (tofu/variables.tf), as the PVE exporter labels it
+NODE_IP=10.10.20.23
+AM_POD=alertmanager-kube-prometheus-stack-alertmanager-0
+SILENCE_BY=pam-lab.sh
+for c in kubectl jq; do command -v "$c" >/dev/null || die "missing command: $c"; done
 
 # The lab names in config/labs.yml (the keys under labs:).
 other_labs() {
@@ -44,6 +55,28 @@ lab_ctl() {
   printf '%s\n' "$out"
 }
 
+amtool() {
+  kubectl -n monitoring exec "$AM_POD" -c alertmanager -- amtool --alertmanager.url=http://127.0.0.1:9093 "$@"
+}
+
+silence_on() {
+  local m
+  for m in "id=$NODE_ID" "node=$NODE" "instance=~${NODE_IP//./\\.}(:.*)?" alertname=etcdMembersDown alertname=TargetDown; do
+    amtool silence add --author="$SILENCE_BY" --duration=24h \
+      --comment="$NODE is stopped for the PAM lab (make pam CMD=stop ends this)" "$m" >/dev/null \
+      || { warn "could not silence $m: Telegram will get $NODE's alerts"; return 0; }
+  done
+  log "silenced $NODE's alerts for 24 h"
+}
+
+silence_off() {
+  local ids id
+  ids=$(amtool silence query -o json 2>/dev/null | jq -r --arg by "$SILENCE_BY" '.[] | select(.createdBy == $by) | .id') \
+    || { warn "could not read the silences: expire the $SILENCE_BY ones in Alertmanager by hand"; return 0; }
+  for id in $ids; do amtool silence expire "$id" || warn "could not expire silence $id"; done
+  [[ -z $ids ]] || log "expired the PAM lab's silences"
+}
+
 node_ready() {
   [[ $(kubectl get node "$1" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null) == True ]]
 }
@@ -59,12 +92,13 @@ case $CMD in
     # Fails with "no guests tagged 'pam'" before anything stops if the lab isn't built.
     "$LAB_CTL" pam status >/dev/null
     for peer in $PEERS; do
-      node_ready "$peer" || die "$peer is not Ready: stopping $NODE now would leave etcd without quorum"
+      node_ready "$peer" || die "$peer is not Ready (or KUBECONFIG isn't the platform's: now ${KUBECONFIG:-~/.kube/config}): stopping $NODE now would leave etcd without quorum"
     done
     for lab in $(other_labs); do
       log "stop the $lab lab"
       lab_ctl "$lab" stop || die "could not stop the $lab lab; the PAM lab would not fit"
     done
+    silence_on
     log "drain $NODE"
     # A pod that can't be evicted (a PodDisruptionBudget, such as a CloudNativePG primary's)
     # stops the drain here, before anything is shut down.
@@ -82,6 +116,7 @@ case $CMD in
     kubectl wait --for=condition=Ready "node/$NODE" --timeout=600s \
       || die "$NODE isn't Ready after 10 minutes; it stays cordoned. Check it, then: kubectl uncordon $NODE"
     kubectl uncordon "$NODE"
+    silence_off
     log "$NODE is back. Pods return to it as they are rescheduled; local-path pods resume there now"
     ;;
 esac

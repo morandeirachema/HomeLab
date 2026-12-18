@@ -45,7 +45,7 @@ Tailscale needs no open ports on the router. Never port-forward 8006 or 22 to th
    ```yaml
    tailscale_enabled: true
    ```
-2. **One** node is the subnet router: create `ansible/host_vars/pve01.yml` with `tailscale_subnet_router: true` (next to `lan_nic`). It advertises the platform VLANs (`tailscale_platform_routes`: 10.10.10.0/24, 10.10.20.0/24, 10.10.30.0/24) and every routed lab net from `config/labs.yml` (`lab_routed_nets` in `ansible/group_vars/all/labs.yml`). The isolated cyber range is never advertised.
+2. **One** node is the subnet router: create `ansible/host_vars/pve01.yml` with `tailscale_subnet_router: true` (next to `lan_nic`). It advertises the platform VLANs (`tailscale_platform_routes`: 10.10.10.0/24, 10.10.20.0/24, 10.10.30.0/24, and 10.10.40.0/24 for the [PAM lab](PAM-lab.md)) and every routed lab net from `config/labs.yml` (`lab_routed_nets` in `ansible/group_vars/all/labs.yml`). The isolated cyber range is never advertised.
 3. Generate a **one-off** (not reusable) auth key in the Tailscale admin console. That's Tailscale's own advice in [Securely handle an auth key](https://tailscale.com/docs/features/access-control/auth-keys/how-to/secure-auth-keys). Load it without it landing in your shell history, then:
    ```sh
    export TS_AUTHKEY=$(cat)       # paste the key, then Ctrl-D

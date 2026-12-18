@@ -144,3 +144,24 @@ run "k3s_vms_carry_their_own_name_as_a_tag" {
     error_message = "k3s-3 needs its name as a tag, so make pam can stop it alone."
   }
 }
+
+run "an_installed_dc_needs_no_iso_and_boots_first" {
+  command = plan
+
+  variables {
+    pam_lab_enabled = true
+    pam_lab_media = {
+      "ad-dc" = { installed = true }
+    }
+  }
+
+  assert {
+    condition     = length(proxmox_virtual_environment_vm.pam_lab["ad-dc"].cdrom) == 0
+    error_message = "An installed DC keeps no CD drive, so its ISO can be deleted."
+  }
+
+  assert {
+    condition     = alltrue([for name, vm in proxmox_virtual_environment_vm.pam_lab : name == "ad-dc" || vm.vm_id > proxmox_virtual_environment_vm.pam_lab["ad-dc"].vm_id])
+    error_message = "The DC must have the lowest VMID: lab-ctl starts in VMID order."
+  }
+}

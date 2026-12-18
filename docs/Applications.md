@@ -13,7 +13,7 @@ Namespace `monitoring`.
 | Uptime Kuma | Plain Deployment, PVC 2 GB | Image `louislam/uptime-kuma:2.5.13`. Ingress at `uptime.lab.local` (its own login) |
 | Alert rules | PrometheusRule `lab-alerts` (`alert-rules.yaml`) plus the chart's default rules | See [Alerts](#alerts) |
 | Proxmox exporter | Deployment `pve-exporter` (image 3.12.0) and a ServiceMonitor | Asks pve01 for the whole cluster. Config from the `pve-exporter-credentials` secret (`pve.yml`): user `monitoring@pve`, token `exporter`, created by hand ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.8). It trusts the lab CA through `REQUESTS_CA_BUNDLE`. The path, port 9221 and scrape parameters follow the exporter's defaults; the scrape is unconfirmed until the first deploy |
-| Blackbox exporter | HelmRelease, chart `prometheus-blackbox-exporter` `12.1.1` | Probes `https://pve01–03.lab.local:8006`, the Pi-hole, Keycloak and Grafana every 5 minutes and checks each served certificate against the lab CA. This is what sees the host certificates, which cert-manager can't |
+| Blackbox exporter | HelmRelease, chart `prometheus-blackbox-exporter` `12.1.1` | Probes `https://pve01–03.lab.local:8006`, the Pi-hole, Keycloak and Grafana every minute and checks each served certificate against the lab CA. This is what sees the host certificates, which cert-manager can't |
 
 ```mermaid
 flowchart LR
@@ -54,10 +54,11 @@ The chart's default rules cover nodes, pods, volumes, kube-state-metrics, Promet
 | `ProxmoxHostDown` | a host's node-exporter doesn't answer for 3 minutes; works without the exporter, and names the host | critical |
 | `ProxmoxClusterNotQuorate` | the Proxmox cluster loses quorum | critical |
 | `ProxmoxNodeOffline` | a Proxmox node is offline for 2 minutes | critical |
-| `ProxmoxK3sVMNotRunning` | a VM tagged `k3s` (not a template) is stopped for 5 minutes | critical |
+| `ProxmoxK3sVMNotRunning` | a VM tagged `k3s` (not a template) is stopped for 5 minutes. `make pam CMD=start` silences it, and k3s-3's other alerts, while the PAM lab runs | critical |
 | `ProxmoxStorageUnavailable` | a storage is unavailable for 10 minutes | warning |
 | `ProxmoxStorageFilling` / `ProxmoxStorageAlmostFull` | a storage is over 85% for 15 minutes / 95% for 5 minutes | warning / critical |
 | `CertificateExpiringSoon` | a cert-manager certificate has under 14 days left (renewal is failing) | warning |
+| `LabCAExpiringSoon` | the lab CA has under 120 days left. It renews itself 30 days before expiry with the same key; reinstall the new `ca.crt` on every client then | warning |
 | `CertificateNotReady` | a certificate isn't ready for 15 minutes | warning |
 | `TLSCertificateExpiringSoon` | a certificate an endpoint serves has under 21 days left: for a Proxmox node or the Pi-hole, the renewed copy is waiting to be installed | warning |
 | `EndpointProbeFailing` | an HTTPS endpoint fails its probe for 15 minutes | warning |
