@@ -10,7 +10,7 @@ Wallix Bastion and Wallix AM are a one-month trial. They aren't on this cluster 
 
 ## When it starts
 
-1. Decide where it runs: the labs layer on these nodes (a `wallix` lab and pool in `config/labs.yml`), stopping the other labs while it runs.
+1. It runs as the PAM lab: two Access Managers, two Bastions, Keycloak and an AD domain controller, with the other labs and k3s-3 stopped. Layout: [Labs: Two labs, one at a time](Labs.md#two-labs-one-at-a-time).
 2. Get the trial image and licence from WALLIX first, so the trial clock isn't spent on setup.
 3. Check the WALLIX 12.3 deployment guide for hypervisor support and minimum resources. The search didn't find these.
 4. Re-enable the entries (or add them for the new host), then run `tofu plan`.
@@ -27,4 +27,4 @@ The labs layer ([Labs](Labs.md)) can now import appliances from OVAs, so either 
 | Wallix OVAs only | Bastion and Access Manager imported with `make unpack OVA=...` into a `wallix` lab in `config/labs.yml`, with local accounts | The PAM products themselves: targets, authorizations, session recording |
 | Keycloak plus the Bastion and Access Manager OVAs | The same appliances, with Keycloak as the identity provider for Access Manager (and, through it, the Bastion), using the `lab` realm and its groups | PAM and federation together: SSO into the access portal, group-based authorizations, MFA from Keycloak |
 
-The second builds on the [Keycloak lab](Keycloak-lab.md). Before choosing, check in the WALLIX 12.x documentation which identity-provider protocols (SAML or OpenID Connect) Access Manager supports, and the appliances' memory needs against the [memory budget](Labs.md#memory-budget). The commented-out sizes (8 GB and 4 GB, 100 and 60 GiB of disk) don't fit on pve03 at all, even with the other labs stopped: see [Gaps](Gaps-and-open-items.md), open items 60 and 61.
+The second builds on the [Keycloak lab](Keycloak-lab.md). Before choosing, check in the WALLIX 12.x documentation which identity-provider protocols (SAML or OpenID Connect) Access Manager supports, and the appliances' memory needs against the [memory budget](Labs.md#memory-budget). The layout in [Labs](Labs.md#two-labs-one-at-a-time) fits the four appliances at 4 GB each; [Gaps](Gaps-and-open-items.md), open items 60 and 61, say what it costs and what to check.
