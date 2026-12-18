@@ -7,7 +7,7 @@ Practice environments next to the platform: a DevOps lab, a cyber range and opti
 | DevOps | `devops`, VLAN 120, `10.20.20.0/24`, internet allowed | A practice k3s (server + agent) and Forgejo with an Actions runner, whose CI deploys into that k3s | [DevOps lab](DevOps-lab.md) |
 | Cyber range | `cyber`, VLAN 130, `10.20.30.0/24`, isolated | Kali and intentionally vulnerable targets, for CEH-style practice | [Cyber range](Cyber-range.md) |
 | CISSP (optional) | any | Eight projects, one per CISSP domain, on this lab's real controls | [CISSP labs](CISSP-labs.md) |
-| Wallix | VLAN 40 (platform) | Still deferred | [Deferred: Wallix](Deferred-Wallix.md) |
+| PAM lab (WALLIX, AD DC) | VLAN 40 (platform) | Built by `tofu/` when `pam_lab_enabled`; `make pam` | [PAM lab](PAM-lab.md) |
 
 ## How it fits together
 
@@ -103,6 +103,22 @@ Each node has 16 GB. The k3s VM takes 6 GB and Proxmox itself about 1.5 GB, whic
 | pve03 | k3s-3 (6 GB) | devk3s2, forge (4 GB) | about 4 GB |
 
 Run one lab at a time if they don't fit together (`make lab LAB=devops CMD=stop`).
+
+### Two labs, one at a time
+
+Not everything has to run at once. The labs fall into two groups that take turns; the platform (k3s, labgw) runs under both.
+
+**The PAM lab:** two WALLIX Access Managers, two Bastions, Keycloak (already in k3s) and an Active Directory domain controller. `make pam CMD=start` stops the DevOps lab and the range, drains and stops k3s-3, then starts it; `make pam CMD=stop` undoes it ([PAM lab](PAM-lab.md)):
+
+| Node | Guests | Memory left | Disk (GiB, of about 195 free) | vCPU on 4 threads |
+|---|---|---|---|---|
+| pve01 | k3s-1, labgw, bastion-1 (4 GB, 50 GiB) | about 4 GB | 52 | 4 |
+| pve02 | k3s-2, am-1 (4 GB, 50 GiB), the DC (Windows Server Core, 2 GB, 64 GiB) | about 2.5 GB | 134, with devk3s1's disk | 6 |
+| pve03 | bastion-2, am-2 (4 GB, 50 GiB each); k3s-3 stopped | about 6.5 GB | 160, with the DevOps disks | 4 |
+
+Each pair is split across two nodes. The DC runs Server Core: with the Desktop Experience (4 GB recommended) pve02 would keep 0.5 GB. Sizes are the vendors' minimums (open item 61).
+
+**Everything else:** the DevOps lab and the cyber range, with all three k3s VMs. The table above gives about 19 GB for the range, 17 GB after Kali's 2 GB, and Kali's 81 GiB disk fits on any node.
 
 ## Checks
 

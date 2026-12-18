@@ -31,7 +31,7 @@ Every configuration value the repo sets, in one place. Values come from the file
 | 10 | 10.10.10.0/24 | Proxmox management | Ansible `proxmox_base`, PAMv2 egress |
 | 20 | 10.10.20.0/24 | Kubernetes nodes, API VIP, ingress VIP | `tofu/main.tf` (k3s NIC on VLAN 20), MetalLB, Pi-hole records, PAMv2 egress |
 | 30 | 10.10.30.0/24 | Services: Mac mini, lab gateway uplink | Pi-hole records, `config/labs.yml` (`uplink`) |
-| 40 | 10.10.40.0/24 | Security lab (Wallix, deferred) | `tofu/main.tf` (the Wallix resource; its VM list is empty), PAMv2 egress |
+| 40 | 10.10.40.0/24 | PAM lab (WALLIX, AD DC) | `tofu/main.tf` (the `pam_lab` resource, off until `pam_lab_enabled`), PAMv2 egress |
 | 120 | 10.20.20.0/24 | DevOps lab (SDN vnet `devops`) | `config/labs.yml` |
 | 130 | 10.20.30.0/24 | Cyber range (SDN vnet `cyber`, isolated) | `config/labs.yml` |
 
@@ -47,7 +47,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | k3s VMs | VMIDs 201–203, 2 vCPU, 6144 MB RAM, 150 GB disk, full clone of the template on the same node | `tofu/variables.tf`, `tofu/main.tf` |
 | k3s VM DNS | `dns_servers` (set it to the Pi-hole); empty uses the Proxmox host's DNS | `tofu/terraform.tfvars` |
 | k3s VM login | user `debian`, SSH key from `ssh_public_key` | `tofu/main.tf` |
-| Wallix VMs | VMIDs 301–302, VLAN 40 (commented out, deferred) | `tofu/variables.tf` |
+| PAM lab VMs | VMIDs 301–305, 10.10.40.41–45, VLAN 40 (off until `pam_lab_enabled`) | `tofu/variables.tf` |
 | Proxmox API | `pve_endpoint` `https://10.10.10.11:8006/`, `pve_insecure = false` (needs the lab CA on the nodes) | `tofu/terraform.tfvars` (git-ignored), `tofu/variables.tf` |
 | Proxmox token | `tofu@pve!tofu` (`--privsep 1`; role `TofuProvisioner` on `/` for the user and the token), created by Ansible | `ansible/roles/proxmox_access/defaults/main.yml`, `tofu/terraform.tfvars` |
 

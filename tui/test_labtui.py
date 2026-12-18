@@ -190,6 +190,15 @@ def test_fetch_state(settings, fake_api):
         "labgw": "infra", "k3s-1": "-", "forge": "devops", "kali": "cyber"}
 
 
+def test_pam_guests_are_labelled_but_not_a_lab(settings):
+    labs = labtui.lab_names(settings.lab)
+    bastion = labtui.Guest(vmid=301, name="bastion-1", node="pve01", kind="qemu", status="stopped",
+                           cpu=0, maxcpu=2, mem=0, maxmem=0, uptime=0, tags=["lab", "pam", "terraform"],
+                           template=False)
+    assert labtui.guest_lab(bastion, labs) == "pam"
+    assert "pam" not in labs  # no lab-wide start that would skip make pam's k3s-3 swap
+
+
 def test_api_errors_are_reported(settings):
     settings.token = "wrong"
     with pytest.raises(labtui.APIError, match="HTTP 401"):

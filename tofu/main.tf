@@ -5,7 +5,7 @@ resource "proxmox_virtual_environment_vm" "k3s" {
   name      = each.key
   node_name = each.value.pve_node
   vm_id     = each.value.vmid
-  tags      = ["k3s", "terraform"]
+  tags      = ["k3s", each.key, "terraform"] # each.key lets scripts/lab-ctl.sh stop k3s-3 alone
   on_boot   = true
 
   clone {
@@ -69,17 +69,36 @@ resource "proxmox_virtual_environment_vm" "k3s" {
   }
 }
 
-# Wallix trial appliances. Created as blank VMs with a disk of the right size.
-# To boot the vendor image, import its disk (qm importdisk or the provider's
-# import_from) and point scsi0 at it. Until then the VM has no bootable OS.
-resource "proxmox_virtual_environment_vm" "wallix" {
-  for_each = var.wallix_vms
+# The WALLIX PAM lab (docs/PAM-lab.md), created only with pam_lab_enabled. Tagged "lab"
+# and "pam", so make lab LAB=pam works; make pam CMD=start also stops k3s-3 first.
+# Each VM boots the image or installer named in pam_lab_media; one with neither has a
+# blank disk. Build each Bastion from the image or ISO, never as a clone of the other:
+# WALLIX's database replication refuses cloned VMs.
+locals {
+  pam_lab = { for name, vm in var.pam_lab_vms : name => merge(vm, {
+    image = try(var.pam_lab_media[name].image, null)
+    iso   = try(var.pam_lab_media[name].iso, null)
+    disk  = vm.windows ? "sata0" : "scsi0"
+  }) if var.pam_lab_enabled }
+}
 
-  name      = each.key
-  node_name = each.value.pve_node
-  vm_id     = each.value.vmid
-  tags      = ["wallix", "pam-lab", "terraform"]
-  on_boot   = false # start manually during the lab
+resource "proxmox_virtual_environment_vm" "pam_lab" {
+  for_each = local.pam_lab
+
+  name            = each.key
+  node_name       = each.value.pve_node
+  vm_id           = each.value.vmid
+  description     = "WALLIX PAM lab, ${each.value.ip} on VLAN 40 (set inside the guest). Managed by tofu/main.tf."
+  tags            = ["lab", "pam", "terraform"]
+  on_boot         = false # make pam CMD=start
+  started         = false
+  stop_on_destroy = true
+  scsi_hardware   = "virtio-scsi-single"
+  boot_order      = concat([each.value.disk], each.value.iso != null ? ["ide2"] : [])
+
+  operating_system {
+    type = each.value.windows ? "win11" : "l26" # win11 covers Windows Server 2022 and 2025
+  }
 
   cpu {
     cores = each.value.cores
@@ -92,22 +111,37 @@ resource "proxmox_virtual_environment_vm" "wallix" {
 
   disk {
     datastore_id = var.datastore
-    interface    = "scsi0"
+    interface    = each.value.disk
+    import_from  = each.value.image
     size         = each.value.disk_gb
     discard      = "on"
     ssd          = true
   }
 
+  dynamic "cdrom" {
+    for_each = each.value.iso != null ? [each.value.iso] : []
+    content {
+      file_id   = cdrom.value
+      interface = "ide2"
+    }
+  }
+
   network_device {
     bridge  = "vmbr0"
     vlan_id = 40
-  }
-
-  operating_system {
-    type = "l26"
+    model   = each.value.windows ? "e1000" : "virtio"
   }
 
   agent {
-    enabled = false # enable only if the vendor appliance supports qemu-guest-agent
+    enabled = false # enable only if the guest runs qemu-guest-agent
+  }
+
+  lifecycle {
+    ignore_changes = [started] # lab-ctl starts and stops these
+
+    precondition {
+      condition     = !each.value.windows || each.value.iso != null
+      error_message = "${each.key}: a Windows VM needs an installer: set pam_lab_media[\"${each.key}\"].iso."
+    }
   }
 }

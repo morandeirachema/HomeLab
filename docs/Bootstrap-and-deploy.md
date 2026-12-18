@@ -72,7 +72,7 @@ tofu plan
 tofu apply
 ```
 
-`tofu/variables.tf` creates `k3s-1`, `k3s-2` and `k3s-3` (VMIDs 201–203, 6 GB each), each cloned from the template on its own node. The Wallix VMs are commented out.
+`tofu/variables.tf` creates `k3s-1`, `k3s-2` and `k3s-3` (VMIDs 201–203, 6 GB each), each cloned from the template on its own node. The PAM lab's VMs are off (`pam_lab_enabled = false`): [PAM lab](PAM-lab.md).
 
 ## 4. Hosts and k3s
 

@@ -10,18 +10,18 @@
 | Mac mini | Mac mini | Apple M4 | 16 GB | Second brain (Ollama with Qwen, the brain's engine, the notes in `~/Notes`), lab control node, Claude and Antigravity apps |
 | NAS | Synology | — | — | Pi-hole (Docker); backup share for the notes (not set up yet) |
 
-Each node has a 500 GB disk.
+Each node has a 500 GB disk, about 466 GiB. Proxmox and OpenTofu size disks in GiB, so the plan below uses GiB: the installer's root, swap and reserve take 120 GiB and leave a thin pool of about 345 GiB.
 
 ### Disk plan (per node)
 
 | Use | Size | Notes |
 |---|---|---|
-| Proxmox root, swap and free space | about 120 GB | Installer defaults for a 500 GB disk (root up to 96 GB) |
+| Proxmox root, swap and free space | about 120 GiB | Installer defaults for a 500 GB disk: root 96 GiB (its cap), swap 8 GiB, 16 GiB left unallocated |
 | k3s VM disk | 150 GB | Thin-provisioned on `local-lvm`, the installer's default (ext4 and LVM-thin). ZFS isn't needed: [Proxmox HA](#proxmox-ha-why-it-is-off) |
 | Debian template (9001–9003) | a few GB | Its disk is copied by each full clone |
-| Free | about 230 GB | Room for the lab guests (`labgw` 2 GB on pve01; DevOps VMs 20 GB on pve02, 20 + 40 GB on pve03; Kali when imported), the Wallix VMs on pve03 (100 + 60 GB) and snapshots |
+| Free | about 195 GiB | Room for the lab guests (`labgw` 2 GB on pve01; DevOps VMs 20 GB on pve02, 20 + 40 GB on pve03; Kali 81 GB when imported) and snapshots, or the PAM lab's appliances ([Labs](Labs.md#two-labs-one-at-a-time)) |
 
-Inside a k3s VM, local-path doesn't enforce PVC sizes and places each volume on the node where its pod first runs. The worst case is one VM holding every volume: Prometheus 30 GB (capped at 20 GB of data by `retentionSize`), Loki 30 GB, Postgres 2 × 10 GB, Grafana 5 GB and Uptime Kuma 2 GB. With the OS, container images and etcd, that's about 110 GB, under the 150 GB disk. Kubernetes' node disk alerts fire well before the disk fills.
+Inside a k3s VM, local-path doesn't enforce PVC sizes and places each volume on the node where its pod first runs. The worst case is one VM holding every volume: Prometheus 30 GiB (capped at 20 GB of data by `retentionSize`), Loki 30 GiB, Postgres 4 × 10 GiB (two instances each for Keycloak and PAMv2), Grafana 5 GiB, PAMv2 5 GiB and Uptime Kuma 2 GiB, 112 GiB in all. With the OS, container images and etcd, that's about 132 GiB, under the 150 GiB disk but with little margin. Loki has no size cap (7 days by time only), so a log flood eats that margin first (open item 45). Kubernetes' node disk alerts fire well before the disk fills.
 
 ## Layers
 
@@ -61,7 +61,7 @@ flowchart LR
     labgw["labgw uplink .10"]
   end
   subgraph v40["VLAN 40 · 10.10.40.0/24 · security lab"]
-    wallix["Wallix (deferred)"]
+    wallix["PAM lab: 2 Bastions, 2 Access Managers, AD DC .41–.45"]
   end
   subgraph labs["VLANs 120 and 130 · labs (SDN)"]
     lab["devops 10.20.20.0/24<br/>cyber 10.20.30.0/24 (isolated)"]
@@ -86,7 +86,7 @@ flowchart LR
 | 10 | 10.10.10.0/24 | Proxmox management | pve01 .11, pve02 .12, pve03 .13; gateway .1 |
 | 20 | 10.10.20.0/24 | Kubernetes nodes | k3s-1 .21, k3s-2 .22, k3s-3 .23; API VIP .20; ingress VIP .30 and log collector .31 (MetalLB) |
 | 30 | 10.10.30.0/24 | Services | Mac mini .50; lab gateway uplink .10 |
-| 40 | 10.10.40.0/24 | Security lab | Reserved for Wallix (deferred) |
+| 40 | 10.10.40.0/24 | Security lab | The PAM lab ([PAM lab](PAM-lab.md)) |
 | 120 | 10.20.20.0/24 | DevOps lab | SDN vnet `devops`, behind `labgw` ([Labs](Labs.md)) |
 | 130 | 10.20.30.0/24 | Cyber range | SDN vnet `cyber`, isolated |
 
@@ -122,7 +122,7 @@ Guest by guest:
 | `k3s-1..3` | The other two keep etcd quorum and the API | No. The design is one server per node, and with a node down there is no free node to move to. A server restarted from a replica comes back with an older disk; etcd expects a member that lost data to be removed and added again, not restarted |
 | `labgw` (pve01) | The labs lose DHCP, DNS and their route until pve01 returns | Technically yes (2 GB, almost no state), but it would arm the reset on the node that also runs a k3s server, for a practice network. It is rebuilt from code instead |
 | DevOps lab, cyber range | Stopped until the node returns | No: on demand and rebuilt from code |
-| Wallix (deferred) | — | No: a trial, started by hand |
+| PAM lab | Stopped until the node returns; a Bastion or Access Manager on another node keeps serving | No: a trial, and it runs only with k3s-3 stopped |
 
 What a node failure does today:
 

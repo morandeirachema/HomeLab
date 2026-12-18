@@ -155,6 +155,16 @@ Open item 26. Each fix has a test that fails on the old engine.
 | A notes folder with its own `.gitignore` could commit `99-Private/` and the index | Sync never commits a file in `99-Private/` or `.brain/`, whatever the `.gitignore` says, and never prints a private name. `make brain-vault` adds missing rules and says how to untrack files git already holds |
 | `./brain sync` never said what it held back in a notes folder without a remote | It prints that right after the commit |
 
+### Capacity check (December 2026, after the sixth pass)
+
+Every VM, container, volume and pod request in the repo, checked against the hardware in [Architecture](Architecture.md#hardware). Vendor and retailer listings agree on the hardware: 4 cores and 4 threads per node, 16 GB in one SO-DIMM slot (the S12 Pro's maximum), a 500 GB SSD. Pod memory use is not measured until the cluster runs (open item 46).
+
+| Gap | What changed |
+|---|---|
+| The disk plan's free space (about 230 GB) mixed units: Proxmox and OpenTofu size disks in GiB, and the 500 GB disk is about 466 GiB | The plan uses GiB: a thin pool of about 345 GiB, about 195 GiB free after the k3s VM |
+| The worst case for one k3s VM counted one Postgres cluster and no PAMv2 volume (open item 47) | Four Postgres instances and PAMv2's 5 GiB: 112 GiB of volumes, about 132 GiB with the OS, of 150 GiB |
+| The memory budget in [Labs](Labs.md#memory-budget) | Matches the code (`tofu/variables.tf`, `config/labs.yml`, `tofu/labs/gateway.tf`); no change |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -187,7 +197,7 @@ Needs a live cluster:
 Not built:
 17. **Backups of the cluster:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data. (The second brain has its own backup, item 7.)
 18. **OpenTofu state is local** and git-ignored: it holds secrets, and this repository is public. A remote backend is needed before a second person or machine applies (both stacks: `tofu/` and `tofu/labs/`).
-19. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
+19. **PAM lab:** built in code but off until the WALLIX media, the Windows ISO and the trial licence are ready. See [PAM lab](PAM-lab.md).
 
 Found in the fifth pass:
 
@@ -235,7 +245,7 @@ Logs and capacity:
 
 45. **The syslog listener takes logs from anyone the gateway lets through** (security). Alloy's `10.10.20.31:1514` takes plain TCP from the DevOps net, where CI jobs run, and a sender can set any `host`. Loki's retention is by time only, and local-path doesn't cap volumes. A flood can fill the VM disk that also holds etcd. List it in `SECURITY.md`, and cap Loki's ingestion rate.
 46. **The big pods have no memory requests** (capacity). Prometheus, Grafana, Alertmanager, Loki, Alloy and the four Postgres instances set none. The scheduler can stack them on one 6 GB VM, and they are the first evicted.
-47. **The disk plan undercounts the volumes** (docs). [Architecture](Architecture.md#disk-plan-per-node) counts Postgres as 2 × 10 GB. There are two clusters of two (4 × 10 GB) plus PAMv2's 5 GB, so the worst case is about 135 GB of the 150 GB disk.
+47. **The disk plan undercounted the volumes.** Fixed; see "Capacity check" above.
 
 Labs:
 
@@ -264,3 +274,8 @@ CI, GitHub and versions:
 57. **Unpinned and missing checks** (CI). shellcheck comes from the runner image, and version 0.12 already flags `bootstrap.sh`, so CI will fail when the image updates; pin it like the other tools. Nothing checks the links in `docs/`; they all pass today.
 58. **Dependabot** (needs you). Security updates are off; alerts are on. The OpenTofu provider has had no update PR, although 0.126.0 came out on 13 December. Check Dependabot's log on GitHub: it may not read OpenTofu lock files.
 59. **PAMv2 is four releases behind** (versions). [Versions](Versions.md) says v0.1.1 is the latest; v0.4.0 came out on 17 December.
+
+Capacity (found by the capacity check):
+
+60. **The PAM lab runs in place of k3s-3** (trade-off, first run). Four 4 GB appliances fit only with k3s-3's 6 GB free, so `make pam CMD=start` drains and stops it. etcd keeps quorum on two servers but loses its spare, and pods whose local-path volume is on k3s-3 wait. On the first run, check whether a CloudNativePG primary's PodDisruptionBudget blocks the drain (the script stops before shutting anything down), and whether the console UI should list the `pam` lab (it lists only the labs in `config/labs.yml`).
+61. **The Wallix sizes are from old guides** (needs you). The Bastion 12.0.2 [deployment guide](https://marketplace-wallix.s3.amazonaws.com/bastion_12.0.2_en_deployment_guide.pdf) gives no figures: it sends you to the sizing article on the WALLIX support portal (`support.wallix.com/s/article/Wallix-Bastion-sizing`), which needs a login. The 4 GB, 50 GB and 2 CPU used in the layout come from Bastion 10.0's quick start and Access Manager 5.2's release notes; the 4.0 Access Manager guide also asked for 3 network interfaces. Read the sizing article when you get portal access, and check it against [Labs](Labs.md#two-labs-one-at-a-time). What the 12.0.2 guide does settle: KVM is supported with a `qcow2` image (Proxmox is KVM, though not named), HA is database replication over SSH on port 2242 between IPv4 addresses (no extra network card; DRBD is gone), Master/Master takes exactly two Bastions on the same version, and a Bastion must not be a clone of the other: install each from the image.

@@ -217,8 +217,13 @@ def lab_names(lab: dict) -> list[str]:
     return [*(lab.get("labs") or {}).keys(), "infra"]
 
 
+# Labs shown in the guest list but given no lab-wide actions here: the PAM lab starts only
+# through make pam, which stops k3s-3 first (scripts/pam-lab.sh).
+DISPLAY_ONLY_LABS = ("pam",)
+
+
 def guest_lab(guest: Guest, labs: list[str]) -> str:
-    return next((t for t in guest.tags if t in labs), "-")
+    return next((t for t in guest.tags if t in labs or t in DISPLAY_ONLY_LABS), "-")
 
 
 def fetch_state(api: Proxmox) -> ClusterState:
