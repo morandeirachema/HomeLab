@@ -12,7 +12,7 @@ Wallix Bastion and Wallix AM are a one-month trial. They aren't on this cluster 
 
 1. It runs as the PAM lab: two Access Managers, two Bastions, Keycloak and an AD domain controller, with the other labs and k3s-3 stopped. Layout: [Labs: Two labs, one at a time](Labs.md#two-labs-one-at-a-time).
 2. Get the trial image and licence from WALLIX first, so the trial clock isn't spent on setup.
-3. Check the WALLIX 12.3 deployment guide for hypervisor support and minimum resources. The search didn't find these.
+3. Hypervisor: the Bastion 12 deployment guide supports KVM with its `qcow2` image, which Proxmox can import. Resources: the guide points to the sizing article on the WALLIX support portal; read it once you have a login ([Gaps](Gaps-and-open-items.md), open item 61). Build the second Bastion from the image, not as a clone of the first: replication refuses clones.
 4. Re-enable the entries (or add them for the new host), then run `tofu plan`.
 5. The application configuration isn't code. Keep notes in the wiki.
 
