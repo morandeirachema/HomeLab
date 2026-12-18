@@ -155,6 +155,16 @@ Open item 26. Each fix has a test that fails on the old engine.
 | A notes folder with its own `.gitignore` could commit `99-Private/` and the index | Sync never commits a file in `99-Private/` or `.brain/`, whatever the `.gitignore` says, and never prints a private name. `make brain-vault` adds missing rules and says how to untrack files git already holds |
 | `./brain sync` never said what it held back in a notes folder without a remote | It prints that right after the commit |
 
+### Capacity check (December 2026, after the sixth pass)
+
+Every VM, container, volume and pod request in the repo, checked against the hardware in [Architecture](Architecture.md#hardware). Vendor and retailer listings agree on the hardware: 4 cores and 4 threads per node, 16 GB in one SO-DIMM slot (the S12 Pro's maximum), a 500 GB SSD. Pod memory use is not measured until the cluster runs (open item 46).
+
+| Gap | What changed |
+|---|---|
+| The disk plan's free space (about 230 GB) mixed units: Proxmox and OpenTofu size disks in GiB, and the 500 GB disk is about 466 GiB | The plan uses GiB: a thin pool of about 345 GiB, about 195 GiB free after the k3s VM |
+| The worst case for one k3s VM counted one Postgres cluster and no PAMv2 volume (open item 47) | Four Postgres instances and PAMv2's 5 GiB: 112 GiB of volumes, about 132 GiB with the OS, of 150 GiB |
+| The memory budget in [Labs](Labs.md#memory-budget) | Matches the code (`tofu/variables.tf`, `config/labs.yml`, `tofu/labs/gateway.tf`); no change |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -235,7 +245,7 @@ Logs and capacity:
 
 45. **The syslog listener takes logs from anyone the gateway lets through** (security). Alloy's `10.10.20.31:1514` takes plain TCP from the DevOps net, where CI jobs run, and a sender can set any `host`. Loki's retention is by time only, and local-path doesn't cap volumes. A flood can fill the VM disk that also holds etcd. List it in `SECURITY.md`, and cap Loki's ingestion rate.
 46. **The big pods have no memory requests** (capacity). Prometheus, Grafana, Alertmanager, Loki, Alloy and the four Postgres instances set none. The scheduler can stack them on one 6 GB VM, and they are the first evicted.
-47. **The disk plan undercounts the volumes** (docs). [Architecture](Architecture.md#disk-plan-per-node) counts Postgres as 2 × 10 GB. There are two clusters of two (4 × 10 GB) plus PAMv2's 5 GB, so the worst case is about 135 GB of the 150 GB disk.
+47. **The disk plan undercounted the volumes.** Fixed; see "Capacity check" above.
 
 Labs:
 
@@ -264,3 +274,8 @@ CI, GitHub and versions:
 57. **Unpinned and missing checks** (CI). shellcheck comes from the runner image, and version 0.12 already flags `bootstrap.sh`, so CI will fail when the image updates; pin it like the other tools. Nothing checks the links in `docs/`; they all pass today.
 58. **Dependabot** (needs you). Security updates are off; alerts are on. The OpenTofu provider has had no update PR, although 0.126.0 came out on 13 December. Check Dependabot's log on GitHub: it may not read OpenTofu lock files.
 59. **PAMv2 is four releases behind** (versions). [Versions](Versions.md) says v0.1.1 is the latest; v0.4.0 came out on 17 December.
+
+Capacity (found by the capacity check):
+
+60. **The Wallix VMs can't fit on pve03** (design). The commented-out entries in `tofu/variables.tf` ask for 8 GB and 4 GB on pve03. With k3s-3's 6 GB and Proxmox's 1.5 GB that's about 19.5 GB on a 16 GB node, even with every lab stopped, and 16 GB is the hardware's maximum. Before the trial, look up the appliances' minimums (step 3 of [Deferred: Wallix](Deferred-Wallix.md)), then shrink them, split them across nodes, or run them only with k3s-3 stopped (the cluster keeps quorum on two).
+61. **pve03's thin pool can be overcommitted** (capacity). About 195 GiB is free after k3s-3. The DevOps lab (20 + 40 GiB) and the Wallix disks (100 + 60 GiB) together want 220 GiB, before snapshots. LVM-thin lets you create them, but when the pool really fills, guests freeze. Keep Wallix off pve03's pool, or never keep both labs' disks there at once.

@@ -73,7 +73,8 @@ variable "wallix_vms" {
     disk_gb  = number
   }))
   default = {
-    # Deferred: Wallix is not on this cluster for now. To re-enable, add entries here:
+    # Deferred: Wallix is not on this cluster for now. To re-enable, add entries here.
+    # These sizes do not fit on pve03 beside k3s-3 (docs/Gaps-and-open-items.md, items 60 and 61).
     # "wallix-bastion" = { pve_node = "pve03", vmid = 301, ip = "10.10.40.41", cores = 4, memory = 8192, disk_gb = 100 }
     # "wallix-am"      = { pve_node = "pve03", vmid = 302, ip = "10.10.40.42", cores = 2, memory = 4096, disk_gb = 60 }
   }
