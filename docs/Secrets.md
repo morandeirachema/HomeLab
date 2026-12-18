@@ -83,6 +83,12 @@ sops --encrypt --in-place gitops/monitoring/secrets.sops.yaml
 
 Do the same for `gitops/apps/pam-v2/` and `gitops/apps/keycloak/`: each `kustomization.yaml` has the `secrets.sops.yaml` line commented out, ready to enable. For the Proxmox realm's client secret, copy `ansible/group_vars/proxmox/secrets.sops.yaml.example` the same way. Keep the encrypted file and delete the plain copy. For files under `gitops/`, `.sops.yaml` encrypts only `data` and `stringData`, so Flux and reviewers can still read the metadata.
 
+## Rotating the platform secrets
+
+- **k3s token.** k3s encrypts its bootstrap data in etcd with the token, so a new value written into the file breaks each server at its next restart. The `k3s_server` role refuses to change it. Rotate on k3s-1 with `sudo k3s token rotate --token <old> --new-token <new>`, restart k3s on each server one at a time, then put the new value in `ansible/group_vars/k3s_servers/secrets.sops.yaml`.
+- **keepalived (VRRP) password.** A server with the new password and one with the old ignore each other, and both claim `10.10.20.20` while `site.yml` restarts them one by one. Avoid the split: edit the SOPS file, stop keepalived on k3s-2 and k3s-3 (`sudo systemctl stop keepalived`), then run `site.yml`. k3s-1 holds the address alone until the others come back with the new password.
+- **Keycloak's `proxmox` client secret.** Change it in both SOPS files (`keycloak-client-secrets` and `ansible/group_vars/proxmox/secrets.sops.yaml`); `proxmox_access` sets it on the realm at each run.
+
 ## Rules
 
 - Never commit a plain-text secret, `terraform.tfvars`, state, or the age private key. This repository is public.

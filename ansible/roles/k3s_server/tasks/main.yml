@@ -31,6 +31,27 @@
     group: root
     mode: "0700"
 
+# k3s encrypts its bootstrap data in etcd with the token: a changed token breaks each
+# server at its next restart. Rotate with 'k3s token rotate' (docs/Secrets.md), then
+# put the new value in SOPS.
+- name: Read the token already on this server
+  ansible.builtin.slurp:
+    src: /etc/rancher/k3s/token
+  register: k3s_server_token_current
+  failed_when: false
+  no_log: true
+
+- name: Refuse to change the token of a running cluster
+  ansible.builtin.assert:
+    that: (k3s_server_token_current.content | b64decode | trim) == (k3s_server_token | trim)
+    fail_msg: >-
+      k3s_server_token differs from the token on {{ inventory_hostname }}. Writing it would
+      break k3s at its next restart. Rotate it with 'k3s token rotate' (docs/Secrets.md),
+      or put the old value back in SOPS.
+    quiet: true
+  when: k3s_server_token_current.content is defined
+  no_log: true
+
 - name: Write the cluster token (read by k3s with --token-file, not on the command line)
   ansible.builtin.copy:
     dest: /etc/rancher/k3s/token

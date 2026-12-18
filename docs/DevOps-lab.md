@@ -50,7 +50,7 @@ After the first `make labs-apply` (which creates the three VMs, stopped):
 ```sh
 make control                     # ssh names for devk3s1, devk3s2 and forge, from the inventory
 make lab LAB=devops CMD=start
-ssh devk3s1 true; ssh devk3s2 true     # accept each host key once
+ssh devk3s1 true; ssh devk3s2 true; ssh forge true   # accept each host key once
 make devops                      # security updates, then k3s: server first, then the agent
 export KUBECONFIG=~/.config/proxmox-cluster/devops-kubeconfig
 kubectl get nodes                # devk3s1 and devk3s2, Ready
@@ -190,7 +190,7 @@ answers) and log in as `admin` with the password from
 
 The workflow ([`deploy.yml`](../labs/devops/monitoring-stack/.forgejo/workflows/deploy.yml)) downloads
 `kubectl` and checks its SHA-256, writes the secret to a 0600 file inside the job's
-container, runs `kubectl apply -k .` and waits for both rollouts.
+container, runs `kubectl apply -k . --prune` and waits for both rollouts.
 
 **What runs:**
 
@@ -210,8 +210,8 @@ container, runs `kubectl apply -k .` and waits for both rollouts.
   histogram buckets are dropped at scrape time to keep Prometheus small. Measure on the
   first run: `kubectl -n monitoring top pod`.
 - **A changed config file rolls the pod.** kustomize names each ConfigMap after a hash of
-  its content. The old ConfigMaps stay behind; `kubectl -n monitoring get configmap` lists
-  them.
+  its content. The deploy prunes the old ones, and anything removed from the repository
+  (ConfigMaps, Services, Deployments; never the Prometheus volume).
 
 To deploy something else the same way, it has to live in `monitoring` or get a namespace
 and deploy account of its own: `devops_k3s_ci_namespace` and `devops_k3s_ci_service_account` in

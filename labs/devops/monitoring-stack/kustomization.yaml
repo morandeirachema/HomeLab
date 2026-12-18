@@ -1,6 +1,6 @@
 ---
 # Prometheus and Grafana for the k3s cluster, applied by this repository's
-# workflow with `kubectl apply -k .` (docs/DevOps-lab.md, "Deploy from CI").
+# workflow with `kubectl apply -k . --prune` (docs/DevOps-lab.md, "Deploy from CI").
 #
 # No namespace is set here: the deploy kubeconfig's context names the one
 # namespace CI may change. Two objects in it are not in this repository,

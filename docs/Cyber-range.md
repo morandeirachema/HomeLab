@@ -72,7 +72,7 @@ the nodes and have no IP interface on that VLAN.
    - **[VulnHub](https://www.vulnhub.com/)** catalogues many more. The format varies by
      machine, so check each download.
 
-   Use VMIDs 3000–3999 and `node: pve02` or `pve03`. `pve01` already runs `labgw`.
+   Use VMIDs 3000–3999 and `node: pve02` or `pve03`, or `pve01` once the PAM lab is built: its disks leave pve02 and pve03 too little room for Kali's 81 GiB ([Labs](Labs.md#two-labs-one-at-a-time)).
 3. **Apply, then start.**
    ```sh
    make labs-apply                      # uploads the disks and creates the VMs, stopped

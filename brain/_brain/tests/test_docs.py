@@ -128,6 +128,12 @@ class Setup(unittest.TestCase):
         for doc in (ROOT / "README.md", ROOT / "_brain" / "docs" / "setup.md"):
             for role in ("chat_model", "embed_model"):
                 self.assertIn(f"ollama pull {shipped[role]}", doc.read_text(), f"{rel(doc)} must pull the {role} in config.json")
+        # What the Mac mini's bootstrap.sh actually pulls: one tag per line, comments after #.
+        models = ROOT.parent / "mac-mini" / "models.txt"
+        if models.exists():
+            tags = {line.split("#")[0].strip() for line in models.read_text().splitlines()} - {""}
+            self.assertEqual(tags, {shipped["chat_model"], shipped["embed_model"]},
+                             "mac-mini/models.txt must pull exactly chat_model and embed_model from config.json")
 
     def test_docs_name_the_vault_folder_as_it_is(self):
         """Shell aliases, restore steps and archive names break when the folder name is wrong."""

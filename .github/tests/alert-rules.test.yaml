@@ -125,6 +125,22 @@ tests:
         alertname: ProxmoxStorageAlmostFull
         exp_alerts: []
 
+  - name: Storage unavailable
+    interval: 1m
+    input_series:
+      - series: 'pve_up{id="storage/pve01/local-lvm"}'
+        values: "0x20"
+      - series: 'pve_up{id="storage/pve02/local-lvm"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ProxmoxStorageUnavailable
+        exp_alerts:
+          - exp_labels: { severity: warning, id: storage/pve01/local-lvm }
+            exp_annotations:
+              summary: A Proxmox storage is unavailable
+              description: "storage/pve01/local-lvm isn't available."
+
   - name: Certificates
     interval: 1m
     input_series:
@@ -136,7 +152,17 @@ tests:
         values: "5184000x180"
       - series: 'certmanager_certificate_ready_status{namespace="keycloak", name="keycloak-tls", condition="False"}'
         values: "0x180"
+      # the lab CA, 100 days left
+      - series: 'certmanager_certificate_expiration_timestamp_seconds{namespace="cert-manager", name="lab-ca"}'
+        values: "8640000x180"
     alert_rule_test:
+      - eval_time: 2h
+        alertname: LabCAExpiringSoon
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: cert-manager, name: lab-ca }
+            exp_annotations:
+              summary: The lab CA expires in less than 120 days
+              description: "The lab CA expires in 99d 22h 0m 0s. After cert-manager renews it, install the new ca.crt on every client: browsers, the Proxmox nodes, the Pi-hole."
       - eval_time: 2h
         alertname: CertificateExpiringSoon
         exp_alerts:

@@ -24,6 +24,8 @@ Research done in December 2026. Sources conflicted in places, so confirm each pi
 | Local models (second brain) | `qwen3.5:9b-q4_K_M` (chat) and `qwen3-embedding:0.6b` (search), in `mac-mini/models.txt` and `brain/_brain/config.json` | both pulled and run on the Mac mini, 2026-12-13 ([model report](../brain/reports/Local%20model%20for%20a%2016%20GB%20Mac%20mini.md)) | In use |
 | Second brain engine | no dependencies beyond Python 3.9+ and git (`brain/_brain/brain.py`) | — | Tests pass in CI on 3.12, 3.x and Apple's 3.9 |
 | kubeconform | `v0.8.0` (CI) | v0.8.0 | Current |
+| kustomize | `v5.8.3` (CI) | v5.8.3 | Current (December 2026) |
+| yq | `v4.55.1` (CI) | v4.55.1 | Current (December 2026) |
 | helm | `v3.22.2` (CI) | v3.22.2 (v4.3.3 is the next major) | Current in the v3 line |
 | PAMv2 | `v0.1.1` and its digest | latest release v0.1.1 | Pinned by digest |
 | Practice k3s (DevOps lab) | `v1.36.7+k3s1`, same SHA-256 as the platform | — | Moves with the platform's pin |

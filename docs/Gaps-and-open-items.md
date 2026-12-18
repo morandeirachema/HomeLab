@@ -165,6 +165,35 @@ Every VM, container, volume and pod request in the repo, checked against the har
 | The worst case for one k3s VM counted one Postgres cluster and no PAMv2 volume (open item 47) | Four Postgres instances and PAMv2's 5 GiB: 112 GiB of volumes, about 132 GiB with the OS, of 150 GiB |
 | The memory budget in [Labs](Labs.md#memory-budget) | Matches the code (`tofu/variables.tf`, `config/labs.yml`, `tofu/labs/gateway.tf`); no change |
 
+### Audit, seventh pass (December 2026)
+
+Five reviewers read the code by area, and each finding was checked against the code before it was fixed. Nothing could be run against hardware: items marked *likely* depend on upstream behaviour.
+
+| Gap | What changed |
+|---|---|
+| A `tofu apply` in `tofu/` while the PAM lab ran would start k3s-3 next to it (the k3s VMs managed `started`) | The k3s VMs ignore `started`; `on_boot` still starts them at boot |
+| `make lab LAB=pam`, a guest start in the console UI, or `make lab LAB=k3s` could skip the k3s-3 swap or stop every k3s server; `lab-ctl` took any tag | `lab-ctl` takes only the labs in `config/labs.yml` and `infra`; `pam` and `k3s-3` only through `make pam`. While the PAM lab runs, no other lab or guest starts (lab-ctl and the console UI). Tested |
+| `make pam CMD=start` set off critical alerts for the whole session | It silences k3s-3's VM, node, etcd-member and target alerts for 24 hours through amtool in the Alertmanager pod; `stop` expires them |
+| The domain controller booted last and stopped first | VMID 300: lab-ctl starts in VMID order |
+| The Windows ISO could never be detached | `installed = true` in `pam_lab_media` drops the CD drive. Tested |
+| Tailscale didn't route the PAM lab | `10.10.40.0/24` is in `tailscale_platform_routes` |
+| Setup had no PAM step, didn't reserve .41–.45, and left `KUBECONFIG` on the DevOps lab | Added; `make pam` names `KUBECONFIG` when the platform nodes aren't found |
+| PAM docs: a blocked drain said nothing was stopped; Kali "fits on any node"; pve01's vCPU count; the `import` content type; this list's console-UI question | Corrected |
+| Forgejo tasks run as `git` would fail without the `acl` package (*likely*) | `pipelining = True` in `ansible.cfg` |
+| labgw lost IP forwarding at every restart: an unprivileged container skips `sysctl.d` (*likely*) | A drop-in sets it each time nftables starts |
+| A changed `k3s_server_token` would break each server at its next restart | The role refuses to change an existing token; [Secrets](Secrets.md#rotating-the-platform-secrets) gives the rotation |
+| Tailscale's re-login omitted the advertised routes, so `tailscale up` refused (*likely*) | `--advertise-routes` passed to `tailscale up` |
+| The Forgejo admin password was lost if its copy failed | The folder is created first; a warning says how to set a new password when the file is missing |
+| Changing the VRRP password left two holders of the API address | Documented: [Secrets](Secrets.md#rotating-the-platform-secrets) |
+| IPv6 forwarding dropped the subnet router's IPv6 route; a changed Keycloak client secret never reached Proxmox | `accept_ra = 2` on `vmbr0`; the realm's secret is set at each run |
+| The blackbox probes ran every 5 minutes, the same as Prometheus's lookback, so their alerts could reset (*likely*) | Every minute, as the unit tests assume |
+| The lab CA would renew itself with a new key, unnoticed | `rotationPolicy: Never`, and `LabCAExpiringSoon` (120 days) says when to reinstall it on clients. Tested |
+| The DevOps CI deploy never pruned | `--prune` on its label, ConfigMaps, Services and Deployments only (never the volume) |
+| A failing backup was never flagged while no destination was set | `backup_problems` alerts after two intervals without a completed run. Tested |
+| yamllint skipped `.yml` under `gitops/` and `labs/`; `ProxmoxStorageUnavailable` had no test; the brain's CI missed `models.txt` and this file | All covered; a test ties `mac-mini/models.txt` to `config.json` |
+| kustomize (the runner's kubectl) and yq came unpinned from the runner image | Pinned and SHA-256 checked (kustomize v5.8.3, yq v4.55.1). Compose prints its version |
+| Docs: host keys before `site.yml` and `make devops`; README's PAM v2 placeholder; "vnet tags 10–40"; the old `wallix` resource in Infrastructure | Corrected |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -271,11 +300,19 @@ CI, GitHub and versions:
 
 55. **gitleaks scans only the final files** (security). `gitleaks dir` misses a secret added and then removed inside one pull request, which still lands in the public history. Scan the commits (`gitleaks git`, with a full checkout).
 56. **Nothing checks that `*.sops.yaml` files are encrypted** (security). A plaintext `secrets.sops.yaml` would pass CI. Fail any such file without a `sops:` block.
-57. **Unpinned and missing checks** (CI). shellcheck comes from the runner image, and version 0.12 already flags `bootstrap.sh`, so CI will fail when the image updates; pin it like the other tools. Nothing checks the links in `docs/`; they all pass today.
+57. **Unpinned and missing checks** (CI). shellcheck and the Compose plugin still come from the runner image (kustomize and yq are pinned since the seventh pass), and shellcheck 0.12 already flags `bootstrap.sh`, so CI will fail when the image updates; shellcheck publishes no checksums, so pinning it means hashing a release yourself. Nothing checks the links in `docs/`; they all pass today.
 58. **Dependabot** (needs you). Security updates are off; alerts are on. The OpenTofu provider has had no update PR, although 0.126.0 came out on 13 December. Check Dependabot's log on GitHub: it may not read OpenTofu lock files.
 59. **PAMv2 is four releases behind** (versions). [Versions](Versions.md) says v0.1.1 is the latest; v0.4.0 came out on 17 December.
 
 Capacity (found by the capacity check):
 
-60. **The PAM lab runs in place of k3s-3** (trade-off, first run). Four 4 GB appliances fit only with k3s-3's 6 GB free, so `make pam CMD=start` drains and stops it. etcd keeps quorum on two servers but loses its spare, and pods whose local-path volume is on k3s-3 wait. On the first run, check whether a CloudNativePG primary's PodDisruptionBudget blocks the drain (the script stops before shutting anything down), and whether the console UI should list the `pam` lab (it lists only the labs in `config/labs.yml`).
+60. **The PAM lab runs in place of k3s-3** (trade-off, first run). Four 4 GB appliances fit only with k3s-3's 6 GB free, so `make pam CMD=start` drains and stops it. etcd keeps quorum on two servers but loses its spare, and pods whose local-path volume is on k3s-3 wait. On the first run, check whether a CloudNativePG primary's PodDisruptionBudget blocks the drain (the other labs are already stopped then, and k3s-3 stays cordoned), and which alerts still reach Telegram beyond the ones the script silences (Pending pods, for one).
 61. **The Wallix sizes are from old guides** (needs you). The Bastion 12.0.2 [deployment guide](https://marketplace-wallix.s3.amazonaws.com/bastion_12.0.2_en_deployment_guide.pdf) gives no figures: it sends you to the sizing article on the WALLIX support portal (`support.wallix.com/s/article/Wallix-Bastion-sizing`), which needs a login. The 4 GB, 50 GB and 2 CPU used in the layout come from Bastion 10.0's quick start and Access Manager 5.2's release notes; the 4.0 Access Manager guide also asked for 3 network interfaces. Read the sizing article when you get portal access, and check it against [Labs](Labs.md#two-labs-one-at-a-time). What the 12.0.2 guide does settle: KVM is supported with a `qcow2` image (Proxmox is KVM, though not named), HA is database replication over SSH on port 2242 between IPv4 addresses (no extra network card; DRBD is gone), Master/Master takes exactly two Bastions on the same version, and a Bastion must not be a clone of the other: install each from the image.
+
+First deploy checks (found by the seventh pass, not verifiable offline):
+
+62. **Uptime Kuma with every capability dropped** (likely). `gitops/monitoring/uptime-kuma.yaml` runs it as root with `drop: [ALL]`. If the 2.5.13 image still starts through `extra/entrypoint.sh`, its `setpriv --clear-groups` needs `CAP_SETGID`, and the pod crash-loops. Check its logs on the first reconcile; add `SETGID` and `SETUID` if so.
+63. **Alertmanager's `chat_id_file`** (check). Confirm the Alertmanager that operator v0.95.2 deploys accepts it in `telegram_configs`; if it rejects the config, nothing is sent. `kubectl -n monitoring logs alertmanager-kube-prometheus-stack-alertmanager-0` shows it.
+64. **The Pi-hole's admin UI before part 8** (likely). Its compose file serves HTTPS from `/etc/pihole/tls/pihole.pem` on a read-only mount, which only Setup part 8 fills, so the UI may not answer until then. DNS is unaffected. If it matters, start with port `80` alone and switch later.
+65. **Smaller first-run checks**: whether `keepalived -t` fails on the "script_security not enabled" warning (the template validation would then fail); whether Debian 13's `rsyslog.conf` already loads `imjournal` (`log_forward` would load it twice); whether trixie still ships the `vlan` package `proxmox_base` installs (a VLAN-aware bridge doesn't need it).
+66. **A stopped Tailscale node asks for a new auth key** (minor). The `tailscale` role treats `Stopped` like `NeedsLogin`; `tailscale up` with no key would do.

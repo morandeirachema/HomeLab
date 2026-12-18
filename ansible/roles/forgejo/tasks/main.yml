@@ -145,6 +145,14 @@
   register: forgejo_admins
   changed_when: false
 
+- name: Create the folder for the admin password on this machine
+  ansible.builtin.file:
+    path: "{{ forgejo_admin_password_file | dirname }}"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  become: false
+
 # Columns: ID, Username, Email, IsActive, IsAdmin, 2FA (cmd/admin_user_list.go).
 - name: Create the first admin with a generated password
   when: forgejo_admin_user not in (forgejo_admins.stdout_lines[1:] | map('split') | map(attribute=1) | list)
@@ -174,6 +182,24 @@
       delegate_to: localhost
       become: false
       no_log: true
+
+# The password exists only in the file above. If the admin exists but the file doesn't
+# (another machine, or a copy that failed), say how to get a new one.
+- name: Check that this machine has the admin password
+  ansible.builtin.stat:
+    path: "{{ forgejo_admin_password_file }}"
+  register: forgejo_admin_password_saved
+  delegate_to: localhost
+  become: false
+
+- name: Warn when the admin password is not on this machine
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: {{ forgejo_admin_password_file }} is missing and the admin already exists.
+      Set a new password on the forge: sudo -u git FORGEJO_WORK_DIR=/var/lib/forgejo
+      /usr/local/bin/forgejo --config /etc/forgejo/app.ini admin user change-password
+      --username {{ forgejo_admin_user }} --password '<new>', and save it in that file (0600).
+  when: not forgejo_admin_password_saved.stat.exists
 
 # --- The runner ---------------------------------------------------------------------
 - name: Install the runner binary (checked against the release's SHA-256)

@@ -18,6 +18,25 @@
       net.ipv4.ip_forward = 1
   notify: Reload sysctl
 
+# An unprivileged container's /proc/sys is read-only apart from net/, so systemd-sysctl
+# skips sysctl.d at boot and forwarding would be off after every restart. Set it each
+# time nftables starts instead.
+- name: Create the nftables drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/nftables.service.d
+    state: directory
+    mode: "0755"
+
+- name: Turn forwarding on whenever nftables starts
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/nftables.service.d/ip-forward.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible (lab_gateway)
+      [Service]
+      ExecStartPre=/usr/sbin/sysctl -w net.ipv4.ip_forward=1
+  notify: Restart nftables
+
 - name: Routing policy (nftables)
   ansible.builtin.template:
     src: nftables.conf.j2

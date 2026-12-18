@@ -226,6 +226,20 @@ def guest_lab(guest: Guest, labs: list[str]) -> str:
     return next((t for t in guest.tags if t in labs or t in DISPLAY_ONLY_LABS), "-")
 
 
+# Guests that only scripts/pam-lab.sh (make pam) may start: the PAM lab, and k3s-3, whose
+# memory it borrows. scripts/lab-ctl.sh has the same rule.
+SWAP_TAGS = ("pam", "k3s-3")
+
+
+def start_refusal(guests: list[Guest], guest: Guest | None = None) -> str | None:
+    """Why a start would overcommit memory while the PAM lab swaps with k3s-3, or None."""
+    if guest is not None and any(t in SWAP_TAGS for t in guest.tags):
+        return f"{guest.name} starts only with make pam (CMD=start or CMD=stop): it shares memory with the PAM lab"
+    if any("pam" in g.tags and g.status == "running" for g in guests):
+        return "the PAM lab is running and uses the memory of k3s-3 and the other labs: make pam CMD=stop first"
+    return None
+
+
 def fetch_state(api: Proxmox) -> ClusterState:
     nodes = sorted(api.get("/cluster/resources?type=node") or [], key=lambda n: n.get("node", ""))
     guests = []
@@ -730,6 +744,8 @@ class LabTUI(App):
         lab = self.selected_lab()
         if lab is None:
             return
+        if command == "start" and self.refuse_start(None):
+            return
         if confirm is None:
             self.lab_ctl(lab, command)
             return
@@ -759,9 +775,18 @@ class LabTUI(App):
                               severity="information" if ok else "error")
         self.call_from_thread(self.refresh_state)
 
+    def refuse_start(self, guest: Guest | None) -> bool:
+        why = start_refusal(self.state.guests if self.state else [], guest)
+        if why:
+            self.log_line(f"refused: {why}")
+            self.notify(why, severity="warning")
+        return why is not None
+
     def guest_action(self, action: str, confirm: str | None = None) -> None:
         guest = self.selected_guest()
         if guest is None:
+            return
+        if action in ("start", "reboot") and self.refuse_start(guest):
             return
         if confirm is None:
             self.guest_power(guest, action)

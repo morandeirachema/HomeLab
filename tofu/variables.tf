@@ -80,12 +80,13 @@ variable "pam_lab_vms" {
     windows  = optional(bool, false) # SATA disk and e1000 NIC: Windows installs without extra drivers
   }))
   # Each pair is split across two nodes. See docs/Labs.md, "Two labs, one at a time".
+  # lab-ctl starts in VMID order and stops in reverse: the DC (AD and DNS) first up, last down.
   default = {
     "bastion-1" = { pve_node = "pve01", vmid = 301, ip = "10.10.40.41", cores = 2, memory = 4096, disk_gb = 50 }
     "bastion-2" = { pve_node = "pve03", vmid = 302, ip = "10.10.40.42", cores = 2, memory = 4096, disk_gb = 50 }
     "am-1"      = { pve_node = "pve02", vmid = 303, ip = "10.10.40.43", cores = 2, memory = 4096, disk_gb = 50 }
     "am-2"      = { pve_node = "pve03", vmid = 304, ip = "10.10.40.44", cores = 2, memory = 4096, disk_gb = 50 }
-    "ad-dc"     = { pve_node = "pve02", vmid = 305, ip = "10.10.40.45", cores = 2, memory = 2048, disk_gb = 64, windows = true }
+    "ad-dc"     = { pve_node = "pve02", vmid = 300, ip = "10.10.40.45", cores = 2, memory = 2048, disk_gb = 64, windows = true }
   }
 
   validation {
@@ -95,10 +96,11 @@ variable "pam_lab_vms" {
 }
 
 variable "pam_lab_media" {
-  description = "What each PAM lab VM boots from, by VM name, as Proxmox file IDs on that VM's own node: image (a disk to import, e.g. local:import/bastion-12.qcow2) or iso (an installer, e.g. local:iso/windows-server-2025.iso). A VM with neither gets a blank disk."
+  description = "What each PAM lab VM boots from, by VM name, as Proxmox file IDs on that VM's own node: image (a disk to import, e.g. local:import/bastion-12.qcow2) or iso (an installer, e.g. local:iso/windows-server-2025.iso). A VM with neither gets a blank disk. Once Windows is installed, replace iso with installed = true and the ISO can be deleted."
   type = map(object({
-    image = optional(string)
-    iso   = optional(string)
+    image     = optional(string)
+    iso       = optional(string)
+    installed = optional(bool, false) # the OS is on the disk: drop iso, and the CD drive goes
   }))
   default = {}
 

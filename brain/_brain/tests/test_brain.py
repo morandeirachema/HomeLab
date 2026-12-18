@@ -452,6 +452,14 @@ class Backup(Base):
         self.assertEqual(brain.alerts(st, set(), "2026-12-09")[1:], [])
         self.assertEqual(st["sync_failures"], 0)
 
+    def test_failing_backups_alert_without_a_destination(self):
+        brain.do_backup()
+        self.assertEqual([t for a, t in brain.backup_problems() if a], [])
+        old = f"{dt.datetime.now() - dt.timedelta(hours=13):%Y-%m-%dT%H:%M:%S}"
+        brain.bstate({"checked_at": old})  # every_hours is 6: two runs have failed
+        self.assertEqual(brain.alerts({}, {"backup"}, "2026-12-08"),
+                         ["Backup: no backup has completed for 13 hours; the log says why (./brain status)"])
+
     def test_damage_found_later_raises_an_alert(self):
         self.to_nas()
         brain.do_backup()

@@ -52,7 +52,7 @@ spec:
       enabled: true
       defaults:
         module: https_lab_ca
-        interval: 5m
+        interval: 1m # under Prometheus's 5-minute lookback, so the probe alerts can't lose their series
         scrapeTimeout: 30s
       targets:
         - name: pve01
