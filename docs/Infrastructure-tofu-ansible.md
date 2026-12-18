@@ -7,9 +7,9 @@ This page covers the platform: the k3s VMs and the hosts under them. The labs ha
 | File | Purpose |
 |---|---|
 | `versions.tf` | Required versions and the `bpg/proxmox` provider (`~> 0.110`) |
-| `variables.tf` | API endpoint and token, datastore, one template VMID per node (`template_vmids`), VM DNS servers, the k3s node map, the Wallix map (empty) |
+| `variables.tf` | API endpoint and token, datastore, one template VMID per node (`template_vmids`), VM DNS servers, the k3s node map, the PAM lab (`pam_lab_enabled`, off; `pam_lab_vms`; `pam_lab_media`) |
 | `main.tf` | `proxmox_virtual_environment_vm.k3s` (full clone of the template on the same node, 2 vCPU, 6 GB, 150 GB disk, VLAN 20, user `debian`), and the `wallix` resource, which creates nothing while its map is empty |
-| `outputs.tf` | k3s IPs and Wallix VMIDs |
+| `outputs.tf` | k3s IPs and PAM lab VMIDs |
 | `terraform.tfvars.example` | Copy to `terraform.tfvars` (git-ignored) |
 | `tests/k3s.tftest.hcl` | `tofu test`: plan-only checks with a mocked provider (no Proxmox needed) |
 | `labs/` | The labs' stack, with its own state and lock file ([Labs](Labs.md)) |
@@ -19,7 +19,7 @@ Notes:
 - The API token comes from Ansible (`proxmox_access`, below), not from `pveum` by hand.
 - `pve_insecure` defaults to `false`: give each node a lab-CA certificate first (see [Bootstrap and deploy](Bootstrap-and-deploy.md)). Set it to `true` only until then.
 - Each node needs its own template (VMIDs are unique across the cluster, and a local disk can't be cloned to another node). A plan fails with a clear message if a node has no entry in `template_vmids`.
-- The Wallix block in `variables.tf` is commented out. It's deferred, see [Deferred: Wallix](Deferred-Wallix.md).
+- The PAM lab's VMs exist only with `pam_lab_enabled = true`. See [PAM lab](PAM-lab.md).
 
 Commands:
 

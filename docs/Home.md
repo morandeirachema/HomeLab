@@ -29,7 +29,7 @@ The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane,
 | [CI pipeline](CI-pipeline.md) | What the two workflows and Dependabot check, and what they don't |
 | [Versions](Versions.md) | Pins, what was verified, and what isn't |
 | [Gaps and open items](Gaps-and-open-items.md) | What's missing, ordered by priority |
-| [Deferred: Wallix](Deferred-Wallix.md) | The PAM trial, parked until it has a home |
+| [PAM lab](PAM-lab.md) | WALLIX Bastions and Access Managers, Keycloak and an AD DC, in place of k3s-3 |
 | [Not managed as code](Not-managed-as-code.md) | Subscriptions, and YouTube ads on the LG TV (webOS) |
 
 ## Reading the diagrams

@@ -197,7 +197,7 @@ Needs a live cluster:
 Not built:
 17. **Backups of the cluster:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data. (The second brain has its own backup, item 7.)
 18. **OpenTofu state is local** and git-ignored: it holds secrets, and this repository is public. A remote backend is needed before a second person or machine applies (both stacks: `tofu/` and `tofu/labs/`).
-19. **Wallix** is deferred. See [Deferred: Wallix](Deferred-Wallix.md).
+19. **PAM lab:** built in code but off until the WALLIX media, the Windows ISO and the trial licence are ready. See [PAM lab](PAM-lab.md).
 
 Found in the fifth pass:
 
@@ -277,5 +277,5 @@ CI, GitHub and versions:
 
 Capacity (found by the capacity check):
 
-60. **The PAM lab needs k3s-3 stopped** (design). Two Access Managers and two Bastions at the vendor minimum of 4 GB each are four 4 GB appliances on three nodes, so one node holds 8 GB of them. With all three k3s VMs running, that node keeps 0.25 to 0.5 GB, too little. The layout in [Labs: Two labs, one at a time](Labs.md#two-labs-one-at-a-time) stops k3s-3 for the lab instead: etcd keeps quorum on two servers but loses its spare, and any pod whose local-path volume is on k3s-3 waits until it returns. The commented-out Wallix entries in `tofu/variables.tf` (8 GB and 4 GB, both on pve03) predate this plan.
+60. **The PAM lab runs in place of k3s-3** (trade-off, first run). Four 4 GB appliances fit only with k3s-3's 6 GB free, so `make pam CMD=start` drains and stops it. etcd keeps quorum on two servers but loses its spare, and pods whose local-path volume is on k3s-3 wait. On the first run, check whether a CloudNativePG primary's PodDisruptionBudget blocks the drain (the script stops before shutting anything down), and whether the console UI should list the `pam` lab (it lists only the labs in `config/labs.yml`).
 61. **The Wallix sizes are from old guides** (needs you). The Bastion 12.0.2 [deployment guide](https://marketplace-wallix.s3.amazonaws.com/bastion_12.0.2_en_deployment_guide.pdf) gives no figures: it sends you to the sizing article on the WALLIX support portal (`support.wallix.com/s/article/Wallix-Bastion-sizing`), which needs a login. The 4 GB, 50 GB and 2 CPU used in the layout come from Bastion 10.0's quick start and Access Manager 5.2's release notes; the 4.0 Access Manager guide also asked for 3 network interfaces. Read the sizing article when you get portal access, and check it against [Labs](Labs.md#two-labs-one-at-a-time). What the 12.0.2 guide does settle: KVM is supported with a `qcow2` image (Proxmox is KVM, though not named), HA is database replication over SSH on port 2242 between IPv4 addresses (no extra network card; DRBD is gone), Master/Master takes exactly two Bastions on the same version, and a Bastion must not be a clone of the other: install each from the image.

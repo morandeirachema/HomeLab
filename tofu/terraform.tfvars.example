@@ -14,3 +14,14 @@ template_vmids = {
 
 # Pi-hole on the NAS, so the VMs (and CoreDNS) resolve *.lab.local. Leave empty to use the host's DNS.
 dns_servers = [] # e.g. ["PIHOLE_IP"]
+
+# The WALLIX PAM lab (docs/PAM-lab.md). Upload each file to the node of the VM that uses it
+# (a file on local storage is seen by its own node only), then turn the lab on.
+pam_lab_enabled = false
+pam_lab_media = {
+  # "bastion-1" = { image = "local:import/bastion-12.3.2-kvm.qcow2" } # pve01
+  # "bastion-2" = { image = "local:import/bastion-12.3.2-kvm.qcow2" } # pve03
+  # "am-1"      = { image = "local:import/access-manager.qcow2" }     # pve02
+  # "am-2"      = { image = "local:import/access-manager.qcow2" }     # pve03
+  # "ad-dc"     = { iso = "local:iso/windows-server-2025-eval.iso" }  # pve02
+}

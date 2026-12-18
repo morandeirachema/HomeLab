@@ -60,3 +60,87 @@ run "a_node_without_a_template_is_refused" {
 
   expect_failures = [proxmox_virtual_environment_vm.k3s]
 }
+
+run "the_pam_lab_is_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(proxmox_virtual_environment_vm.pam_lab) == 0
+    error_message = "No PAM lab VM without pam_lab_enabled."
+  }
+}
+
+run "the_pam_lab_splits_each_pair_and_builds_the_dc_for_windows" {
+  command = plan
+
+  variables {
+    pam_lab_enabled = true
+    pam_lab_media = {
+      "bastion-1" = { image = "local:import/bastion.qcow2" }
+      "ad-dc"     = { iso = "local:iso/windows-server.iso" }
+    }
+  }
+
+  assert {
+    condition     = length(proxmox_virtual_environment_vm.pam_lab) == 5
+    error_message = "The PAM lab has two Bastions, two Access Managers and a DC."
+  }
+
+  assert {
+    condition = (
+      proxmox_virtual_environment_vm.pam_lab["bastion-1"].node_name != proxmox_virtual_environment_vm.pam_lab["bastion-2"].node_name &&
+      proxmox_virtual_environment_vm.pam_lab["am-1"].node_name != proxmox_virtual_environment_vm.pam_lab["am-2"].node_name
+    )
+    error_message = "Each Bastion and Access Manager pair must sit on two nodes."
+  }
+
+  assert {
+    condition     = alltrue([for vm in proxmox_virtual_environment_vm.pam_lab : vm.network_device[0].vlan_id == 40 && contains(vm.tags, "pam")])
+    error_message = "PAM lab VMs go on VLAN 40 with the pam tag (lab-ctl finds them by it)."
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_vm.pam_lab["bastion-1"].disk[0].import_from == "local:import/bastion.qcow2"
+    error_message = "bastion-1 should import its image."
+  }
+
+  assert {
+    condition = (
+      proxmox_virtual_environment_vm.pam_lab["ad-dc"].disk[0].interface == "sata0" &&
+      proxmox_virtual_environment_vm.pam_lab["ad-dc"].network_device[0].model == "e1000" &&
+      proxmox_virtual_environment_vm.pam_lab["ad-dc"].cdrom[0].file_id == "local:iso/windows-server.iso"
+    )
+    error_message = "The DC needs a SATA disk, an e1000 NIC and the installer ISO."
+  }
+}
+
+run "a_windows_vm_without_an_installer_is_refused" {
+  command = plan
+
+  variables {
+    pam_lab_enabled = true
+  }
+
+  expect_failures = [proxmox_virtual_environment_vm.pam_lab["ad-dc"]]
+}
+
+run "an_image_and_an_iso_together_are_refused" {
+  command = plan
+
+  variables {
+    pam_lab_media = {
+      "bastion-1" = { image = "local:import/a.qcow2", iso = "local:iso/b.iso" }
+    }
+  }
+
+  expect_failures = [var.pam_lab_media]
+}
+
+run "k3s_vms_carry_their_own_name_as_a_tag" {
+  command = plan
+
+  assert {
+    condition     = contains(proxmox_virtual_environment_vm.k3s["k3s-3"].tags, "k3s-3")
+    error_message = "k3s-3 needs its name as a tag, so make pam can stop it alone."
+  }
+}

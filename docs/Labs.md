@@ -7,7 +7,7 @@ Practice environments next to the platform: a DevOps lab, a cyber range and opti
 | DevOps | `devops`, VLAN 120, `10.20.20.0/24`, internet allowed | A practice k3s (server + agent) and Forgejo with an Actions runner, whose CI deploys into that k3s | [DevOps lab](DevOps-lab.md) |
 | Cyber range | `cyber`, VLAN 130, `10.20.30.0/24`, isolated | Kali and intentionally vulnerable targets, for CEH-style practice | [Cyber range](Cyber-range.md) |
 | CISSP (optional) | any | Eight projects, one per CISSP domain, on this lab's real controls | [CISSP labs](CISSP-labs.md) |
-| Wallix | VLAN 40 (platform) | Still deferred | [Deferred: Wallix](Deferred-Wallix.md) |
+| PAM lab (WALLIX, AD DC) | VLAN 40 (platform) | Built by `tofu/` when `pam_lab_enabled`; `make pam` | [PAM lab](PAM-lab.md) |
 
 ## How it fits together
 
@@ -108,7 +108,7 @@ Run one lab at a time if they don't fit together (`make lab LAB=devops CMD=stop`
 
 Not everything has to run at once. The labs fall into two groups that take turns; the platform (k3s, labgw) runs under both.
 
-**The PAM lab:** two WALLIX Access Managers, two Bastions, Keycloak (already in k3s) and an Active Directory domain controller. Stop the DevOps lab and the range, and stop k3s-3 ([Gaps](Gaps-and-open-items.md), open item 60):
+**The PAM lab:** two WALLIX Access Managers, two Bastions, Keycloak (already in k3s) and an Active Directory domain controller. `make pam CMD=start` stops the DevOps lab and the range, drains and stops k3s-3, then starts it; `make pam CMD=stop` undoes it ([PAM lab](PAM-lab.md)):
 
 | Node | Guests | Memory left | Disk (GiB, of about 195 free) | vCPU on 4 threads |
 |---|---|---|---|---|

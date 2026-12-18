@@ -22,7 +22,7 @@ A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-avail
 | Second brain | Obsidian vault worked by a local engine (Qwen 3.5 9B on Ollama) plus Claude and Antigravity; engine and rules in `brain/`, notes only on the Mac mini ([brain](brain/README.md)) |
 | Labs | DevOps lab (practice k3s, Forgejo CI), cyber range (Kali, isolated), optional CISSP projects; a lab gateway, `make lab` and a console UI (`make tui`) ([Labs](docs/Labs.md)) |
 | Remote access | Tailscale subnet router on the nodes, no open ports ([Remote access](docs/Remote-access.md)) |
-| Deferred | Wallix Bastion and Wallix AM trial (one-month trial, not on this cluster yet) |
+| PAM lab | Two WALLIX Bastions, two Access Managers, Keycloak and an AD DC; runs in place of k3s-3, off until the trial |
 
 ## Layout
 
@@ -61,7 +61,7 @@ How a change reaches the lab:
 | 10 | 10.10.10.0/24 | Proxmox management |
 | 20 | 10.10.20.0/24 | Kubernetes nodes, API VIP (.20), ingress VIP (.30), log collector (.31) |
 | 30 | 10.10.30.0/24 | Services (Mac mini .50, lab gateway uplink .10) |
-| 40 | 10.10.40.0/24 | Security/PAM lab (reserved for Wallix) |
+| 40 | 10.10.40.0/24 | PAM lab (WALLIX, AD DC) |
 | 120 | 10.20.20.0/24 | DevOps lab (SDN vnet behind the lab gateway) |
 | 130 | 10.20.30.0/24 | Cyber range (SDN vnet, isolated) |
 
@@ -99,7 +99,7 @@ Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/S
 | CI | [CI pipeline](docs/CI-pipeline.md) |
 | Versions | [Versions](docs/Versions.md) |
 | Open items | [Gaps and open items](docs/Gaps-and-open-items.md) |
-| Wallix (deferred) | [Deferred: Wallix](docs/Deferred-Wallix.md) |
+| PAM lab | [PAM lab](docs/PAM-lab.md) |
 | Subscriptions and TV | [Not managed as code](docs/Not-managed-as-code.md) |
 | Other folders | [`ansible/`](ansible) · [`tofu/`](tofu) · [`gitops/`](gitops) · [`mac-mini/`](mac-mini/README.md) · [`brain/`](brain/README.md) · [`dns/`](dns/README.md) · [`gitops/apps/pam-v2/`](gitops/apps/pam-v2/README.md) |
 

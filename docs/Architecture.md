@@ -61,7 +61,7 @@ flowchart LR
     labgw["labgw uplink .10"]
   end
   subgraph v40["VLAN 40 · 10.10.40.0/24 · security lab"]
-    wallix["Wallix (deferred)"]
+    wallix["PAM lab: 2 Bastions, 2 Access Managers, AD DC .41–.45"]
   end
   subgraph labs["VLANs 120 and 130 · labs (SDN)"]
     lab["devops 10.20.20.0/24<br/>cyber 10.20.30.0/24 (isolated)"]
@@ -86,7 +86,7 @@ flowchart LR
 | 10 | 10.10.10.0/24 | Proxmox management | pve01 .11, pve02 .12, pve03 .13; gateway .1 |
 | 20 | 10.10.20.0/24 | Kubernetes nodes | k3s-1 .21, k3s-2 .22, k3s-3 .23; API VIP .20; ingress VIP .30 and log collector .31 (MetalLB) |
 | 30 | 10.10.30.0/24 | Services | Mac mini .50; lab gateway uplink .10 |
-| 40 | 10.10.40.0/24 | Security lab | Reserved for Wallix (deferred) |
+| 40 | 10.10.40.0/24 | Security lab | The PAM lab ([PAM lab](PAM-lab.md)) |
 | 120 | 10.20.20.0/24 | DevOps lab | SDN vnet `devops`, behind `labgw` ([Labs](Labs.md)) |
 | 130 | 10.20.30.0/24 | Cyber range | SDN vnet `cyber`, isolated |
 
@@ -122,7 +122,7 @@ Guest by guest:
 | `k3s-1..3` | The other two keep etcd quorum and the API | No. The design is one server per node, and with a node down there is no free node to move to. A server restarted from a replica comes back with an older disk; etcd expects a member that lost data to be removed and added again, not restarted |
 | `labgw` (pve01) | The labs lose DHCP, DNS and their route until pve01 returns | Technically yes (2 GB, almost no state), but it would arm the reset on the node that also runs a k3s server, for a practice network. It is rebuilt from code instead |
 | DevOps lab, cyber range | Stopped until the node returns | No: on demand and rebuilt from code |
-| Wallix (deferred) | — | No: a trial, started by hand |
+| PAM lab | Stopped until the node returns; a Bastion or Access Manager on another node keeps serving | No: a trial, and it runs only with k3s-3 stopped |
 
 What a node failure does today:
 

@@ -18,7 +18,7 @@ NOTES      ?= $(HOME)/Notes
 export PROXMOX_VE_INSECURE ?= true
 
 .DEFAULT_GOAL := help
-.PHONY: help control brain-vault brain-test tui tui-test labs-check labs-plan-offline access labs-init labs-plan labs-apply token gateway logs devops stack remote unpack kali lab
+.PHONY: help control brain-vault brain-test tui tui-test labs-check labs-plan-offline access labs-init labs-plan labs-apply token gateway logs devops stack remote unpack kali lab pam
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "  make %-18s %s\n", $$1, $$2 }'
@@ -102,3 +102,6 @@ kali: ## Fetch and verify Kali's QEMU image for the cyber range: make kali [RELE
 
 lab: ## Operate a lab: make lab LAB=devops CMD=status|start|stop|snapshots|snapshot|rollback NAME=...
 	scripts/lab-ctl.sh $(LAB) $(CMD) $(NAME)
+
+pam: ## The WALLIX PAM lab in place of k3s-3: make pam CMD=status|start|stop (docs/PAM-lab.md)
+	scripts/pam-lab.sh $(CMD)

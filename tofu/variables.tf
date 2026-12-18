@@ -62,20 +62,52 @@ variable "k3s_nodes" {
   }
 }
 
-variable "wallix_vms" {
-  description = "Wallix trial appliances (VM images must be imported from the vendor). Trial length is one month: create these only when the images and licence are ready."
+variable "pam_lab_enabled" {
+  description = "Create the WALLIX PAM lab's VMs (docs/PAM-lab.md). Off until the images, the Windows ISO and the trial licence are ready."
+  type        = bool
+  default     = false
+}
+
+variable "pam_lab_vms" {
+  description = "The WALLIX PAM lab on VLAN 40: two Bastions, two Access Managers and an AD domain controller. Sizes are the vendors' minimums; the layout fits only with k3s-3 stopped (make pam CMD=start does that). ip is set inside each guest, not by OpenTofu."
   type = map(object({
     pve_node = string
     vmid     = number
     ip       = string
     cores    = number
-    memory   = number
+    memory   = number # MB
     disk_gb  = number
+    windows  = optional(bool, false) # SATA disk and e1000 NIC: Windows installs without extra drivers
   }))
+  # Each pair is split across two nodes. See docs/Labs.md, "Two labs, one at a time".
   default = {
-    # Deferred: Wallix is not on this cluster for now. To re-enable, add entries here.
-    # Outdated sizes: the PAM lab's layout (2 AMs, 2 Bastions, 4 GB each) is in docs/Labs.md.
-    # "wallix-bastion" = { pve_node = "pve03", vmid = 301, ip = "10.10.40.41", cores = 4, memory = 8192, disk_gb = 100 }
-    # "wallix-am"      = { pve_node = "pve03", vmid = 302, ip = "10.10.40.42", cores = 2, memory = 4096, disk_gb = 60 }
+    "bastion-1" = { pve_node = "pve01", vmid = 301, ip = "10.10.40.41", cores = 2, memory = 4096, disk_gb = 50 }
+    "bastion-2" = { pve_node = "pve03", vmid = 302, ip = "10.10.40.42", cores = 2, memory = 4096, disk_gb = 50 }
+    "am-1"      = { pve_node = "pve02", vmid = 303, ip = "10.10.40.43", cores = 2, memory = 4096, disk_gb = 50 }
+    "am-2"      = { pve_node = "pve03", vmid = 304, ip = "10.10.40.44", cores = 2, memory = 4096, disk_gb = 50 }
+    "ad-dc"     = { pve_node = "pve02", vmid = 305, ip = "10.10.40.45", cores = 2, memory = 2048, disk_gb = 64, windows = true }
+  }
+
+  validation {
+    condition     = length(distinct([for vm in values(var.pam_lab_vms) : vm.vmid])) == length(var.pam_lab_vms)
+    error_message = "Each PAM lab VM needs its own VMID."
+  }
+}
+
+variable "pam_lab_media" {
+  description = "What each PAM lab VM boots from, by VM name, as Proxmox file IDs on that VM's own node: image (a disk to import, e.g. local:import/bastion-12.qcow2) or iso (an installer, e.g. local:iso/windows-server-2025.iso). A VM with neither gets a blank disk."
+  type = map(object({
+    image = optional(string)
+    iso   = optional(string)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for name in keys(var.pam_lab_media) : contains(keys(var.pam_lab_vms), name)])
+    error_message = "pam_lab_media names a VM that isn't in pam_lab_vms."
+  }
+  validation {
+    condition     = alltrue([for m in values(var.pam_lab_media) : m.image == null || m.iso == null])
+    error_message = "Give a PAM lab VM an image or an iso, not both."
   }
 }

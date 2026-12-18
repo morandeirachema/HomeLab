@@ -1,6 +1,6 @@
 # Not managed as code
 
-Three things in the lab can't be described in this repository: the subscriptions, the TV, and the Wallix appliances' own configuration ([Deferred: Wallix](Deferred-Wallix.md)).
+Three things in the lab can't be described in this repository: the subscriptions, the TV, and the Wallix appliances' own configuration ([PAM lab](PAM-lab.md)).
 
 ## Subscriptions
 
