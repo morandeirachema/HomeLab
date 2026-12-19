@@ -262,6 +262,21 @@ Open items 34, 45, 46 and 55. Nothing here could be run against a cluster; the s
 | Prometheus, Grafana, Alertmanager, Loki, Alloy and the four Postgres instances had no memory requests (46) | Requests, no limits: Prometheus 1 GiB, Loki 512 MiB, Grafana and each Postgres 256 MiB, Alloy 192 MiB, Alertmanager 64 MiB. Compare with real use after the first week |
 | gitleaks scanned only the final files (55) | It also scans each new commit (the pull request's or the push's; the whole history when there's no base), on a full checkout |
 
+### Code batch (December 2026, after the eighth pass)
+
+Open items 20, 33, 44, 51, 52, 53, 54 and 66.
+
+| Gap | What changed |
+|---|---|
+| The Proxmox exporter's user and token were made by hand (20) | `proxmox_access` creates `monitoring@pve` and its token `exporter` with PVEAuditor on `/` for both, and writes the secret once to `~/.config/proxmox-cluster/pve-exporter-token` for the monitoring secrets |
+| A rebuilt k3s-1 would start a new one-member cluster (33) | The first server is `k3s_server_init_host`; [Kubernetes and GitOps](Kubernetes-and-GitOps.md#replacing-a-k3s-server) gives the replacement steps (`-e k3s_server_init_host=k3s-2 --limit k3s-1`) |
+| `each_vm_clones_the_template_on_its_own_node` compared two values taken from the same variable (44) | It checks fixed expectations: k3s-1/pve01/9001, k3s-2/pve02/9002, k3s-3/pve03/9003 |
+| Lab items (51): an OVA whose manifest left a disk out passed; vnet tag 1 was allowed; the console UI ran any `make` target on Enter; comments said lab-ctl finds guests by pool | The manifest must cover every file; tag 1 is refused; targets that change something ask for a second yes (tested); comments say tags |
+| After a power cut the Mac mini runs nothing until someone logs in (52) | Documented in [Mac mini and second brain](Mac-mini-and-second-brain.md) |
+| Mac mini items (53): `pam_reattach` missing from the Brewfile; pages promised automatic security updates; SC2337 in `bootstrap.sh` | `pam-reattach` in the Brewfile; the pages say what installs by itself; the `grep -q` pipe is gone |
+| Pi-hole advice both said "only DNS server" and "keep a fallback"; upstreams were the image's defaults (54) | No fallback, and what to do when the NAS is down; `FTLCONF_dns_upstreams` from `PIHOLE_UPSTREAMS` (Quad9 by default) |
+| A stopped Tailscale node asked for a new auth key (66) | `tailscale up` with no key brings it back |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -298,7 +313,7 @@ Not built:
 
 Found in the fifth pass:
 
-20. **Proxmox exporter identity** (needs you, then code): the user `monitoring@pve` and its token `exporter` with PVEAuditor on `/` are created by hand ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.8). `proxmox_access` could create them the way it creates the OpenTofu token.
+20. **Proxmox exporter identity.** Fixed after the eighth pass (above).
 21. **No metrics from the Mac mini or the NAS** (not built): Prometheus scrapes the cluster and the Proxmox hosts only. The second brain's own health is `./brain status`, on the Mac.
 22. **No heartbeat from outside the cluster** (not built): `Watchdog` is routed to nothing, and Prometheus, Alertmanager and Uptime Kuma all run in k3s. If the cluster, the VM that holds Prometheus's volume, or the internet link is down, Telegram just stays quiet. Send `Watchdog` to a dead man's switch outside the lab, or run one check from the NAS or the Mac mini.
 23. **Pins nobody watches** (not built): Dependabot covers the Actions, the OpenTofu provider, the console UI and the Pi-hole image. Helm charts, container images in `gitops/`, the Keycloak operator, k3s, the CI tools, the Ansible collection and the DevOps lab's pins (Forgejo, runner, image digests, kubectl) are checked by hand ([Versions](Versions.md)).
@@ -325,7 +340,7 @@ Alerts:
 
 Platform:
 
-33. **Rebuilding k3s-1 starts a new cluster** (design). `k3s.service.j2` gives the first inventory host `--cluster-init` every time, and keepalived gives it the top priority with preemption. A rebuilt k3s-1 would form an empty one-member cluster and take the API VIP. Write down how to replace a server (join the rebuilt node with `--server`) before it's needed.
+33. **Rebuilding k3s-1 starts a new cluster.** Fixed after the eighth pass (above).
 34. **The keepalived check doesn't test the API.** Fixed after the eighth pass (above).
 35. **`proxmox_base` trusts `lan_nic`.** Fixed after the eighth pass (above).
 36. **The Proxmox nodes don't use the Pi-hole.** Fixed after the eighth pass (above).
@@ -336,7 +351,7 @@ Platform:
 41. **`k3s.lab.local` isn't in the API certificate.** Fixed after the eighth pass (above).
 42. **`site.yml --check` stops at the second play.** Fixed after the eighth pass (above).
 43. **Secrets in `--diff` and in the process list.** Fixed after the eighth pass (above); the OIDC client key still shows in the node's process list while `pveum` runs, as pveum takes no key file.
-44. **One OpenTofu test can't fail** (test). `each_vm_clones_the_template_on_its_own_node` compares two values the code takes from the same variable.
+44. **One OpenTofu test can't fail.** Fixed after the eighth pass (above).
 
 Logs and capacity:
 
@@ -349,26 +364,19 @@ Labs:
 48. **One-way routing from VLAN 30** (likely). labgw's uplink and the Mac mini both sit on VLAN 30. The Mac's traffic to the DevOps lab goes through the router, but replies come straight back from labgw, and a router with a stateful firewall drops such connections. Add a route on the Mac, or move labgw's uplink to a VLAN with no clients.
 49. **`make unpack OVA=~/…` fails in zsh.** Fixed after the eighth pass (above).
 50. **The labs' TLS switch is probably ignored.** Fixed after the eighth pass (above).
-51. **Smaller lab items**:
-    - The OVA check passes when the manifest leaves the disk out.
-    - The vnet-tag check doesn't refuse tag 1, the untagged management network.
-    - The console UI runs any `make` target without asking.
-    - Comments name `ansible/roles/k3s` and a `pam` vnet, and say lab-ctl finds guests "by pool". It uses tags.
+51. **Smaller lab items.** Fixed after the eighth pass (above).
 
 Mac mini:
 
-52. **After a power cut nothing runs until someone logs in** (design). `macos.sh` turns on restart after power loss, but Ollama and the brain run as login agents. FileVault, which the brain's privacy page recommends, blocks automatic login, so backups and triage stop without notice. Document it; item 22's outside check would catch it.
-53. **Smaller Mac mini items**:
-    - `macos.sh` says `pam_reattach` comes from the Brewfile, but the Brewfile doesn't install it.
-    - The pages promise automatic security updates, but macOS updates wait for you. Only Rapid Security Responses and XProtect install by themselves.
-    - Under `pipefail`, `bootstrap.sh` may fail to stop Homebrew's Ollama (shellcheck SC2337).
-54. **Conflicting Pi-hole advice** (docs). [DNS](DNS-Pi-hole.md) and `dns/README.md` say to make the Pi-hole the only DNS server and also to keep a fallback. Clients that use the fallback miss `lab.local` and the blocking. The upstream resolvers aren't set (`FTLCONF_dns_upstreams`), so the image's defaults apply.
+52. **After a power cut nothing runs until someone logs in.** Fixed after the eighth pass (above).
+53. **Smaller Mac mini items.** Fixed after the eighth pass (above).
+54. **Conflicting Pi-hole advice.** Fixed after the eighth pass (above).
 
 CI, GitHub and versions:
 
 55. **gitleaks scans only the final files.** Fixed after the eighth pass (above).
 56. **Nothing checks that `*.sops.yaml` files are encrypted.** Fixed in the eighth pass (above).
-57. **Unpinned and missing checks** (CI). shellcheck and the Compose plugin still come from the runner image (kustomize and yq are pinned since the seventh pass), and shellcheck 0.12 already flags `bootstrap.sh`, so CI will fail when the image updates; shellcheck publishes no checksums, so pinning it means hashing a release yourself. Nothing checks the links in `docs/`; they all pass today.
+57. **Unpinned and missing checks** (CI). shellcheck and the Compose plugin still come from the runner image (kustomize and yq are pinned since the seventh pass), and a newer shellcheck may flag code the runner's doesn't (0.12's SC2337 in `bootstrap.sh` is fixed); shellcheck publishes no checksums, so pinning it means hashing a release yourself. Nothing checks the links in `docs/`; they all pass today.
 58. **Dependabot** (needs you). Security updates are off; alerts are on. The OpenTofu provider has had no update PR, although 0.126.0 came out on 13 December. Check Dependabot's log on GitHub: it may not read OpenTofu lock files.
 59. **PAMv2 is four releases behind** (versions). [Versions](Versions.md) says v0.1.1 is the latest; v0.4.0 came out on 17 December.
 
@@ -383,7 +391,7 @@ First deploy checks (found by the seventh pass, not verifiable offline):
 63. **Alertmanager's `chat_id_file`** (check). Confirm the Alertmanager that operator v0.95.2 deploys accepts it in `telegram_configs`; if it rejects the config, nothing is sent. `kubectl -n monitoring logs alertmanager-kube-prometheus-stack-alertmanager-0` shows it.
 64. **The Pi-hole's admin UI before part 8** (likely). Its compose file serves HTTPS from `/etc/pihole/tls/pihole.pem` on a read-only mount, which only Setup part 8 fills, so the UI may not answer until then. DNS is unaffected. If it matters, start with port `80` alone and switch later.
 65. **Smaller first-run checks**: whether `keepalived -t` fails on the "script_security not enabled" warning (the template validation would then fail); whether Debian 13's `rsyslog.conf` already loads `imjournal` (`log_forward` would load it twice); whether trixie still ships the `vlan` package `proxmox_base` installs (a VLAN-aware bridge doesn't need it).
-66. **A stopped Tailscale node asks for a new auth key** (minor). The `tailscale` role treats `Stopped` like `NeedsLogin`; `tailscale up` with no key would do.
+66. **A stopped Tailscale node asks for a new auth key.** Fixed after the eighth pass (above).
 
 Found in the eighth pass (not verifiable offline, or a design choice):
 

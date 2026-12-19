@@ -11,12 +11,20 @@ variables {
 run "each_vm_clones_the_template_on_its_own_node" {
   command = plan
 
+  # Fixed expectations, not values derived from the same variables as the code: each VM runs
+  # on its own node and clones that node's template (local disks can't be cloned across nodes).
   assert {
     condition = alltrue([
-      for name, vm in proxmox_virtual_environment_vm.k3s :
-      vm.clone[0].node_name == vm.node_name && vm.clone[0].vm_id == var.template_vmids[vm.node_name]
+      for name, want in {
+        "k3s-1" = { node = "pve01", template = 9001 }
+        "k3s-2" = { node = "pve02", template = 9002 }
+        "k3s-3" = { node = "pve03", template = 9003 }
+      } :
+      proxmox_virtual_environment_vm.k3s[name].node_name == want.node &&
+      proxmox_virtual_environment_vm.k3s[name].clone[0].node_name == want.node &&
+      proxmox_virtual_environment_vm.k3s[name].clone[0].vm_id == want.template
     ])
-    error_message = "Every k3s VM must clone the template that lives on its own node."
+    error_message = "Every k3s VM must run on its own node and clone the template on that node (k3s-1/pve01/9001, k3s-2/pve02/9002, k3s-3/pve03/9003)."
   }
 
   assert {

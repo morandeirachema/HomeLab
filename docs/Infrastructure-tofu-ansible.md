@@ -49,7 +49,7 @@ tofu apply
 | `group_vars/k3s_servers/secrets.sops.yaml` | The k3s token and keepalived password, SOPS-encrypted (you create it from `secrets.sops.yaml.example`) |
 | `host_vars/` | Per-host values, such as the NIC name (`pve01.yml.example` is the template) |
 | `roles/proxmox_base` | Proxmox no-subscription repo, base packages (node-exporter included), VLAN-aware bridge `vmbr0`, the lab CA and the node's certificate |
-| `roles/proxmox_access` | The OpenTofu user, role and API token; the Keycloak sign-in realm and its groups |
+| `roles/proxmox_access` | The OpenTofu user, role and API token; the Proxmox exporter's read-only user and token; the Keycloak sign-in realm and its groups |
 | `roles/debian_autoupdates` | Unattended security updates on the k3s VMs (and, from the lab playbooks, on `labgw` and the DevOps VMs) |
 | `roles/keepalived` | Holds the API VIP; VRRP firewall applied at boot by `vrrp-firewall.service` |
 | `roles/k3s_server` | Installs k3s with `--cluster-init` on the first server, then joins the others |
@@ -70,7 +70,7 @@ tofu apply
 - Creates the role `TofuProvisioner` (privileges in the role's defaults), the user `tofu@pve` and the token `tofu@pve!tofu` with privilege separation, and grants the role on `/` to both. A privsep token can only do what its own ACL and its user's both allow.
 - Writes the token secret, which Proxmox shows once, to `~/.config/proxmox-cluster/tofu-api-token` (mode 0600) on the machine running Ansible.
 - With `pve_oidc_client_secret` set: adds the OpenID realm `keycloak` and the groups `lab-admins-keycloak` (Administrator) and `lab-viewers-keycloak` (PVEAuditor) on `/` ([Keycloak lab](Keycloak-lab.md)).
-- It doesn't create the Proxmox exporter's user and token: that is still by hand ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.8).
+- Creates the Proxmox exporter's read-only user `monitoring@pve` and token `exporter` with PVEAuditor on `/` for both, and writes the token secret once to `~/.config/proxmox-cluster/pve-exporter-token`, for the monitoring secrets.
 
 ### `debian_autoupdates`
 

@@ -169,6 +169,12 @@ def test_workflows_are_the_makefile_targets():
     assert not labtui.HIDDEN_TARGETS & targets.keys()
 
 
+def test_only_read_only_targets_skip_the_confirmation():
+    targets = dict(labtui.make_targets())
+    assert labtui.READ_ONLY_TARGETS <= targets.keys()  # no stale names
+    assert not {"labs-apply", "access", "pam", "devops", "gateway"} & labtui.READ_ONLY_TARGETS
+
+
 def test_formatting():
     assert labtui.human_bytes(1023) == "1023 B"
     assert labtui.human_bytes(1536) == "2 KiB"

@@ -41,7 +41,7 @@ sdn:
     cyber: {tag: 130, alias: Cyber range - isolated}
 
 # Resource pools: one per lab plus infra, so the web UI and permissions follow labs.
-# lab-ctl finds a lab's guests by its pool.
+# lab-ctl finds a lab's guests by the tag of the same name (OpenTofu adds it), not by the pool.
 pools:
   infra: Shared lab infrastructure (labgw)
   devops: DevOps lab

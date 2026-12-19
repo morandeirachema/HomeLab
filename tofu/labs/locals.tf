@@ -46,7 +46,7 @@ resource "terraform_data" "config_checks" {
     }
     precondition {
       condition     = alltrue([for name in keys(local.lab.labs) : contains(keys(local.lab.pools), name)])
-      error_message = "config/labs.yml: every lab under labs needs a pool of the same name under pools (its guests go in it, and lab-ctl finds them by that name)."
+      error_message = "config/labs.yml: every lab under labs needs a pool of the same name under pools (its guests go in it; lab-ctl finds them by the tag of the same name)."
     }
     precondition {
       condition     = alltrue([for n in local.lab.gateway.nets : contains(keys(local.lab.sdn.vnets), n.vnet)])
@@ -59,8 +59,9 @@ resource "terraform_data" "config_checks" {
     precondition {
       # The platform's VLANs 10-40 are trunked on the same bridge; a vnet with one of
       # those tags would join that network instead of being a separate lab segment.
-      condition     = alltrue([for v in values(local.lab.sdn.vnets) : !contains([10, 20, 30, 40], v.tag)])
-      error_message = "config/labs.yml: VLAN tags 10, 20, 30 and 40 belong to the platform (docs/Architecture.md); give lab vnets other tags."
+      # Tag 1 is the switch's default (untagged) VLAN, which many switches treat as management.
+      condition     = alltrue([for v in values(local.lab.sdn.vnets) : !contains([1, 10, 20, 30, 40], v.tag)])
+      error_message = "config/labs.yml: VLAN tag 1 (the untagged default) and tags 10, 20, 30 and 40 (the platform, docs/Architecture.md) aren't for lab vnets; give them other tags."
     }
     precondition {
       # vms.tf merges every lab's VMs into one map keyed by name, and merge() keeps

@@ -10,7 +10,7 @@ Runs the second brain ([`brain/`](../brain/README.md)): Obsidian, Ollama with Qw
 | `models.txt` | Ollama models to pull: the brain's chat and embedding models |
 | `launchd/com.lab.ollama.plist` | Keeps `ollama serve` running on `127.0.0.1:11434` (localhost only). Replaces Homebrew's `ollama` service, which `bootstrap.sh` stops |
 | `bootstrap.sh` | Applies all of the above, then `make brain-vault`. Asks before each download |
-| `macos.sh` | macOS settings for an always-on lab server: firewall and stealth mode, automatic security updates (macOS upgrades wait for you), no sleep and restart after power loss, key-only SSH, Touch ID for sudo. `--dry-run` shows the changes |
+| `macos.sh` | macOS settings for an always-on lab server: firewall and stealth mode, Rapid Security Responses and XProtect installed automatically (macOS updates and upgrades are downloaded and wait for you), no sleep and restart after power loss, key-only SSH, Touch ID for sudo. `--dry-run` shows the changes |
 
 ## Network
 

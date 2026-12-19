@@ -90,6 +90,17 @@ The Prometheus Operator CRDs (ServiceMonitor and others) come from `prometheus-o
 - Not HTTP: the log collector, Alloy's syslog listener on `10.10.20.31:1514` (TCP), a LoadBalancer Service of its own ([Applications](Applications.md)).
 - Kubernetes API VIP `10.10.20.20`: held by keepalived on the three k3s servers (VRRP on VLAN 20). A health check on `/readyz` (with k3s's admin client certificate, since k3s turns anonymous auth off) moves the VIP when an API server isn't ready. See [Infrastructure](Infrastructure-tofu-ansible.md).
 
+## Replacing a k3s server
+
+The first server in the inventory (k3s-1) starts with `--cluster-init`, the others with `--server` pointing at it. Once a server has etcd data both flags are ignored, so restarts are safe. A server rebuilt with an empty disk is different: k3s-1 would start a new, empty one-member cluster. To replace one (k3s-1 shown; for k3s-2 or k3s-3 skip the `-e`):
+
+1. From a working server, remove the old member: `kubectl delete node k3s-1` (k3s removes its etcd member too). The other two keep quorum.
+2. Rebuild the VM: `cd tofu && tofu apply -replace='proxmox_virtual_environment_vm.k3s["k3s-1"]'`, then accept its new host key (`ssh-keygen -R 10.10.20.21`, then `ssh debian@10.10.20.21 true`).
+3. Join it to a running server: `cd ansible && ansible-playbook site.yml --limit k3s-1 -e k3s_server_init_host=k3s-2`.
+4. Check `kubectl get nodes` and `kubectl -n kube-system get pods`. Later runs without `-e` are fine: the node now has etcd data.
+
+keepalived gives k3s-1 the API address back only once its `/readyz` check passes, so the rebuilt node takes it after it has joined.
+
 ## Upgrading
 
 1. Change the version in the relevant `HelmRelease` or vendored folder.

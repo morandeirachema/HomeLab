@@ -26,12 +26,12 @@ DSM already listens on ports 80 and 443 on the NAS, so Pi-hole can't publish the
 
 ## Secrets and setup
 
-- Put `PIHOLE_PASSWORD`, `PIHOLE_IP`, `LAN_SUBNET`, `LAN_GATEWAY` and `NAS_PARENT_IF` in the NAS project's `.env` file. Don't commit it. The compose file refuses to start while a required one is missing.
-- In the router's DHCP settings, make `PIHOLE_IP` the only LAN DNS server. Keep a fallback in case the NAS is down.
+- Put `PIHOLE_PASSWORD`, `PIHOLE_IP`, `LAN_SUBNET`, `LAN_GATEWAY` and `NAS_PARENT_IF` in the NAS project's `.env` file, and optionally `PIHOLE_UPSTREAMS` (`;`-separated; Quad9 by default). Don't commit it. The compose file refuses to start while a required one is missing.
+- In the router's DHCP settings, make `PIHOLE_IP` the only LAN DNS server, with no second one: clients may send a query to any server they get, so one that goes to a fallback misses `lab.local` and the blocking. If the NAS is down for long, point the router's DHCP back at the router itself until it returns.
 - Point the k3s VMs at it too: `dns_servers = ["<PIHOLE_IP>"]` in `tofu/terraform.tfvars`, so CoreDNS resolves `keycloak.lab.local` for Grafana's sign-in.
 - Point the lab gateway at it: `uplink.dns` in `config/labs.yml`, then `make gateway`.
 - Optionally add `PIHOLE_IP` under `ipAddresses` of the `pihole` certificate, to open the admin UI by address without a warning.
-- Allow outbound DNS (TCP/UDP 53) from VLANs 10, 20, 30 and 40 to the Pi-hole only.
+- Allow outbound DNS (TCP/UDP 53) from VLANs 10, 20, 30 and 40 to the Pi-hole only, and from the Pi-hole to its upstream resolvers (`PIHOLE_UPSTREAMS`, Quad9 by default).
 - The image tag is pinned (`2026.11.0`).
 
 ## Not covered by DNS

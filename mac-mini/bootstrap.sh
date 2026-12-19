@@ -24,7 +24,8 @@ fi
 
 echo "== Ollama launch agent =="
 # One Ollama on port 11434: this agent replaces Homebrew's own service if that one is running.
-if brew services list 2>/dev/null | grep -qE '^ollama +started'; then
+# Not a grep -q pipe: under pipefail its early exit can fail the pipeline (SC2337).
+if grep -qE '^ollama +started' <<<"$(brew services list 2>/dev/null || true)"; then
   brew services stop ollama
   echo "Stopped Homebrew's ollama service; com.lab.ollama runs Ollama from now on."
 fi
