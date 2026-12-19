@@ -15,8 +15,12 @@ die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 warn() { printf 'WARN: %s\n' "$*" >&2; }
 log()  { printf '==> %s\n' "$*" >&2; }
 
-[[ $# -eq 1 && -f $1 ]] || { sed -n '2,/^set /s/^# \{0,1\}//p' "$0"; exit 1; }  # the header comment
+[[ $# -eq 1 ]] || { sed -n '2,/^set /s/^# \{0,1\}//p' "$0"; exit 1; }  # the header comment
 OVA=$1
+# zsh leaves ~ unexpanded in make OVA=~/x.ova (it isn't at the start of a word), so do it here.
+# shellcheck disable=SC2088 # a literal ~ is what this matches
+case $OVA in "~/"*) OVA="$HOME/${OVA#"~/"}" ;; esac
+[[ -f $OVA ]] || die "no such file: $OVA"
 case $OVA in *.ova|*.OVA) ;; *) die "expected a .ova file: $OVA" ;; esac
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)

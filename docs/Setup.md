@@ -89,19 +89,19 @@ Do this before the VMs, so they get the Pi-hole from their first boot. Details: 
 Details: [Bootstrap and deploy, step 1](Bootstrap-and-deploy.md#1-proxmox-nodes).
 
 - [ ] **You:** install Proxmox VE 9.x on pve01, pve02 and pve03, at 10.10.10.11, .12 and .13 on VLAN 10.
-- [ ] **You:** put your SSH key on root of each node; Ansible and OpenTofu log in as root with it, through your ssh-agent (gap 39):
+- [ ] **You:** put your SSH key on root of each node; Ansible and OpenTofu log in as root with it, through your ssh-agent:
   ```bash
   for ip in 10.10.10.11 10.10.10.12 10.10.10.13; do ssh-copy-id root@$ip; done
   ssh-add -L   # must list that key
   ```
-- [ ] **You:** set each node's DNS server to `PIHOLE_IP` (node → System → DNS). The nodes' Keycloak sign-in needs `keycloak.lab.local` to resolve, and nothing sets this (gap 36).
+- [ ] Set `pve_dns_servers: [<PIHOLE_IP>]` in `ansible/group_vars/proxmox/main.yml`: the nodes' Keycloak sign-in needs `keycloak.lab.local` to resolve, and `proxmox_base` (the next steps) sets each node's DNS from it.
 - [ ] Find each node's NIC with `ip link` and write it down per node. pve03 is a different model, so don't copy pve01's name. `proxmox_base` refuses a name the node doesn't have and changes one node at a time, but a real interface that isn't the cabled one would still cut that node off, and only a console fixes it:
   ```bash
   cp ansible/host_vars/pve01.yml.example ansible/host_vars/pve01.yml   # set lan_nic; the same for pve02, pve03
   ```
 - [ ] **You:** form the cluster: `pvecm create` on pve01, then `pvecm add` on pve02 and pve03, while they have no VMs.
 - [ ] **You:** one cloud-init Debian 12 template per node, after the cluster exists: VMID 9001 on pve01, 9002 on pve02, 9003 on pve03, each with `qemu-guest-agent` installed.
-- [ ] Configure the hosts and create the OpenTofu user, role and token. Run it on the control node: the token's secret is written only on the machine that creates it, to `~/.config/proxmox-cluster/tofu-api-token` (gap 37):
+- [ ] Configure the hosts and create the OpenTofu user, role and token. Run it on the control node: the token's secret is written only on the machine that creates it, to `~/.config/proxmox-cluster/tofu-api-token` ([Secrets](Secrets.md#rotating-the-platform-secrets) if it goes missing):
   ```bash
   (cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml --limit proxmox)
   ```
@@ -118,7 +118,7 @@ Every secret is created now, before Flux, so that nothing starts without one. De
 - [ ] `cp tofu/terraform.tfvars.example tofu/terraform.tfvars` (git-ignored), then set:
   - `pve_api_token`: the contents of `~/.config/proxmox-cluster/tofu-api-token`
   - `ssh_public_key`: your public key
-  - `dns_servers = ["<PIHOLE_IP>"]`: now, not later (gap 40)
+  - `dns_servers = ["<PIHOLE_IP>"]`: now; a later change needs the k3s VMs rebooted one at a time
   - `pve_insecure = true` (as the example has it) until [part 8](#8-host-certificates): the nodes start with self-signed certificates.
 - [ ] The k3s secrets ([Secrets: Setup, once](Secrets.md#setup-once)): the k3s token (`openssl rand -hex 32`) and the keepalived password (exactly 8 characters):
   ```bash
@@ -264,14 +264,14 @@ Details: [Labs: Build order](Labs.md#build-order), [DevOps lab](DevOps-lab.md#bu
   ```
   From the Mac mini, if the router drops the lab's replies (they come back from labgw directly, gap 48), add a route on the Mac. It lasts until the next restart: `sudo route -n add -net 10.20.20.0/24 10.10.30.10`.
 - [ ] **You:** open `http://10.20.20.20:3000/` as `labadmin` (password in `~/.config/proxmox-cluster/forgejo-admin-password`) and change the password ([The forge](DevOps-lab.md#the-forge)). After `make stack`, watch its run under Actions; Grafana is at `http://10.20.20.11:30300/` ([Deploy from CI](DevOps-lab.md#deploy-from-ci-the-monitoring-stack)).
-- [ ] The cyber range ([Build it](Cyber-range.md#build-it)): `make kali`, then paste the entry it prints under `labs.cyber.vms` in `config/labs.yml`. **You:** download any targets yourself, and import OVAs with a full path: `make unpack OVA=$HOME/…`, not `~/…` (gap 49). Then:
+- [ ] The cyber range ([Build it](Cyber-range.md#build-it)): `make kali`, then paste the entry it prints under `labs.cyber.vms` in `config/labs.yml`. **You:** download any targets yourself, and import OVAs with `make unpack OVA=~/…` (the script expands `~` itself). Then:
   ```bash
   make labs-apply
   make lab LAB=devops CMD=stop   # if memory is tight
   make lab LAB=cyber CMD=start
   ```
 - [ ] **You:** from the Proxmox console, log in to Kali as `kali`/`kali`, run `passwd`, then [check the isolation](Cyber-range.md#check-the-isolation-first) before anything else. Snapshot the clean state with the lab stopped: `make lab LAB=cyber CMD=stop`, then `make lab LAB=cyber CMD=snapshot NAME=clean`.
-- [ ] Once certificates are trusted (part 8), set `proxmox_insecure = false` in `tofu/labs/terraform.tfvars`. The `PROXMOX_VE_INSECURE` variable alone doesn't change it (gap 50).
+- [ ] Once certificates are trusted (part 8), set `proxmox_insecure = false` in `tofu/labs/terraform.tfvars`, or run the make targets with `PROXMOX_VE_INSECURE=false`.
 
 - [ ] The PAM lab ([PAM lab](PAM-lab.md)), once the WALLIX media, the Windows Server ISO and the trial licence are ready. It runs in turns with the labs above: `make pam CMD=start` stops them and k3s-3.
   ```bash
