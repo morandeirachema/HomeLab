@@ -6,6 +6,13 @@
       - lan_gateway is defined
     fail_msg: Set lan_nic and lan_gateway for this host in ansible/host_vars before running proxmox_base.
 
+# A wrong name would bridge nothing and cut the node off; only a console fixes that.
+# (pve03 is an S13, not an S12: its NIC name may differ.)
+- name: Refuse a NIC name this host doesn't have
+  ansible.builtin.assert:
+    that: lan_nic in ansible_facts.interfaces
+    fail_msg: "lan_nic is {{ lan_nic }}, but {{ inventory_hostname }} has only {{ ansible_facts.interfaces | sort | join(', ') }} (ip link)."
+
 - name: Use the no-subscription apt repository (lab use)
   ansible.builtin.copy:
     dest: /etc/apt/sources.list.d/pve-no-subscription.sources
@@ -46,6 +53,15 @@
     mode: "0644"
     backup: true
   notify: Reload network
+
+# Reload now and check the node still answers, before the play moves to the next node
+# (site.yml runs this play one node at a time).
+- name: Apply the network change now
+  ansible.builtin.meta: flush_handlers
+
+- name: Check the node is still reachable after the network change
+  ansible.builtin.wait_for_connection:
+    timeout: 120
 
 # PBS storage is cluster-wide; add it once with pvesm instead of editing storage.cfg.
 # Example (run on one node, after setting the PBS datastore and fingerprint):

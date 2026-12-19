@@ -95,7 +95,7 @@ Details: [Bootstrap and deploy, step 1](Bootstrap-and-deploy.md#1-proxmox-nodes)
   ssh-add -L   # must list that key
   ```
 - [ ] **You:** set each node's DNS server to `PIHOLE_IP` (node → System → DNS). The nodes' Keycloak sign-in needs `keycloak.lab.local` to resolve, and nothing sets this (gap 36).
-- [ ] Find each node's NIC with `ip link` and write it down per node. pve03 is a different model, so don't copy pve01's name. A wrong name takes the node off the network on the next step, and only a console fixes it (gap 35):
+- [ ] Find each node's NIC with `ip link` and write it down per node. pve03 is a different model, so don't copy pve01's name. `proxmox_base` refuses a name the node doesn't have and changes one node at a time, but a real interface that isn't the cabled one would still cut that node off, and only a console fixes it:
   ```bash
   cp ansible/host_vars/pve01.yml.example ansible/host_vars/pve01.yml   # set lan_nic; the same for pve02, pve03
   ```
@@ -109,7 +109,7 @@ Details: [Bootstrap and deploy, step 1](Bootstrap-and-deploy.md#1-proxmox-nodes)
 
 ## 5. Secrets
 
-Every secret is created now, before Flux, so that nothing starts without one (gap 29). Details: [Secrets](Secrets.md).
+Every secret is created now, before Flux, so that nothing starts without one. Details: [Secrets](Secrets.md).
 
 - [ ] The age key. Put the public key in `.sops.yaml` in place of `REPLACE_WITH_AGE_PUBLIC_KEY`, in both rules. **You:** keep a copy of the private key in your password manager: without it no encrypted file can be read again.
   ```bash
@@ -119,7 +119,7 @@ Every secret is created now, before Flux, so that nothing starts without one (ga
   - `pve_api_token`: the contents of `~/.config/proxmox-cluster/tofu-api-token`
   - `ssh_public_key`: your public key
   - `dns_servers = ["<PIHOLE_IP>"]`: now, not later (gap 40)
-  - `pve_insecure = true` until [part 8](#8-host-certificates). The example says `false`, which fails on the nodes' self-signed certificates (gap 38).
+  - `pve_insecure = true` (as the example has it) until [part 8](#8-host-certificates): the nodes start with self-signed certificates.
 - [ ] The k3s secrets ([Secrets: Setup, once](Secrets.md#setup-once)): the k3s token (`openssl rand -hex 32`) and the keepalived password (exactly 8 characters):
   ```bash
   cp ansible/group_vars/k3s_servers/secrets.sops.yaml.example ansible/group_vars/k3s_servers/secrets.sops.yaml
@@ -131,8 +131,8 @@ Every secret is created now, before Flux, so that nothing starts without one (ga
 
   | File (from the `.example` beside it) | What goes in |
   |---|---|
-  | `gitops/monitoring/secrets.sops.yaml` | `grafana-admin`: a password you choose · `grafana-oauth`: the `grafana` client secret · `alertmanager-telegram`: the bot token and chat ID from part 1 · `pve-exporter-credentials`: the exporter token from part 4, with `verify_ssl: false` until part 8 (gap 38) |
-  | `gitops/apps/keycloak/secrets.sops.yaml` | `keycloak-initial-admin`: a long random password · `keycloak-client-secrets`: both client secrets |
+  | `gitops/monitoring/secrets.sops.yaml` | `grafana-admin`: a password you choose · `grafana-oauth`: the `grafana` client secret · `alertmanager-telegram`: the bot token and chat ID from part 1 · `pve-exporter-credentials`: the exporter token from part 4, with `verify_ssl: false` (as the example has it) until part 8 |
+  | `gitops/apps/keycloak/secrets.sops.yaml` | `keycloak-bootstrap-admin`: a long random password · `keycloak-client-secrets`: both client secrets |
   | `ansible/group_vars/proxmox/secrets.sops.yaml` | `pve_oidc_client_secret`: the `proxmox` client secret |
 
   Encrypt each with `sops --encrypt --in-place <file>` and delete any plain copy. Uncomment `# - secrets.sops.yaml` in `gitops/monitoring/kustomization.yaml` and `gitops/apps/keycloak/kustomization.yaml`, then commit and push. PAM v2's secret needs its database first: [part 7](#7-gitops).
@@ -174,9 +174,9 @@ Details: [Bootstrap and deploy, step 5](Bootstrap-and-deploy.md#5-gitops) and [K
     --path=gitops/clusters/lab --personal
   git pull   # bootstrap pushed gitops/clusters/lab/flux-system to main
   ```
-- [ ] Watch it come up: `flux get kustomizations` and `flux get helmreleases -A`. If a release failed while something was missing, it stays failed (gap 29): `flux reconcile helmrelease <name> -n <namespace> --force`.
+- [ ] Watch it come up: `flux get kustomizations` and `flux get helmreleases -A`. If a release failed while something was missing, kube-prometheus-stack and PAMv2 retry by themselves; for any other, `flux reconcile helmrelease <name> -n <namespace> --force`.
 - [ ] PAM v2: once Flux has created the database `pamv2-pg`, follow [its README](../gitops/apps/pam-v2/README.md#before-the-first-reconcile). It reads the generated database password, and `PAM_MASTER_KEY` needs `pam-server -genkey` from the PAMv2 project, which nothing here installs. Encrypt, uncomment the line in `gitops/apps/pam-v2/kustomization.yaml`, push, then `flux reconcile helmrelease pamv2 -n pamv2 --force`.
-- [ ] Expect a `ProxmoxExporterDown` alert: the exporter probably can't start with its read-only root filesystem (gap 30). It needs a code fix.
+- [ ] Check the Proxmox exporter is up (`kubectl -n monitoring get pods -l app=pve-exporter`); it now has a writable `/tmp`. If `ProxmoxExporterDown` fires anyway, see open item 11.
 
 ## 8. Host certificates
 
@@ -204,9 +204,9 @@ Details: [Bootstrap and deploy, step 8](Bootstrap-and-deploy.md#8-host-certifica
 
 Details: [Keycloak lab: Setup](Keycloak-lab.md#setup). The secrets are already in place from part 5.
 
-- [ ] The import: `kubectl -n keycloak get keycloak,keycloakrealmimport` shows `Ready` and `Done`. If the `apps` layer fails on the Secret `keycloak-initial-admin`, that's gap 28.
+- [ ] The import: `kubectl -n keycloak get keycloak,keycloakrealmimport` shows `Ready` and `Done`.
 - [ ] The Proxmox realm `keycloak` already exists: `site.yml` added it in parts 6 and 8 from the secret you set in part 5. Only if you changed the `proxmox` client's secret since, run `(cd ansible && ansible-playbook site.yml --limit proxmox)` again.
-- [ ] **You:** open `https://keycloak.lab.local/admin/` with the `keycloak-initial-admin` account, create a permanent admin in the `master` realm, sign in with it, and delete the temporary one.
+- [ ] **You:** open `https://keycloak.lab.local/admin/` with the `keycloak-bootstrap-admin` account, create a permanent admin in the `master` realm, sign in with it, and delete the temporary one.
 - [ ] **You:** in realm `lab` → Client scopes, check that `profile` and `email` exist. If only `groups` is there, sign-in will fail (gap 27). The realm import doesn't run again, so fix the code and re-create the realm.
 - [ ] **You:** in realm `lab`, create your user with a non-temporary password and add it to `lab-admins`.
 - [ ] Sign in to `https://grafana.lab.local` with *Sign in with Keycloak*, and to Proxmox with realm *keycloak*. If it fails: [troubleshooting](Keycloak-lab.md#troubleshooting).

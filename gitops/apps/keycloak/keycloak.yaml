@@ -16,7 +16,7 @@ spec:
       key: password
   bootstrapAdmin:
     user:
-      secret: keycloak-initial-admin # username and password keys; from secrets.sops.yaml
+      secret: keycloak-bootstrap-admin # username and password keys; from secrets.sops.yaml
   hostname:
     hostname: keycloak.lab.local
   http:

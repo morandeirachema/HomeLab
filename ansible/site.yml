@@ -1,5 +1,7 @@
 - name: Configure Proxmox hosts
   hosts: proxmox
+  # One node at a time: a network change that cuts a node off stops the play before the next.
+  serial: 1
   roles:
     - proxmox_base
 

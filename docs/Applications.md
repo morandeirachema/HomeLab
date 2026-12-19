@@ -91,7 +91,7 @@ Namespace `keycloak`.
 
 | File | Purpose |
 |---|---|
-| `secrets.example.yaml` | Template for `secrets.sops.yaml`: the first admin (`keycloak-initial-admin`) and the OIDC client secrets (`keycloak-client-secrets`) |
+| `secrets.example.yaml` | Template for `secrets.sops.yaml`: the first admin (`keycloak-bootstrap-admin`) and the OIDC client secrets (`keycloak-client-secrets`) |
 | `postgres.yaml` | CloudNativePG cluster `keycloak-db`, 2 instances, 10 GB, database and owner `keycloak` |
 | `certificate.yaml` | `keycloak-tls` for `keycloak.lab.local`, signed by `lab-ca` |
 | `keycloak.yaml` | `Keycloak` CR (`k8s.keycloak.org/v2alpha1`), 2 instances (1 GiB request, 1.5 GiB limit each), Postgres from the `keycloak-db-app` secret, TLS from `keycloak-tls`, metrics on (the operator creates a ServiceMonitor) |
