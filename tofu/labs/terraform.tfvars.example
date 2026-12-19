@@ -1,7 +1,7 @@
 # Copy to terraform.tfvars (git-ignored) and adjust.
 
 # proxmox_endpoint = "https://10.10.10.11:8006/"
-# proxmox_insecure = false   # once the nodes serve lab-CA certificates
+# proxmox_insecure = false   # once the nodes serve lab-CA certificates (unset: PROXMOX_VE_INSECURE, true in the Makefile)
 
 # Only to override the keys make labs-plan/labs-apply take from your ssh-agent (ssh-add -L):
 # ssh_public_keys = [

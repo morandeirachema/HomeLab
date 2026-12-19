@@ -7,6 +7,10 @@ resource "proxmox_virtual_environment_vm" "k3s" {
   vm_id     = each.value.vmid
   tags      = ["k3s", each.key, "terraform"] # each.key lets scripts/lab-ctl.sh stop k3s-3 alone
   on_boot   = true
+  # A changed setting that needs a reboot (cloud-init DNS, for one) would otherwise reboot all
+  # three servers in the same apply and lose etcd quorum. Reboot them one at a time yourself
+  # (lab-ctl or the Proxmox UI, waiting for each node to be Ready).
+  reboot_after_update = false
 
   clone {
     vm_id     = var.template_vmids[each.value.pve_node]

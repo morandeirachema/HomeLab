@@ -64,7 +64,7 @@ labs-init: ## Initialise the labs OpenTofu stack (providers from the lock file)
 	cd tofu/labs && $(TOFU) init -input=false
 
 token:
-	@test -r $(TOKEN_FILE) || { echo "No API token at $(TOKEN_FILE): run 'make access' first."; exit 1; }
+	@test -r $(TOKEN_FILE) || { echo "No API token at $(TOKEN_FILE): run 'make access' first. If the token already exists, make access says how to get the file (docs/Secrets.md)."; exit 1; }
 
 # The lab guests (labgw and the cloud-init VMs) get the public keys loaded in your ssh-agent,
 # which OpenTofu also uses to reach the nodes. ssh_public_keys in tofu/labs/terraform.tfvars,

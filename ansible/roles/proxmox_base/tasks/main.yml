@@ -36,6 +36,28 @@
     - ceph.sources
     - ceph.list
 
+# Through the Proxmox API, which owns /etc/resolv.conf on a node (System -> DNS in the UI).
+- name: Read the node's DNS settings
+  ansible.builtin.command: pvesh get /nodes/{{ ansible_facts.hostname }}/dns --output-format json
+  register: proxmox_base_dns
+  changed_when: false
+  check_mode: false
+  when: pve_dns_servers | length > 0
+
+- name: Point the node at the lab's DNS servers (pve_dns_servers)
+  vars:
+    proxmox_base_dns_current: "{{ proxmox_base_dns.stdout | from_json }}"
+    proxmox_base_dns_now: >-
+      {{ [proxmox_base_dns_current.dns1 | default(''), proxmox_base_dns_current.dns2 | default(''),
+          proxmox_base_dns_current.dns3 | default('')] | select | list }}
+  ansible.builtin.command:
+    argv: "{{ ['pvesh', 'set', '/nodes/' ~ ansible_facts.hostname ~ '/dns', '--search', 'lab.local']
+              + (pve_dns_servers | zip(['--dns1', '--dns2', '--dns3']) | map('reverse') | flatten) }}"
+  when:
+    - pve_dns_servers | length > 0
+    - proxmox_base_dns_now != pve_dns_servers or proxmox_base_dns_current.search | default('') != 'lab.local'
+  changed_when: true
+
 - name: Install base packages
   ansible.builtin.apt:
     name:

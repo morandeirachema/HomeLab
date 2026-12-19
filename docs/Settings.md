@@ -199,7 +199,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Lab images | Debian 13 cloud image `20261017-2634` and container template `13.6-1`, sha512 checked | `tofu/labs/variables.tf` |
 | Lab VMID ranges | DevOps 2000–2999, cyber 3000–3999, CISSP 4000–4999 | `config/labs.yml` |
 | Log collector | Alloy syslog `10.10.20.31:1514` (TCP, RFC 5424), MetalLB pool `collector` (autoAssign off) | `config/labs.yml`, `gitops/monitoring/alloy-syslog.yaml`, `gitops/infrastructure/configs/metallb-pool.yaml` |
-| Lab TLS to Proxmox | `proxmox_insecure` defaults to `true` (labs stack) and `PROXMOX_VE_INSECURE` to `true` (`make lab`, `make tui`), until the nodes serve lab-CA certificates; the platform stack's `pve_insecure` defaults to `false` | `tofu/labs/variables.tf`, `Makefile` |
+| Lab TLS to Proxmox | `proxmox_insecure` is unset by default (labs stack), so the provider reads `PROXMOX_VE_INSECURE`, which defaults to `true` (`make lab`, `make tui`), until the nodes serve lab-CA certificates; the platform stack's `pve_insecure` defaults to `false` | `tofu/labs/variables.tf`, `Makefile` |
 | Tailscale | off (`tailscale_enabled: false`); subnet router advertises 10.10.10.0/24, 10.10.20.0/24, 10.10.30.0/24 and 10.20.20.0/24 | `ansible/roles/tailscale/defaults/main.yml` |
 | API token for labs | `PROXMOX_VE_API_TOKEN` from `~/.config/proxmox-cluster/tofu-api-token` (the Makefile exports it) | `Makefile` |
 

@@ -8,9 +8,9 @@ variable "proxmox_endpoint" {
 }
 
 variable "proxmox_insecure" {
-  description = "Skip TLS verification. Set false once the nodes serve lab-CA certificates and this machine trusts the lab CA (docs/Bootstrap-and-deploy.md, Host certificates)."
+  description = "Skip TLS verification. Unset (null), the provider reads PROXMOX_VE_INSECURE, which the Makefile sets to true until the nodes serve lab-CA certificates; set false here, or PROXMOX_VE_INSECURE=false, once they do (docs/Bootstrap-and-deploy.md, Host certificates)."
   type        = bool
-  default     = true
+  default     = null
 }
 
 variable "ssh_public_keys" {

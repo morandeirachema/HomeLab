@@ -238,6 +238,19 @@ Open items 27, 31, 32, 41, 42 and 43. Items marked *likely* depend on upstream b
 | `site.yml --check` failed at the second play: the `pveum … list` commands were skipped and `from_json` got nothing (42) | The lists run in check mode (`check_mode: false`, read-only); the token list waits for a user that exists |
 | `--diff` printed the VRRP password and the DevOps join token; the Tailscale auth key was on the command line (43) | `diff: false` on both templates; the key goes through a root-only file on `/run` (`--auth-key=file:`, *likely*), removed afterwards |
 
+### Quick items (December 2026, after the eighth pass)
+
+Open items 36, 37, 39, 40, 49 and 50.
+
+| Gap | What changed |
+|---|---|
+| The Proxmox nodes kept the installer's DNS, so their Keycloak realm couldn't resolve `keycloak.lab.local` (36) | `pve_dns_servers` in `group_vars/proxmox/main.yml`; `proxmox_base` sets each node's DNS through the Proxmox API when it differs |
+| A machine without the OpenTofu token file had no way forward (37) | `make access` says, when the token exists and the file doesn't, how to copy it or re-create the token; [Secrets](Secrets.md#rotating-the-platform-secrets) has the steps |
+| Bootstrap's step 1 never put your SSH key on root of the nodes (39) | It does (`ssh-copy-id`), as Setup already did |
+| A cloud-init change after the first apply could reboot all three k3s servers together (40, *likely*) | `reboot_after_update = false` on the k3s VMs; the comment says to reboot them one at a time |
+| `make unpack OVA=~/…` passed a literal `~` in zsh and printed only the usage text (49) | The script expands a leading `~/` and names a missing file |
+| The labs stack's `proxmox_insecure` defaulted to `true`, which beat `PROXMOX_VE_INSECURE` (50) | It defaults to unset, so the provider reads the variable (the Makefile still exports `true` until part 8) |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -304,11 +317,11 @@ Platform:
 33. **Rebuilding k3s-1 starts a new cluster** (design). `k3s.service.j2` gives the first inventory host `--cluster-init` every time, and keepalived gives it the top priority with preemption. A rebuilt k3s-1 would form an empty one-member cluster and take the API VIP. Write down how to replace a server (join the rebuilt node with `--server`) before it's needed.
 34. **The keepalived check doesn't test the API** (likely). k3s answers `/ping` as soon as it listens, before the API server is ready. After every rolling restart, k3s-1 takes the VIP back about 6 seconds later and refuses requests until its API server is up. Consider `preempt_delay`, or a check that authenticates.
 35. **`proxmox_base` trusts `lan_nic`.** Fixed after the eighth pass (above).
-36. **The Proxmox nodes don't use the Pi-hole** (docs). Their Keycloak realm needs `keycloak.lab.local` to resolve. Step 7 only changes the router's DHCP and the k3s VMs, and the nodes keep the DNS the installer set. Add the nodes to step 7, or manage their DNS in `proxmox_base`.
-37. **A lost OpenTofu token file is a dead end** (code). `proxmox_access` writes the file only in the run that creates the token. `make access` on a second machine (step 0 allows the laptop or the Mac mini) writes nothing, and the Makefile's advice ("run `make access` first") can't help. Warn when the token exists but the file doesn't, and document deleting and re-creating the token.
+36. **The Proxmox nodes don't use the Pi-hole.** Fixed after the eighth pass (above).
+37. **A lost OpenTofu token file is a dead end.** Fixed after the eighth pass (above).
 38. **The templates ship the final TLS settings.** Fixed after the eighth pass (above).
-39. **No step installs your SSH key for root on the nodes** (docs). The inventory and the OpenTofu provider use `root` with your key, but step 1 never runs `ssh-copy-id root@pve0N`.
-40. **Changing cloud-init later may reboot every k3s VM at once** (likely). The VMs don't set `reboot_after_update`, which the bpg provider defaults to true. Setting `dns_servers` after the first apply could restart all three together and lose etcd quorum. Check the provider, then set `reboot_after_update = false`.
+39. **No step installs your SSH key for root on the nodes.** Fixed after the eighth pass (above).
+40. **Changing cloud-init later may reboot every k3s VM at once.** Fixed after the eighth pass (above).
 41. **`k3s.lab.local` isn't in the API certificate.** Fixed after the eighth pass (above).
 42. **`site.yml --check` stops at the second play.** Fixed after the eighth pass (above).
 43. **Secrets in `--diff` and in the process list.** Fixed after the eighth pass (above); the OIDC client key still shows in the node's process list while `pveum` runs, as pveum takes no key file.
@@ -323,8 +336,8 @@ Logs and capacity:
 Labs:
 
 48. **One-way routing from VLAN 30** (likely). labgw's uplink and the Mac mini both sit on VLAN 30. The Mac's traffic to the DevOps lab goes through the router, but replies come straight back from labgw, and a router with a stateful firewall drops such connections. Add a route on the Mac, or move labgw's uplink to a VLAN with no clients.
-49. **`make unpack OVA=~/…` fails in zsh** (docs). zsh doesn't expand `~` in that word, so the script gets a literal `~` and prints no error. The console UI suggests the same form. Write `$HOME`, or have the script expand `~` and say when the file is missing.
-50. **The labs' TLS switch is probably ignored** (likely). `tofu/labs/providers.tf` sets `insecure = var.proxmox_insecure` (default `true`), and an explicit setting beats the environment, so the Makefile's `PROXMOX_VE_INSECURE=false` advice has no effect. Set `proxmox_insecure` in `tofu/labs/terraform.tfvars`.
+49. **`make unpack OVA=~/…` fails in zsh.** Fixed after the eighth pass (above).
+50. **The labs' TLS switch is probably ignored.** Fixed after the eighth pass (above).
 51. **Smaller lab items**:
     - The OVA check passes when the manifest leaves the disk out.
     - The vnet-tag check doesn't refuse tag 1, the untagged management network.

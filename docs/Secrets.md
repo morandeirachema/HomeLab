@@ -89,6 +89,8 @@ Do the same for `gitops/apps/pam-v2/` and `gitops/apps/keycloak/`: each `kustomi
 - **keepalived (VRRP) password.** A server with the new password and one with the old ignore each other, and both claim `10.10.20.20` while `site.yml` restarts them one by one. Avoid the split: edit the SOPS file, stop keepalived on k3s-2 and k3s-3 (`sudo systemctl stop keepalived`), then run `site.yml`. k3s-1 holds the address alone until the others come back with the new password.
 - **Keycloak's `proxmox` client secret.** Change it in both SOPS files (`keycloak-client-secrets` and `ansible/group_vars/proxmox/secrets.sops.yaml`); `proxmox_access` sets it on the realm at each run.
 
+- **OpenTofu token file** (`~/.config/proxmox-cluster/tofu-api-token`). Proxmox shows a token's secret only when it is created, so `make access` writes the file only in that run. On a second machine, copy the file over (mode 0600). If no copy is left, re-create the token: `ssh root@10.10.10.11 pveum user token remove tofu@pve tofu`, then `make access`, which creates it again with its ACL and writes the file. Any other copy of the old secret stops working. `make access` says so when the token exists and the file doesn't.
+
 ## Rules
 
 - Never commit a plain-text secret, `terraform.tfvars`, state, or the age private key. This repository is public.

@@ -73,6 +73,28 @@
              (proxmox_access_new_token.stdout | from_json)['value'] }}
       no_log: true
 
+# The secret exists only in the run that created the token. On another machine, or after the
+# file is lost, say how to get one instead of leaving the Makefile's "run make access" loop.
+- name: Check for the token file on this machine
+  ansible.builtin.stat:
+    path: "{{ proxmox_access_tofu_token_file }}"
+  register: proxmox_access_token_file
+  delegate_to: localhost
+  become: false
+  when: proxmox_access_new_token is skipped
+
+- name: Say how to get a token file when the token exists but the file doesn't
+  ansible.builtin.debug:
+    msg: >-
+      The token {{ proxmox_access_tofu_user }}!{{ proxmox_access_tofu_token }} exists, but
+      {{ proxmox_access_tofu_token_file }} doesn't, and Proxmox never shows a token secret again.
+      Copy the file from the machine that ran make access first, or re-create the token:
+      ssh root@{{ ansible_host }} pveum user token remove {{ proxmox_access_tofu_user }} {{ proxmox_access_tofu_token }},
+      then make access (any other copy of the old secret stops working).
+  when:
+    - proxmox_access_new_token is skipped
+    - not proxmox_access_token_file.stat.exists
+
 - name: List ACLs
   ansible.builtin.command: pveum acl list --output-format json
   register: proxmox_access_acls
