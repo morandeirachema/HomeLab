@@ -57,15 +57,33 @@
         that: tailscale_auth_key | length > 0
         fail_msg: "{{ inventory_hostname }} is not on the tailnet yet: export TS_AUTHKEY=tskey-... and re-run."
 
+    # The key goes in a root-only file on tmpfs and tailscale reads it (file:), so it never
+    # shows on the command line, where any user on the node could see it in ps.
     - name: Log in with the auth key
-      ansible.builtin.command: >-
-        tailscale up
-        --auth-key={{ tailscale_auth_key }}
-        --hostname={{ inventory_hostname }}
-        --accept-dns={{ tailscale_accept_dns | string | lower }}
-        --advertise-routes={{ tailscale_advertise_routes | join(',') }}
-      changed_when: true
-      no_log: true
+      block:
+        - name: Write the auth key where only root can read it
+          ansible.builtin.copy:
+            dest: /run/tailscale-auth-key
+            content: "{{ tailscale_auth_key }}"
+            owner: root
+            group: root
+            mode: "0600"
+          diff: false
+          no_log: true
+
+        - name: Join with the key file
+          ansible.builtin.command: >-
+            tailscale up
+            --auth-key=file:/run/tailscale-auth-key
+            --hostname={{ inventory_hostname }}
+            --accept-dns={{ tailscale_accept_dns | string | lower }}
+            --advertise-routes={{ tailscale_advertise_routes | join(',') }}
+          changed_when: true
+      always:
+        - name: Remove the auth key file
+          ansible.builtin.file:
+            path: /run/tailscale-auth-key
+            state: absent
 
 # "tailscale set" changes one preference without restating the others.
 - name: Advertise this node's subnet routes

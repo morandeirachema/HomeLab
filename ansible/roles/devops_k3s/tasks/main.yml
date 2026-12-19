@@ -22,6 +22,7 @@
     src: config.yaml.j2
     dest: /etc/rancher/k3s/config.yaml
     mode: "0600"
+  diff: false # --diff would print the join token
   notify: Restart k3s
 
 - name: Install the systemd unit

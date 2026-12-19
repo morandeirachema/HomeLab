@@ -63,7 +63,7 @@ The chart's default rules cover nodes, pods, volumes, kube-state-metrics, Promet
 | `TLSCertificateExpiringSoon` | a certificate an endpoint serves has under 21 days left: for a Proxmox node or the Pi-hole, the renewed copy is waiting to be installed | warning |
 | `EndpointProbeFailing` | an HTTPS endpoint fails its probe for 15 minutes | warning |
 | `FluxReconciliationFailure` | a Kustomization, HelmRelease, GitRepository or HelmRepository isn't ready for 15 minutes | warning |
-| `FluxResourceSuspended` | a Flux resource has been suspended for a day | info |
+| `FluxResourceSuspended` | a Flux resource has been suspended for a day | warning |
 
 The Flux alerts use `gotk_resource_info`, which kube-state-metrics builds from the Flux objects (custom resource state, set in `kube-prometheus-stack.yaml`). The certificate alerts use cert-manager's ServiceMonitor, the endpoint alerts the blackbox exporter's probes. CI checks the rules and runs unit tests on them (`.github/tests/alert-rules.test.yaml`).
 

@@ -27,3 +27,7 @@ spec:
     prometheus:
       servicemonitor:
         enabled: true # certificate expiry and readiness metrics for the lab alert rules
+        # Keep each certificate's own namespace label. Without this Prometheus renames it
+        # exported_namespace and sets namespace to cert-manager (the scrape target's), so the
+        # certificate alerts would name the wrong namespace.
+        honorLabels: true

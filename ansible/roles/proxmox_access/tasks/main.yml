@@ -6,6 +6,7 @@
   ansible.builtin.command: pveum role list --output-format json
   register: proxmox_access_roles
   changed_when: false
+  check_mode: false # read-only; --check needs the real lists for the conditions below
 
 - name: Create or update the OpenTofu role
   vars:
@@ -24,6 +25,7 @@
   ansible.builtin.command: pveum user list --output-format json
   register: proxmox_access_users
   changed_when: false
+  check_mode: false # read-only; --check needs the real lists for the conditions below
 
 - name: Create the OpenTofu user
   ansible.builtin.command: >-
@@ -35,6 +37,9 @@
   ansible.builtin.command: pveum user token list {{ proxmox_access_tofu_user }} --output-format json
   register: proxmox_access_tokens
   changed_when: false
+  check_mode: false
+  # In --check the user may not exist yet (its creation was only simulated).
+  when: not ansible_check_mode or proxmox_access_tofu_user in (proxmox_access_users.stdout | from_json | map(attribute='userid') | list)
 
 # --privsep 1: the token has its own ACL, and its rights are the intersection of the user's and
 # the token's. Both get the OpenTofu role below. (Without a token ACL a privsep token can do nothing.)
@@ -43,7 +48,7 @@
     pveum user token add {{ proxmox_access_tofu_user }} {{ proxmox_access_tofu_token }}
     --privsep 1 --output-format json
   register: proxmox_access_new_token
-  when: proxmox_access_tofu_token not in (proxmox_access_tokens.stdout | from_json | map(attribute='tokenid') | list)
+  when: proxmox_access_tofu_token not in (proxmox_access_tokens.stdout | default('[]') | from_json | map(attribute='tokenid') | list)
   changed_when: true
   no_log: true
 
@@ -72,6 +77,7 @@
   ansible.builtin.command: pveum acl list --output-format json
   register: proxmox_access_acls
   changed_when: false
+  check_mode: false # read-only; --check needs the real lists for the conditions below
 
 - name: Grant the OpenTofu role on / to the user and to its token
   ansible.builtin.command: >-
@@ -93,6 +99,7 @@
   ansible.builtin.command: pveum realm list --output-format json
   register: proxmox_access_realms
   changed_when: false
+  check_mode: false # read-only; --check needs the real lists for the conditions below
   when: pve_oidc_client_secret is defined
 
 - name: Add the Keycloak realm
@@ -138,6 +145,7 @@
   ansible.builtin.command: pveum group list --output-format json
   register: proxmox_access_groups
   changed_when: false
+  check_mode: false # read-only; --check needs the real lists for the conditions below
   when: pve_oidc_client_secret is defined
 
 # Created ahead of the first sign-in, so the ACLs below can name them.

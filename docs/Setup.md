@@ -163,7 +163,6 @@ Details: [Bootstrap and deploy, steps 3 and 4](Bootstrap-and-deploy.md#3-vms) an
 
 Details: [Bootstrap and deploy, step 5](Bootstrap-and-deploy.md#5-gitops) and [Kubernetes and GitOps](Kubernetes-and-GitOps.md).
 
-- [ ] Before you bootstrap, look at gaps 27 and 28 (Keycloak). Both are likely to fail on the first import. Fix them in the code first, or check them in [part 9](#9-keycloak-sign-in).
 - [ ] The decryption secret, then Flux:
   ```bash
   kubectl create namespace flux-system
@@ -207,7 +206,7 @@ Details: [Keycloak lab: Setup](Keycloak-lab.md#setup). The secrets are already i
 - [ ] The import: `kubectl -n keycloak get keycloak,keycloakrealmimport` shows `Ready` and `Done`.
 - [ ] The Proxmox realm `keycloak` already exists: `site.yml` added it in parts 6 and 8 from the secret you set in part 5. Only if you changed the `proxmox` client's secret since, run `(cd ansible && ansible-playbook site.yml --limit proxmox)` again.
 - [ ] **You:** open `https://keycloak.lab.local/admin/` with the `keycloak-bootstrap-admin` account, create a permanent admin in the `master` realm, sign in with it, and delete the temporary one.
-- [ ] **You:** in realm `lab` → Client scopes, check that `profile` and `email` exist. If only `groups` is there, sign-in will fail (gap 27). The realm import doesn't run again, so fix the code and re-create the realm.
+- [ ] **You:** in realm `lab` → Client scopes, check that the built-in scopes (`profile`, `email`, `basic`) exist; Grafana and Proxmox need them. The realm import doesn't run again, so if they're missing, fix the code and re-create the realm.
 - [ ] **You:** in realm `lab`, create your user with a non-temporary password and add it to `lab-admins`.
 - [ ] Sign in to `https://grafana.lab.local` with *Sign in with Keycloak*, and to Proxmox with realm *keycloak*. If it fails: [troubleshooting](Keycloak-lab.md#troubleshooting).
 
@@ -222,7 +221,7 @@ Details: [Applications](Applications.md).
   amtool alert add test severity=warning --alertmanager.url=http://localhost:9093
   ```
 - [ ] **You:** open `https://uptime.lab.local`. Uptime Kuma has its own login, which you set on the first visit.
-- [ ] Know what doesn't alert yet: a cluster that is down as a whole (gap 22), and `FluxResourceSuspended` (gap 31).
+- [ ] Know what doesn't alert yet: a cluster that is down as a whole (gap 22).
 
 ## 11. Remote access (optional)
 

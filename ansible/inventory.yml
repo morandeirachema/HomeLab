@@ -16,6 +16,7 @@ all:
         ansible_user: debian
         ansible_become: true
         k3s_vip: 10.10.20.20
+        k3s_api_name: k3s.lab.local # the Pi-hole's name for k3s_vip (dns/docker-compose.yml)
     # The labs (config/labs.yml, tofu/labs/). Addresses are read by OpenTofu too.
     lab_gateway:
       hosts:

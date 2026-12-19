@@ -29,22 +29,9 @@ spec:
     groups:
       - name: lab-admins
       - name: lab-viewers
-    # A 'groups' claim (group names, no path) in the ID token, access token and userinfo.
-    clientScopes:
-      - name: groups
-        protocol: openid-connect
-        attributes:
-          include.in.token.scope: "true"
-        protocolMappers:
-          - name: groups
-            protocol: openid-connect
-            protocolMapper: oidc-group-membership-mapper
-            config:
-              claim.name: groups
-              full.path: "false"
-              id.token.claim: "true"
-              access.token.claim: "true"
-              userinfo.token.claim: "true"
+    # No clientScopes list: Keycloak creates its built-in scopes (profile, email, basic, roles...)
+    # only when an import has none, and the clients need profile and email. The 'groups' claim
+    # is a mapper on each client instead, and the clients keep the realm's default scopes.
     clients:
       - clientId: grafana
         name: Grafana
@@ -62,7 +49,17 @@ spec:
         attributes:
           pkce.code.challenge.method: S256
           post.logout.redirect.uris: https://grafana.lab.local/login
-        defaultClientScopes: [profile, email, groups]
+        # A 'groups' claim (group names, no path) in the ID token, access token and userinfo.
+        protocolMappers:
+          - name: groups
+            protocol: openid-connect
+            protocolMapper: oidc-group-membership-mapper
+            config:
+              claim.name: groups
+              full.path: "false"
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
       - clientId: proxmox
         name: Proxmox VE
         enabled: true
@@ -80,5 +77,15 @@ spec:
           - https://pve02.lab.local:8006/*
           - https://pve03.lab.local:8006
           - https://pve03.lab.local:8006/*
-        defaultClientScopes: [profile, email, groups]
+        # A 'groups' claim (group names, no path) in the ID token, access token and userinfo.
+        protocolMappers:
+          - name: groups
+            protocol: openid-connect
+            protocolMapper: oidc-group-membership-mapper
+            config:
+              claim.name: groups
+              full.path: "false"
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
     users: []

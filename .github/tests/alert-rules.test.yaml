@@ -220,3 +220,20 @@ tests:
       - eval_time: 20m
         alertname: FluxResourceSuspended
         exp_alerts: []
+
+  - name: Flux, a suspended resource
+    interval: 1m
+    input_series:
+      - series: 'gotk_resource_info{customresource_kind="Kustomization", exported_namespace="flux-system", name="apps", ready="True", suspended="true"}'
+        values: "1x1500"
+    alert_rule_test:
+      - eval_time: 23h
+        alertname: FluxResourceSuspended
+        exp_alerts: []
+      - eval_time: 25h
+        alertname: FluxResourceSuspended
+        exp_alerts:
+          - exp_labels: { severity: warning, customresource_kind: Kustomization, exported_namespace: flux-system, name: apps }
+            exp_annotations:
+              summary: A Flux resource has been suspended for a day
+              description: "Kustomization flux-system/apps is suspended, so Git changes don't reach it."
