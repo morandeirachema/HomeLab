@@ -117,7 +117,7 @@ Each layer waits for the one before it. CRDs (cert-manager, CloudNativePG, Metal
 
 ## 6. App secrets
 
-Follow [Secrets](Secrets.md) → "Adding an app secret". You need encrypted files for `monitoring` (Grafana admin, Grafana OAuth, the PVE exporter's token from step 1.8, Telegram bot for Alertmanager), `apps/keycloak` (first admin and the OIDC client secrets) and `apps/pam-v2` (PAM keys and database URL). Generate each client secret once (`openssl rand -hex 32`) and use the same value in both places: `grafana` also goes in `grafana-oauth`, and `proxmox` in `ansible/group_vars/proxmox/secrets.sops.yaml`. Nothing applies until those files are encrypted and listed in their `kustomization.yaml`.
+Follow [Secrets](Secrets.md) → "Adding an app secret". You need encrypted files for `monitoring` (Grafana admin, Grafana OAuth, the PVE exporter's token from step 1.8, Telegram bot for Alertmanager), `apps/keycloak` (first admin and the OIDC client secrets) and `apps/pam-v2` (PAM keys and database URL). Generate each client secret once (`openssl rand -hex 32`) and use the same value in both places: `grafana` also goes in `grafana-oauth`, and `proxmox` in `ansible/group_vars/proxmox/secrets.sops.yaml`. Until those files are encrypted and listed in their `kustomization.yaml`, the HelmReleases still apply, but Grafana (`grafana-admin`, `grafana-oauth`) and PAMv2 (`pam-secrets`) can't become ready, and the blackbox exporter waits for kube-prometheus-stack. Both releases retry their install until it succeeds (`install.remediation.retries: -1`), so they recover once the secrets are pushed; `flux reconcile helmrelease -n monitoring kube-prometheus-stack` (and `-n pamv2 pamv2`) retries now.
 
 ## 7. DNS
 

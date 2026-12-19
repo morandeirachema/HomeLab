@@ -8,6 +8,11 @@ metadata:
   namespace: pamv2
 spec:
   interval: 30m
+  # Retry the install until it succeeds: on a first install the Secrets it needs may not
+  # exist yet (Bootstrap and deploy, step 6), and without this Helm gives up for good.
+  install:
+    remediation:
+      retries: -1
   chart:
     spec:
       chart: deploy/helm/pamv2

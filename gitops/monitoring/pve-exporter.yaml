@@ -47,10 +47,14 @@ spec:
             - name: lab-ca
               mountPath: /etc/lab-ca
               readOnly: true
+            - name: tmp # gunicorn needs a writable temp dir; the root filesystem is read-only
+              mountPath: /tmp
           resources:
             requests: { cpu: 20m, memory: 32Mi }
             limits: { memory: 128Mi }
       volumes:
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }
         - name: config
           secret:
             secretName: pve-exporter-credentials

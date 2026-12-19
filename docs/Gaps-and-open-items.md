@@ -213,6 +213,18 @@ Three reviewers read the platform code, GitOps and CI, and the docs against the 
 | Settings gave the PAM VMIDs as 301–305 (they are 300–304) and the blackbox probes as every 5 minutes (every minute since the seventh pass) | Corrected |
 | Architecture: the PAM swap silenced before stopping the labs, labgw sat under "on demand", and every app's certificate came "through Ingress annotations" (Keycloak's is a `Certificate`) | Corrected; `tofu/main.tf`'s comment no longer says `make lab LAB=pam` works for everything |
 
+### First-deploy items (December 2026, after the eighth pass)
+
+Open items 28, 29, 30, 35 and 38, fixed before the hardware arrives. None could be run against a cluster.
+
+| Gap | What changed |
+|---|---|
+| The Keycloak first-admin Secret had the operator's own default name, `keycloak-initial-admin`, so the operator might create it first as `basic-auth`, which Flux can't change (28) | Renamed `keycloak-bootstrap-admin` in the template, the `Keycloak` resource and the docs |
+| A first install with the secrets missing left Grafana's and PAMv2's releases failed for good, and step 6 said nothing would apply (29) | `install.remediation.retries: -1` on kube-prometheus-stack and PAMv2, so they install once the secrets arrive; step 6 says what happens meanwhile |
+| The PVE exporter ran with a read-only root filesystem and nowhere for gunicorn's temp files (30) | An in-memory `emptyDir` at `/tmp` |
+| `proxmox_base` trusted `lan_nic` and reloaded networking on all three nodes at once (35) | It refuses a name the host doesn't have, runs one node at a time, and checks the node still answers after the reload |
+| The templates shipped `pve_insecure = false` and `verify_ssl: true`, which fail until the nodes have lab-CA certificates (38) | They ship `true` and `false`, with a comment saying when to flip them (Setup part 8) |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -265,9 +277,9 @@ Second brain, before the NAS backup is set up:
 First reconcile:
 
 27. **Keycloak realm scopes** (likely to fail). `realm-lab.yaml` declares a `clientScopes` list holding only `groups`. Keycloak creates its built-in scopes (`profile`, `email`, `basic` and the rest) only when an import has no such list. Grafana's `openid profile email` request would then fail with `invalid_scope`, and Proxmox would get no `preferred_username`. Check the realm's Client scopes after the first import. Fix: list the built-in scopes, or put the groups mapper on each client and drop the list.
-28. **Keycloak first-admin secret name** (likely to fail). `keycloak-initial-admin` is also the operator's own default name (`<name>-initial-admin`). The operator may treat the secret as its own and create a `basic-auth` one with a `temp-admin` user before step 6 adds the SOPS secret. Flux can't change a Secret's `type`, so the whole `apps` layer would then fail. Rename it, for example to `keycloak-bootstrap-admin`.
-29. **The first install stalls on missing secrets** (docs and code). Step 6 of [Bootstrap and deploy](Bootstrap-and-deploy.md#6-app-secrets) says nothing applies until the secrets exist, but the HelmReleases do apply. Grafana (`grafana-admin`, `grafana-oauth`) and PAMv2 (`pam-secrets`) can't become ready, and Helm gives up after 5 minutes. No release sets `install.remediation`, so they stay failed until `flux reconcile helmrelease --force`. The blackbox exporter depends on kube-prometheus-stack, so it never installs either. Set `install.remediation.retries: -1`, or create the secrets before `flux bootstrap`, and correct the sentence.
-30. **The PVE exporter has nowhere to write** (likely). It runs with `readOnlyRootFilesystem: true` and no `emptyDir` at `/tmp`, and its gunicorn server needs a temp directory, so the pod likely crash-loops. Mount an `emptyDir` at `/tmp`. This is worth checking before item 11.
+28. **Keycloak first-admin secret name.** Fixed after the eighth pass (above).
+29. **The first install stalls on missing secrets.** Fixed after the eighth pass (above).
+30. **The PVE exporter has nowhere to write.** Fixed after the eighth pass (above).
 
 Alerts:
 
@@ -278,10 +290,10 @@ Platform:
 
 33. **Rebuilding k3s-1 starts a new cluster** (design). `k3s.service.j2` gives the first inventory host `--cluster-init` every time, and keepalived gives it the top priority with preemption. A rebuilt k3s-1 would form an empty one-member cluster and take the API VIP. Write down how to replace a server (join the rebuilt node with `--server`) before it's needed.
 34. **The keepalived check doesn't test the API** (likely). k3s answers `/ping` as soon as it listens, before the API server is ready. After every rolling restart, k3s-1 takes the VIP back about 6 seconds later and refuses requests until its API server is up. Consider `preempt_delay`, or a check that authenticates.
-35. **`proxmox_base` trusts `lan_nic`** (code). It checks only that the name is set, then rewrites `bridge-ports` and runs `ifreload -a` on all three nodes at once. A wrong name (pve03 is an S13, not an S12) cuts every node off, and only a console fixes it. Assert `lan_nic in ansible_facts.interfaces`, and run the play with `serial: 1`.
+35. **`proxmox_base` trusts `lan_nic`.** Fixed after the eighth pass (above).
 36. **The Proxmox nodes don't use the Pi-hole** (docs). Their Keycloak realm needs `keycloak.lab.local` to resolve. Step 7 only changes the router's DHCP and the k3s VMs, and the nodes keep the DNS the installer set. Add the nodes to step 7, or manage their DNS in `proxmox_base`.
 37. **A lost OpenTofu token file is a dead end** (code). `proxmox_access` writes the file only in the run that creates the token. `make access` on a second machine (step 0 allows the laptop or the Mac mini) writes nothing, and the Makefile's advice ("run `make access` first") can't help. Warn when the token exists but the file doesn't, and document deleting and re-creating the token.
-38. **The templates ship the final TLS settings** (docs). `tofu/terraform.tfvars.example` has `pve_insecure = false`, and `monitoring/secrets.example.yaml` has `verify_ssl: true`. Both must be the opposite until step 8. The first `tofu plan` then fails on the certificate, and the exporter pages Telegram as critical. Ship the bootstrap values, with a comment saying when to flip them.
+38. **The templates ship the final TLS settings.** Fixed after the eighth pass (above).
 39. **No step installs your SSH key for root on the nodes** (docs). The inventory and the OpenTofu provider use `root` with your key, but step 1 never runs `ssh-copy-id root@pve0N`.
 40. **Changing cloud-init later may reboot every k3s VM at once** (likely). The VMs don't set `reboot_after_update`, which the bpg provider defaults to true. Setting `dns_servers` after the first apply could restart all three together and lose etcd quorum. Check the provider, then set `reboot_after_update = false`.
 41. **`k3s.lab.local` isn't in the API certificate** (code). The Pi-hole publishes the name for the API VIP, but k3s gets only `--tls-san 10.10.20.20`.

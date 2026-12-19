@@ -17,7 +17,7 @@ This page covers the platform: the k3s VMs and the hosts under them. The labs ha
 Notes:
 - State is local and git-ignored. A remote backend is a gap (see [Gaps](Gaps-and-open-items.md)).
 - The API token comes from Ansible (`proxmox_access`, below), not from `pveum` by hand.
-- `pve_insecure` defaults to `false`: give each node a lab-CA certificate first (see [Bootstrap and deploy](Bootstrap-and-deploy.md)). Set it to `true` only until then.
+- `pve_insecure` defaults to `false`, but `terraform.tfvars.example` sets it to `true`, because the nodes start with self-signed certificates. Set it back to `false` once they serve lab-CA ones (see [Bootstrap and deploy](Bootstrap-and-deploy.md#8-host-certificates)).
 - Each node needs its own template (VMIDs are unique across the cluster, and a local disk can't be cloned to another node). A plan fails with a clear message if a node has no entry in `template_vmids`.
 - The PAM lab's VMs exist only with `pam_lab_enabled = true`. See [PAM lab](PAM-lab.md).
 
@@ -40,7 +40,7 @@ tofu apply
 | `inventory.yml` | Groups `proxmox` (pve01–03) and `k3s_servers` (k3s-1–3), with the API VIP; for the labs, `lab_gateway` (`labgw`) and `devops` (`devk3s1`, `devk3s2`, `forge`), which OpenTofu reads too |
 | `ansible.cfg` | Inventory, the roles path, and the `community.sops` vars plugin that decrypts `*.sops.yaml` in group_vars and host_vars |
 | `requirements.yml` | The `community.sops` collection (install with `ansible-galaxy collection install -r requirements.yml`) |
-| `site.yml` | Three plays: `proxmox_base` on every Proxmox host; `proxmox_access` on the first one (its objects are cluster-wide); then `debian_autoupdates`, `keepalived` and `k3s_server` on the k3s servers, one host at a time |
+| `site.yml` | Three plays: `proxmox_base` on every Proxmox host, one at a time; `proxmox_access` on the first one (its objects are cluster-wide); then `debian_autoupdates`, `keepalived` and `k3s_server` on the k3s servers, one host at a time |
 | `playbooks/` | The labs and their tools: `lab-gateway.yml`, `devops.yml`, `log-forward.yml`, `remote-access.yml`, `control-node.yml`, each behind a `make` target ([Labs](Labs.md), [Remote access](Remote-access.md)) |
 | `group_vars/proxmox/main.yml` | Gateway, `lan_nic: CHANGE_ME` (must be set per host), and `lab_tls_dir` (where the host certificates are fetched to) |
 | `group_vars/proxmox/secrets.sops.yaml` | `pve_oidc_client_secret` for the Keycloak realm, SOPS-encrypted (you create it from the `.example`; the realm is skipped until it exists) |
@@ -57,9 +57,9 @@ tofu apply
 
 ### `proxmox_base`
 
-- Asserts that `lan_nic` and `lan_gateway` are set, so it can't overwrite networking with placeholders.
+- Asserts that `lan_nic` and `lan_gateway` are set, and that the host really has an interface called `lan_nic`, so it can't overwrite networking with a placeholder or a wrong name.
 - Removes the PVE and Ceph enterprise repositories, which return 401 without a subscription.
-- Writes `/etc/network/interfaces` with `vmbr0` as VLAN-aware (VLANs 2–4094), keeping `source /etc/network/interfaces.d/*` for Proxmox SDN. Reloads with `ifreload -a`.
+- Writes `/etc/network/interfaces` with `vmbr0` as VLAN-aware (VLANs 2–4094), keeping `source /etc/network/interfaces.d/*` for Proxmox SDN. Reloads with `ifreload -a` and checks the node still answers before the play moves on: it runs one node at a time (`serial: 1`), so a bad change stops at the first node.
 - Installs `vlan`, `ifupdown2`, `chrony` and `prometheus-node-exporter` (Prometheus scrapes the hosts on port 9100).
 - Trusts the lab CA and installs the node's certificate (`pvenode cert set`), once the files are in `ansible/lab-tls/` ([Bootstrap and deploy](Bootstrap-and-deploy.md#8-host-certificates)). Until then those tasks are skipped.
 - It doesn't add backup storage. A comment in the tasks shows the `pvesm add pbs` command for when a Proxmox Backup Server exists ([Gaps](Gaps-and-open-items.md)).
