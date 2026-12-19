@@ -92,15 +92,16 @@ spec:
             summary: A certificate expires in less than 14 days
             description: "{{ $labels.namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }} and hasn't been renewed."
         - alert: LabCAExpiringSoon
-          # The CA renews itself 30 days before expiry with the same key (rotationPolicy: Never),
-          # but every client trusts the old certificate: this is the reminder to reinstall it.
+          # The CA renews itself only 30 days before expiry (same key, rotationPolicy: Never), and
+          # every client trusts the old certificate. This fires 120 days out so there is time to
+          # renew by hand and reinstall it; the renewal clears it.
           expr: certmanager_certificate_expiration_timestamp_seconds{name="lab-ca"} - time() < 120 * 86400
           for: 1h
           labels:
             severity: warning
           annotations:
             summary: The lab CA expires in less than 120 days
-            description: "The lab CA expires in {{ $value | humanizeDuration }}. After cert-manager renews it, install the new ca.crt on every client: browsers, the Proxmox nodes, the Pi-hole."
+            description: "The lab CA expires in {{ $value | humanizeDuration }}. Renew it now (cmctl renew -n cert-manager lab-ca, same key; docs/Applications.md#alerts), then install the new ca.crt on every client: browsers, the Proxmox nodes, the Pi-hole."
         - alert: CertificateNotReady
           expr: certmanager_certificate_ready_status{condition="False"} == 1
           for: 15m

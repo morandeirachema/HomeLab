@@ -1,7 +1,7 @@
 - name: Refuse to run with the placeholder VRRP password
   ansible.builtin.assert:
     that:
-      - keepalived_auth_pass != 'CHANGE_ME'
+      - keepalived_auth_pass not in ['CHANGE_ME', 'REPLACE1']  # REPLACE1: an older template's value
       - keepalived_auth_pass | length == 8
     fail_msg: Set keepalived_auth_pass (exactly 8 characters) in the SOPS-encrypted group_vars.
   run_once: true

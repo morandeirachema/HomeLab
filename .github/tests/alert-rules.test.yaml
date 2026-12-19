@@ -162,7 +162,7 @@ tests:
           - exp_labels: { severity: warning, namespace: cert-manager, name: lab-ca }
             exp_annotations:
               summary: The lab CA expires in less than 120 days
-              description: "The lab CA expires in 99d 22h 0m 0s. After cert-manager renews it, install the new ca.crt on every client: browsers, the Proxmox nodes, the Pi-hole."
+              description: "The lab CA expires in 99d 22h 0m 0s. Renew it now (cmctl renew -n cert-manager lab-ca, same key; docs/Applications.md#alerts), then install the new ca.crt on every client: browsers, the Proxmox nodes, the Pi-hole."
       - eval_time: 2h
         alertname: CertificateExpiringSoon
         exp_alerts:

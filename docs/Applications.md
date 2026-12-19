@@ -58,7 +58,7 @@ The chart's default rules cover nodes, pods, volumes, kube-state-metrics, Promet
 | `ProxmoxStorageUnavailable` | a storage is unavailable for 10 minutes | warning |
 | `ProxmoxStorageFilling` / `ProxmoxStorageAlmostFull` | a storage is over 85% for 15 minutes / 95% for 5 minutes | warning / critical |
 | `CertificateExpiringSoon` | a cert-manager certificate has under 14 days left (renewal is failing) | warning |
-| `LabCAExpiringSoon` | the lab CA has under 120 days left. It renews itself 30 days before expiry with the same key; reinstall the new `ca.crt` on every client then | warning |
+| `LabCAExpiringSoon` | the lab CA has under 120 days left. It would renew itself only at 30 days, so renew it by hand when this fires: `cmctl renew -n cert-manager lab-ca` (keeps the key), or set `renewBefore: 2880h` on `lab-ca` in `issuers.yaml` until it has renewed, then set it back. Then install the new `ca.crt` on every client. The renewal clears the alert | warning |
 | `CertificateNotReady` | a certificate isn't ready for 15 minutes | warning |
 | `TLSCertificateExpiringSoon` | a certificate an endpoint serves has under 21 days left: for a Proxmox node or the Pi-hole, the renewed copy is waiting to be installed | warning |
 | `EndpointProbeFailing` | an HTTPS endpoint fails its probe for 15 minutes | warning |

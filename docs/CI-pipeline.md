@@ -15,7 +15,7 @@ flowchart LR
   subgraph validate["validate · always"]
     tofu["tofu<br/>fmt · validate · test<br/>labs: validate · offline plan"]
     ans["ansible<br/>yamllint · ansible-lint · syntax"]
-    man["manifests<br/>kustomize · kubeconform + CRDs<br/>DevOps lab stack"]
+    man["manifests<br/>kustomize · SOPS encrypted?<br/>kubeconform + CRDs · DevOps lab stack"]
     helm["helm<br/>render HelmReleases · kubeconform"]
     chk["checks<br/>shellcheck · compose · actionlint<br/>promtool · gitleaks"]
     tui["tui<br/>console UI tests"]
@@ -46,7 +46,7 @@ flowchart LR
 |---|---|
 | `tofu` | `tofu fmt -check -recursive`, `tofu init -backend=false`, `tofu validate`, `tofu test` (`tofu/tests/`: plan-only with a mocked Proxmox provider; checks each VM clones its own node's template, the DNS setting, and that a node without a template is refused). For `tofu/labs`: `validate`, then an offline plan (empty state, no refresh, a TEST-NET endpoint, a dummy token) that runs every precondition on `config/labs.yml` and the inventory |
 | `ansible` | `yamllint -d relaxed` on `ansible`, `dns`, `config`, `gitops` and `labs` (vendored Keycloak manifests excluded); `ansible-lint --profile production` on `site.yml` and every playbook in `ansible/playbooks/`; installs `ansible/requirements.yml` and runs `--syntax-check` on each of them from `ansible/`, so `ansible.cfg` and the SOPS vars plugin load |
-| `manifests` | `kustomize build` (pinned, SHA-256 checked) on the kustomizations; `kubeconform -strict` on all of `gitops/`, with CRD schemas from the community catalog (datreeio/CRDs-catalog). Only kustomize files and CRD definitions are skipped; a missing schema fails. Also the DevOps lab's stack (`kustomize build labs/devops/monitoring-stack`) |
+| `manifests` | `kustomize build` (pinned, SHA-256 checked) on the kustomizations; every `*.sops.yaml` must hold a `sops:` block (a plaintext one fails); `kubeconform -strict` on all of `gitops/`, with CRD schemas from the community catalog (datreeio/CRDs-catalog). Only kustomize files, CRD definitions and the encrypted `*.sops.yaml` files (their `secrets.example.yaml` twins are checked) are skipped; a missing schema fails. Also the DevOps lab's stack (`kustomize build labs/devops/monitoring-stack`) |
 | `tui` | Installs uv 0.13.10 and runs the console UI's tests from `tui/uv.lock` (`uv run --project tui --locked pytest -q tui`), against a fake Proxmox API |
 | `helm` | `.github/scripts/render-helmreleases.py` renders every HelmRelease with its own values (`helm template`, chart from its HelmRepository or GitRepository), then `kubeconform -strict` checks the output |
 | `checks` | `shellcheck` on `mac-mini/bootstrap.sh`, `mac-mini/macos.sh` and `scripts/*.sh`; `docker compose config` on the Pi-hole file (dummy `.env` values); `actionlint` on both workflows; `promtool check rules` and `promtool test rules` on the alert rules (`.github/tests/alert-rules.test.yaml`); `gitleaks` for committed secrets |

@@ -10,9 +10,12 @@
 # with no spare: losing one more node stops the API until k3s-3 is back. Pods whose
 # local-path volume is on k3s-3 stay Pending meanwhile.
 #
-# Alerts: start silences what k3s-3's absence sets off (its VM, node, etcd member and
-# scrape targets) for 24 hours, through amtool inside the Alertmanager pod; stop expires
-# those silences. Other alerts still reach Telegram.
+# Alerts: once k3s-3 is drained, start silences what its absence sets off (its VM, node,
+# etcd member and scrape targets) for 24 hours, through amtool inside the Alertmanager pod;
+# stop expires those silences. TargetDown and etcdMembersDown carry no node label, so those
+# two are silenced for the whole cluster. Other alerts still reach Telegram. Alertmanager
+# keeps silences in its pod only (one replica, no volume): if it restarts during the lab,
+# k3s-3's alerts come back until you silence them again in the Alertmanager UI.
 #
 # Needs kubectl, with KUBECONFIG pointing at the platform cluster (the API VIP), not the
 # DevOps lab's devops-kubeconfig, plus what scripts/lab-ctl.sh needs (curl, jq, the
@@ -59,14 +62,27 @@ amtool() {
   kubectl -n monitoring exec "$AM_POD" -c alertmanager -- amtool --alertmanager.url=http://127.0.0.1:9093 "$@"
 }
 
+# The drain may have moved the Alertmanager pod (it holds the silences), so wait for it.
+am_ready() {
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    kubectl -n monitoring wait --for=condition=Ready "pod/$AM_POD" --timeout=15s >/dev/null 2>&1 && return 0
+    sleep 5
+  done
+  return 1
+}
+
 silence_on() {
-  local m
-  for m in "id=$NODE_ID" "node=$NODE" "instance=~${NODE_IP//./\\.}(:.*)?" alertname=etcdMembersDown alertname=TargetDown; do
+  local m failed=0
+  am_ready || { warn "$AM_POD isn't Ready: nothing silenced, Telegram will get $NODE's alerts"; return 0; }
+  # Quoted values, and [.] rather than \. so the regex parses in amtool's UTF-8 matcher mode too.
+  for m in "id=\"$NODE_ID\"" "node=\"$NODE\"" "instance=~\"${NODE_IP//./[.]}(:.*)?\"" \
+           'alertname="etcdMembersDown"' 'alertname="TargetDown"'; do
     amtool silence add --author="$SILENCE_BY" --duration=24h \
       --comment="$NODE is stopped for the PAM lab (make pam CMD=stop ends this)" "$m" >/dev/null \
-      || { warn "could not silence $m: Telegram will get $NODE's alerts"; return 0; }
+      || { warn "could not silence $m: Telegram will get those alerts"; failed=1; }
   done
-  log "silenced $NODE's alerts for 24 h"
+  [[ $failed == 1 ]] || log "silenced $NODE's alerts for 24 h"
 }
 
 silence_off() {
@@ -98,12 +114,12 @@ case $CMD in
       log "stop the $lab lab"
       lab_ctl "$lab" stop || die "could not stop the $lab lab; the PAM lab would not fit"
     done
-    silence_on
     log "drain $NODE"
     # A pod that can't be evicted (a PodDisruptionBudget, such as a CloudNativePG primary's)
     # stops the drain here, before anything is shut down.
     kubectl drain "$NODE" --ignore-daemonsets --delete-emptydir-data --timeout=300s \
       || die "the drain didn't finish; $NODE stays cordoned. Move what blocks it (kubectl get pdb -A), then run again, or 'kubectl uncordon $NODE' to give up"
+    silence_on
     "$LAB_CTL" "$NODE" stop
     "$LAB_CTL" pam start
     log "the PAM lab is up. Undo with: make pam CMD=stop"

@@ -10,7 +10,8 @@
 #
 # LAB is a lab name from config/labs.yml (OpenTofu tags its guests with it), or infra
 # (labgw). Other tags are refused: k3s or terraform would reach the platform's VMs, and
-# pam or k3s-3 must go through scripts/pam-lab.sh (make pam), which sets LAB_CTL_SWAP=1.
+# k3s-3, or a start or stop of pam, must go through scripts/pam-lab.sh (make pam), which
+# sets LAB_CTL_SWAP=1. pam's status, snapshot, snapshots and rollback work here.
 # While the PAM lab runs, no other lab starts: it is using their memory.
 # Guests are found wherever they run now, so migrations do not matter.
 #
@@ -50,6 +51,8 @@ LABS=$(awk '/^labs:/ { p = 1; next } p && /^[^ #]/ { p = 0 } p && /^  [a-z0-9_-]
 case " infra $LABS" in
   *" $LAB "*) ;;
   *) if [[ ${LAB_CTL_SWAP:-} == 1 && ( $LAB == pam || $LAB == k3s-3 ) ]]; then :
+     # Snapshots start nothing (a rollback leaves the guests stopped), so they don't need the swap.
+     elif [[ $LAB == pam && $CMD != start && $CMD != stop ]]; then :
      elif [[ $LAB == pam || $LAB == k3s-3 ]]; then die "use make pam CMD=$CMD: the PAM lab swaps with k3s-3 (scripts/pam-lab.sh)"
      else die "unknown lab '$LAB': one of infra ${LABS}(config/labs.yml)"; fi ;;
 esac

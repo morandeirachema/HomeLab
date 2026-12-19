@@ -36,7 +36,7 @@ How to read it:
   | 10 | .11, .12, .13: the nodes |
   | 20 | .20: API address · .21–.23: the k3s VMs · .30: ingress · .31: log collector |
   | 30 | .10: lab gateway · .50: Mac mini (a DHCP reservation) |
-| 40 | .41–.45: the PAM lab ([part 12](#12-labs)) |
+  | 40 | .41–.45: the PAM lab ([part 12](#12-labs)) |
 
 - [ ] **You:** a Telegram bot now: steps 1 and 2 of [Applications: Alerts](Applications.md#alerts) give you a token and a chat ID. Alertmanager won't start without them (gap 6).
 - [ ] **You:** a GitHub personal access token that can administer this repository, for `flux bootstrap` in [part 7](#7-gitops) (it adds a deploy key and pushes to `main`).
@@ -198,14 +198,14 @@ Details: [Bootstrap and deploy, step 8](Bootstrap-and-deploy.md#8-host-certifica
   ```bash
   sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ansible/lab-tls/ca.crt
   ```
-- [ ] The Pi-hole's certificate: build `pihole.pem` (key first, then certificate) as in [step 8](Bootstrap-and-deploy.md#8-host-certificates), copy it to `tls/pihole.pem` in the NAS project, and restart the container. Check with `openssl s_client -connect <PIHOLE_IP>:443`, and check that `http://<PIHOLE_IP>/admin` redirects to HTTPS ([Admin HTTPS](../dns/README.md#admin-https)).
+- [ ] The Pi-hole's certificate: build `pihole.pem` (key first, then certificate) as in [step 8](Bootstrap-and-deploy.md#8-host-certificates), copy it to `tls/pihole.pem` in the NAS project, and restart the container. Check with `openssl s_client -connect <PIHOLE_IP>:443 -CAfile ansible/lab-tls/ca.crt </dev/null` (look for `Verify return code: 0`), and open `https://pihole.lab.local/admin` in a browser: the certificate holds that name, not the address, unless you add `PIHOLE_IP` in `host-certificates.yaml`. Also check that `http://<PIHOLE_IP>/admin` redirects to HTTPS ([Admin HTTPS](../dns/README.md#admin-https)).
 
 ## 9. Keycloak sign-in
 
 Details: [Keycloak lab: Setup](Keycloak-lab.md#setup). The secrets are already in place from part 5.
 
 - [ ] The import: `kubectl -n keycloak get keycloak,keycloakrealmimport` shows `Ready` and `Done`. If the `apps` layer fails on the Secret `keycloak-initial-admin`, that's gap 28.
-- [ ] The Proxmox realm, now that its client secret exists: `(cd ansible && ansible-playbook site.yml --limit proxmox)`.
+- [ ] The Proxmox realm `keycloak` already exists: `site.yml` added it in parts 6 and 8 from the secret you set in part 5. Only if you changed the `proxmox` client's secret since, run `(cd ansible && ansible-playbook site.yml --limit proxmox)` again.
 - [ ] **You:** open `https://keycloak.lab.local/admin/` with the `keycloak-initial-admin` account, create a permanent admin in the `master` realm, sign in with it, and delete the temporary one.
 - [ ] **You:** in realm `lab` → Client scopes, check that `profile` and `email` exist. If only `groups` is there, sign-in will fail (gap 27). The realm import doesn't run again, so fix the code and re-create the realm.
 - [ ] **You:** in realm `lab`, create your user with a non-temporary password and add it to `lab-admins`.
@@ -246,7 +246,7 @@ Details: [Labs: Build order](Labs.md#build-order), [DevOps lab](DevOps-lab.md#bu
   ```bash
   pvesm set local --content iso,vztmpl,backup,import
   ```
-- [ ] In `config/labs.yml`: `uplink.dns` = `PIHOLE_IP` (the lab guests can't resolve `lab.local` through the router, gap 4), and `storage.vm: local-zfs` if the nodes run ZFS.
+- [ ] In `config/labs.yml`: `uplink.dns: [<PIHOLE_IP>]`, a list (the lab guests can't resolve `lab.local` through the router, gap 4), and `storage.vm: local-zfs` if the nodes run ZFS.
 - [ ] Build the labs (`make access` already ran in part 4). Check the memory per node with `tofu output guest_memory_mb` in `tofu/labs` ([Memory budget](Labs.md#memory-budget)):
   ```bash
   make labs-init labs-apply
