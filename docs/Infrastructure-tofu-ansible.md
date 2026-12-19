@@ -81,7 +81,7 @@ tofu apply
 ### `keepalived`
 
 - Asserts that the VRRP password isn't a placeholder (`CHANGE_ME`, or `REPLACE1` from an older template) and is exactly 8 characters.
-- Health check: `https://127.0.0.1:6443/ping`. k3s runs the API server with anonymous auth off, so `/healthz` would answer 401 and keep the VIP down.
+- Health check: `https://127.0.0.1:6443/readyz`, authenticated with k3s's admin client certificate (`/var/lib/rancher/k3s/server/tls/client-admin.*`), because k3s runs the API server with anonymous auth off. Unlike `/ping`, it fails until the API server is ready, so a restarted server doesn't take the VIP back early.
 - VRRP is accepted only from the other k3s servers. The rules are in `/usr/local/sbin/vrrp-firewall`, run at boot by `vrrp-firewall.service`, so they survive a reboot.
 - `/etc/keepalived/keepalived.conf` is mode 0600, because it holds the password.
 

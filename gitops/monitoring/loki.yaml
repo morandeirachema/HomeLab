@@ -34,12 +34,23 @@ spec:
               period: 24h
       limits_config:
         retention_period: 168h # 7 days
+        # Retention is by time only and local-path doesn't cap the volume, so cap the intake:
+        # the syslog listener takes plain TCP from the hosts and the labs (SECURITY.md). A home
+        # lab sends far less than 1 MB/s; past it Loki refuses lines (HTTP 429) instead of
+        # filling the VM disk that etcd shares. NodeFilesystemSpaceFillingUp still warns.
+        ingestion_rate_mb: 1
+        ingestion_burst_size_mb: 4
+        per_stream_rate_limit: 512KB
+        per_stream_rate_limit_burst: 2MB
       # Without this the compactor never applies retention_period, and logs fill the volume.
       compactor:
         retention_enabled: true
         delete_request_store: filesystem
     singleBinary:
       replicas: 1
+      # A request only (no limit until real use is measured), like the other big pods.
+      resources:
+        requests: { cpu: 100m, memory: 512Mi }
       persistence:
         storageClass: local-path
         size: 30Gi

@@ -1,9 +1,10 @@
 # Managed by Ansible. Holds the Kubernetes API VIP on VLAN 20 across the k3s servers.
-# The highest priority node holds the VIP; it moves when the API health check fails.
+# The highest priority node holds the VIP; it moves when the API readiness check fails.
 vrrp_script chk_apiserver {
-    # /ping is the unauthenticated k3s health endpoint. /healthz needs credentials,
-    # because k3s runs the API server with anonymous-auth=false.
-    script "/usr/bin/curl -sfk --max-time 2 https://127.0.0.1:6443/ping"
+    # The API server's own readiness (/readyz), with k3s's admin client certificate: k3s runs
+    # it with anonymous-auth=false. /ping answered as soon as k3s listened, before the API was
+    # ready, so a restarted k3s-1 took the VIP back and refused requests for a while.
+    script "/usr/bin/curl -sf --max-time 2 --cacert /var/lib/rancher/k3s/server/tls/server-ca.crt --cert /var/lib/rancher/k3s/server/tls/client-admin.crt --key /var/lib/rancher/k3s/server/tls/client-admin.key https://127.0.0.1:6443/readyz"
     interval 3
     fall 3
     rise 2

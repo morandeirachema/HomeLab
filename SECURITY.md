@@ -27,6 +27,7 @@ Open a private security advisory on GitHub (Security tab > Report a vulnerabilit
 - Ollama listens on localhost only, so the LAN can't reach it. Remote use goes through an SSH tunnel.
 - VRRP (keepalived) uses PASS authentication: plaintext, exactly 8 characters. Only the three k3s servers may send VRRP (iptables on each node, reapplied at boot by `vrrp-firewall.service`). This reduces the risk; it doesn't remove it.
 - etcd metrics are served over plain HTTP on each k3s VM (`<node IP>:2381`, `--etcd-expose-metrics`) so Prometheus can scrape them. They're read-only and on VLAN 20; the etcd client and peer ports stay TLS with client certificates.
+- The log collector (Alloy, `10.10.20.31:1514`) takes plain-TCP syslog from anything the lab gateway lets through, the DevOps net included, where CI jobs run, and a sender can set any `host` label. The Service keeps the sender's address, but a NetworkPolicy wouldn't help much: the DevOps VMs are legitimate senders, and CI jobs on them leave from the same address. Loki caps the intake (1 MB/s, `limits_config` in `gitops/monitoring/loki.yaml`), so a flood loses logs rather than filling the VM disk that etcd shares; treat `host` in syslog lines as a claim, not a fact.
 - PAMv2's database URL uses `sslmode=require`, not `verify-full`. The chart can't mount the database CA, so `verify-full` needs a chart change in the PAMv2 repo. Traffic stays inside the cluster behind a NetworkPolicy.
 
 ## Don't
