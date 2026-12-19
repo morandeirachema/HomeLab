@@ -17,6 +17,7 @@ ExecStart=/usr/local/bin/k3s server \
 {% endif %}
   --token-file /etc/rancher/k3s/token \
   --tls-san {{ k3s_vip }} \
+  --tls-san {{ k3s_api_name }} \
   --disable servicelb \
   --flannel-iface {{ k3s_nic }} \
   --secrets-encryption \

@@ -148,7 +148,8 @@ spec:
           expr: max by (exported_namespace, name, customresource_kind) (gotk_resource_info{suspended="true"}) > 0
           for: 24h
           labels:
-            severity: info
+            # Not info: the chart's InfoInhibitor mutes info alerts that have no warning beside them.
+            severity: warning
           annotations:
             summary: A Flux resource has been suspended for a day
             description: "{{ $labels.customresource_kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} is suspended, so Git changes don't reach it."

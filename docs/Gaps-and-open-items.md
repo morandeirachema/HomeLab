@@ -225,6 +225,19 @@ Open items 28, 29, 30, 35 and 38, fixed before the hardware arrives. None could 
 | `proxmox_base` trusted `lan_nic` and reloaded networking on all three nodes at once (35) | It refuses a name the host doesn't have, runs one node at a time, and checks the node still answers after the reload |
 | The templates shipped `pve_insecure = false` and `verify_ssl: true`, which fail until the nodes have lab-CA certificates (38) | They ship `true` and `false`, with a comment saying when to flip them (Setup part 8) |
 
+### More open items (December 2026, after the eighth pass)
+
+Open items 27, 31, 32, 41, 42 and 43. Items marked *likely* depend on upstream behaviour that couldn't be run offline.
+
+| Gap | What changed |
+|---|---|
+| The realm import's `clientScopes` list held only `groups`, so Keycloak would create none of its built-in scopes and sign-ins would fail (27) | No `clientScopes` list: the `groups` mapper sits on each client, which keep the realm's default scopes |
+| `FluxResourceSuspended` was `info`, which the chart's `InfoInhibitor` mutes (31) | `warning`, with a unit test that it fires after a day |
+| cert-manager's metrics arrived with `namespace="cert-manager"` and the certificate's own as `exported_namespace`, so the alerts named the wrong namespace (32, *likely*) | `honorLabels: true` on cert-manager's ServiceMonitor; the rules and tests keep `namespace` |
+| `k3s.lab.local`, the Pi-hole's name for the API address, wasn't in the API certificate (41) | `--tls-san {{ k3s_api_name }}` (`k3s.lab.local`, in the inventory) |
+| `site.yml --check` failed at the second play: the `pveum … list` commands were skipped and `from_json` got nothing (42) | The lists run in check mode (`check_mode: false`, read-only); the token list waits for a user that exists |
+| `--diff` printed the VRRP password and the DevOps join token; the Tailscale auth key was on the command line (43) | `diff: false` on both templates; the key goes through a root-only file on `/run` (`--auth-key=file:`, *likely*), removed afterwards |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -276,15 +289,15 @@ Second brain, before the NAS backup is set up:
 
 First reconcile:
 
-27. **Keycloak realm scopes** (likely to fail). `realm-lab.yaml` declares a `clientScopes` list holding only `groups`. Keycloak creates its built-in scopes (`profile`, `email`, `basic` and the rest) only when an import has no such list. Grafana's `openid profile email` request would then fail with `invalid_scope`, and Proxmox would get no `preferred_username`. Check the realm's Client scopes after the first import. Fix: list the built-in scopes, or put the groups mapper on each client and drop the list.
+27. **Keycloak realm scopes.** Fixed after the eighth pass (above).
 28. **Keycloak first-admin secret name.** Fixed after the eighth pass (above).
 29. **The first install stalls on missing secrets.** Fixed after the eighth pass (above).
 30. **The PVE exporter has nowhere to write.** Fixed after the eighth pass (above).
 
 Alerts:
 
-31. **`FluxResourceSuspended` never reaches Telegram** (code). It is `severity: info`, and the chart's default inhibit rule lets `InfoInhibitor` silence every info alert that has no warning or critical alert beside it in the same namespace. [Applications](Applications.md#alerts) says every alert is sent. Make it `warning`.
-32. **cert-manager alerts name the wrong namespace** (likely). cert-manager's ServiceMonitor doesn't set `honorLabels`, so a certificate's `namespace` arrives as `exported_namespace`. The descriptions and the `kubectl describe` hint would then say `cert-manager` for every certificate. The unit test feeds the label the real scrape won't have. Use `exported_namespace`, as the Flux rules do, or set `honorLabels: true`.
+31. **`FluxResourceSuspended` never reaches Telegram.** Fixed after the eighth pass (above).
+32. **cert-manager alerts name the wrong namespace.** Fixed after the eighth pass (above).
 
 Platform:
 
@@ -296,9 +309,9 @@ Platform:
 38. **The templates ship the final TLS settings.** Fixed after the eighth pass (above).
 39. **No step installs your SSH key for root on the nodes** (docs). The inventory and the OpenTofu provider use `root` with your key, but step 1 never runs `ssh-copy-id root@pve0N`.
 40. **Changing cloud-init later may reboot every k3s VM at once** (likely). The VMs don't set `reboot_after_update`, which the bpg provider defaults to true. Setting `dns_servers` after the first apply could restart all three together and lose etcd quorum. Check the provider, then set `reboot_after_update = false`.
-41. **`k3s.lab.local` isn't in the API certificate** (code). The Pi-hole publishes the name for the API VIP, but k3s gets only `--tls-san 10.10.20.20`.
-42. **`site.yml --check` stops at the second play** (docs and code). [Infrastructure](Infrastructure-tofu-ansible.md) documents it, but in check mode the `pveum … list` commands return nothing and `from_json` fails. Add `check_mode: false` to those read-only commands.
-43. **Secrets in `--diff` and in the process list** (security). With `--diff`, the keepalived config prints the VRRP password and the DevOps agent config prints the join token; add `diff: false` to both tasks. The Tailscale auth key and the OIDC client key are on the node's command line while their command runs.
+41. **`k3s.lab.local` isn't in the API certificate.** Fixed after the eighth pass (above).
+42. **`site.yml --check` stops at the second play.** Fixed after the eighth pass (above).
+43. **Secrets in `--diff` and in the process list.** Fixed after the eighth pass (above); the OIDC client key still shows in the node's process list while `pveum` runs, as pveum takes no key file.
 44. **One OpenTofu test can't fail** (test). `each_vm_clones_the_template_on_its_own_node` compares two values the code takes from the same variable.
 
 Logs and capacity:

@@ -47,6 +47,7 @@
     group: root
     mode: "0600"
     validate: keepalived -t -f %s
+  diff: false # --diff would print the VRRP password
   notify: Restart keepalived
 
 - name: Enable and start keepalived
