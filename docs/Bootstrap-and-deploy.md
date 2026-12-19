@@ -41,7 +41,7 @@ OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. On the Mac mini, `
 1. Install Proxmox VE 9.x on pve01, pve02 and pve03. Give each a static address on VLAN 10 (.11, .12, .13).
 2. Find the NIC name on each node with `ip link`. Create `ansible/host_vars/<node>.yml` with `lan_nic: <name>`. The `proxmox_base` role refuses to run while `lan_nic` is `CHANGE_ME`.
 3. The nodes start with Proxmox's self-signed certificates. Until they get lab-CA certificates (see "Host certificates" at the end, once the cluster runs), `pve_insecure` must be `true` in `tofu/terraform.tfvars` and the exporter's `verify_ssl` must be `false`.
-4. Reserve the addresses on VLAN 20 outside the DHCP range: .20 (API VIP), .21–.23 (k3s VMs), .30 (ingress VIP) and .31 (log collector). On VLAN 30, reserve .10 (lab gateway) and .50 (Mac mini).
+4. Reserve the addresses on VLAN 20 outside the DHCP range: .20 (API VIP), .21–.23 (k3s VMs), .30 (ingress VIP) and .31 (log collector). On VLAN 30, reserve .10 (lab gateway) and .50 (Mac mini). On VLAN 40, reserve .41–.45 (the PAM lab).
 5. Form the cluster on pve01 (`pvecm create`), then join pve02 and pve03 (`pvecm add`). A node must have no VMs or templates when it joins.
 6. Create one cloud-init Debian 12 template per node, after the cluster exists: VMID 9001 on pve01, 9002 on pve02, 9003 on pve03. VMIDs are unique across the cluster, and a template on local storage can only be cloned on its own node. Install `qemu-guest-agent` in the template: OpenTofu reads the VM addresses through it.
 7. Configure the hosts and the API access: `cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml --limit proxmox`. `proxmox_base` sets up each node. `proxmox_access` creates the OpenTofu user `tofu@pve`, the role `TofuProvisioner` (the privileges in `ansible/roles/proxmox_access/defaults/main.yml`), and the token `tofu@pve!tofu` with `--privsep 1`. The user and the token both get the role on `/`, because a privsep token can only do what both its own ACL and its user's allow. Proxmox shows the token secret only once: Ansible writes `tofu@pve!tofu=<secret>` to `~/.config/proxmox-cluster/tofu-api-token` (mode 0600) for `pve_api_token`. The Keycloak realm is skipped until its client secret exists (see [Keycloak lab](Keycloak-lab.md)). `make access` runs the same playbook.
@@ -76,7 +76,10 @@ tofu apply
 
 ## 4. Hosts and k3s
 
+Accept the VMs' host keys first (`ansible.cfg` keeps host-key checking on):
+
 ```bash
+for ip in 10.10.20.21 10.10.20.22 10.10.20.23; do ssh debian@$ip true; done
 cd ansible   # ansible.cfg here enables the SOPS vars plugin
 ansible-playbook site.yml
 ```
@@ -118,7 +121,7 @@ Follow [Secrets](Secrets.md) → "Adding an app secret". You need encrypted file
 
 ## 7. DNS
 
-Deploy the Pi-hole compose file on the NAS (see [DNS (Pi-hole)](DNS-Pi-hole.md)). It gets its own address, `PIHOLE_IP`. Point the router's DHCP DNS at `PIHOLE_IP`, and set `dns_servers` in `tofu/terraform.tfvars` so the k3s VMs use it too (CoreDNS forwards to the VMs' DNS, and Grafana needs to resolve `keycloak.lab.local`). Put the same address in `uplink.dns` in `config/labs.yml`, so the lab gateway forwards the labs' queries to it. You can do this step first, before the VMs.
+Deploy the Pi-hole compose file on the NAS (see [DNS (Pi-hole)](DNS-Pi-hole.md)). It gets its own address, `PIHOLE_IP`. Point the router's DHCP DNS at `PIHOLE_IP`, and set `dns_servers` in `tofu/terraform.tfvars` so the k3s VMs use it too (CoreDNS forwards to the VMs' DNS, and Grafana needs to resolve `keycloak.lab.local`). Put the same address in `uplink.dns` in `config/labs.yml`, as a one-item list (`dns: [<PIHOLE_IP>]`), so the lab gateway forwards the labs' queries to it. You can do this step first, before the VMs.
 
 ## 8. Host certificates
 

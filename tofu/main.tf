@@ -74,7 +74,8 @@ resource "proxmox_virtual_environment_vm" "k3s" {
 }
 
 # The WALLIX PAM lab (docs/PAM-lab.md), created only with pam_lab_enabled. Tagged "lab"
-# and "pam", so make lab LAB=pam works; make pam CMD=start also stops k3s-3 first.
+# and "pam": make pam starts and stops it (stopping k3s-3 first); make lab LAB=pam only
+# snapshots it and shows its status.
 # Each VM boots the image or installer named in pam_lab_media; one with neither has a
 # blank disk. Build each Bastion from the image or ISO, never as a clone of the other:
 # WALLIX's database replication refuses cloned VMs.

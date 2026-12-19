@@ -194,6 +194,25 @@ Five reviewers read the code by area, and each finding was checked against the c
 | kustomize (the runner's kubectl) and yq came unpinned from the runner image | Pinned and SHA-256 checked (kustomize v5.8.3, yq v4.55.1). Compose prints its version |
 | Docs: host keys before `site.yml` and `make devops`; README's PAM v2 placeholder; "vnet tags 10–40"; the old `wallix` resource in Infrastructure | Corrected |
 
+### Audit, eighth pass (December 2026)
+
+Three reviewers read the platform code, GitOps and CI, and the docs against the code; each finding was checked in the files before it was fixed. The offline checks all pass. No open item had been fixed in the meantime. What couldn't be settled offline is open items 67 to 69.
+
+| Gap | What changed |
+|---|---|
+| CI's kubeconform `-strict` read every file under `gitops/`, so the first encrypted `secrets.sops.yaml` (its top-level `sops:` key) would fail the `manifests` job on every push | SOPS files are skipped there (their `secrets.example.yaml` twins are checked), and a new step fails any `*.sops.yaml` without a `sops:` block: open item 56 |
+| The k3s secrets template's `keepalived_auth_pass: REPLACE1` is exactly 8 characters, so the keepalived check let a password printed in this public repository through | The template says `CHANGE_ME`, and the check refuses `REPLACE1` too |
+| `make pam CMD=start` added its silences before the drain. Alertmanager keeps them in its pod only (one replica, no volume), so evicting it from k3s-3 dropped them | Silences come after the drain, once the Alertmanager pod is Ready; the script and [PAM lab](PAM-lab.md) say what a restart during the lab does |
+| The silences stopped at the first one that failed, and the `instance` regex used an unquoted `\.` that amtool's UTF-8 matcher mode may not parse; `TargetDown` and `etcdMembersDown` were silenced cluster-wide without saying so | Each silence is tried; values are quoted and the regex uses `[.]`; the cluster-wide two are documented |
+| `make lab LAB=pam CMD=snapshot`, which [PAM lab](PAM-lab.md) gives, was refused, and `make pam` has no snapshot command | lab-ctl refuses only `start` and `stop` for `pam` (and everything for `k3s-3`); a rollback starts nothing |
+| The k3s token check's `no_log` also hid its `fail_msg`, so a changed token showed only "output hidden" | `no_log` removed from the assert (it prints the expression, not the values); the token read keeps it |
+| `LabCAExpiringSoon` fires at 120 days, but the CA renews itself only at 30, so it repeated for about 90 days with nothing to do | The alert and [Applications](Applications.md#alerts) say to renew it by hand (`cmctl renew`, or a temporary `renewBefore`), which clears it |
+| Setup wrote `uplink.dns` as one address; the dnsmasq template and `gateway.tf` take a list | `uplink.dns: [<PIHOLE_IP>]`, in Setup and Bootstrap |
+| Setup's VLAN 40 row fell out of the address table (no indent); part 9 re-ran the Proxmox realm "now that its secret exists" though parts 6 and 8 had added it; the Pi-hole check used its address, which its certificate doesn't hold | Fixed; the check verifies the chain and opens the name |
+| Bootstrap reserved no VLAN 40 addresses and ran `site.yml` without accepting the VMs' host keys | Both copied from Setup |
+| Settings gave the PAM VMIDs as 301–305 (they are 300–304) and the blackbox probes as every 5 minutes (every minute since the seventh pass) | Corrected |
+| Architecture: the PAM swap silenced before stopping the labs, labgw sat under "on demand", and every app's certificate came "through Ingress annotations" (Keycloak's is a `Certificate`) | Corrected; `tofu/main.tf`'s comment no longer says `make lab LAB=pam` works for everything |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -299,7 +318,7 @@ Mac mini:
 CI, GitHub and versions:
 
 55. **gitleaks scans only the final files** (security). `gitleaks dir` misses a secret added and then removed inside one pull request, which still lands in the public history. Scan the commits (`gitleaks git`, with a full checkout).
-56. **Nothing checks that `*.sops.yaml` files are encrypted** (security). A plaintext `secrets.sops.yaml` would pass CI. Fail any such file without a `sops:` block.
+56. **Nothing checks that `*.sops.yaml` files are encrypted.** Fixed in the eighth pass (above).
 57. **Unpinned and missing checks** (CI). shellcheck and the Compose plugin still come from the runner image (kustomize and yq are pinned since the seventh pass), and shellcheck 0.12 already flags `bootstrap.sh`, so CI will fail when the image updates; shellcheck publishes no checksums, so pinning it means hashing a release yourself. Nothing checks the links in `docs/`; they all pass today.
 58. **Dependabot** (needs you). Security updates are off; alerts are on. The OpenTofu provider has had no update PR, although 0.126.0 came out on 13 December. Check Dependabot's log on GitHub: it may not read OpenTofu lock files.
 59. **PAMv2 is four releases behind** (versions). [Versions](Versions.md) says v0.1.1 is the latest; v0.4.0 came out on 17 December.
@@ -316,3 +335,9 @@ First deploy checks (found by the seventh pass, not verifiable offline):
 64. **The Pi-hole's admin UI before part 8** (likely). Its compose file serves HTTPS from `/etc/pihole/tls/pihole.pem` on a read-only mount, which only Setup part 8 fills, so the UI may not answer until then. DNS is unaffected. If it matters, start with port `80` alone and switch later.
 65. **Smaller first-run checks**: whether `keepalived -t` fails on the "script_security not enabled" warning (the template validation would then fail); whether Debian 13's `rsyslog.conf` already loads `imjournal` (`log_forward` would load it twice); whether trixie still ships the `vlan` package `proxmox_base` installs (a VLAN-aware bridge doesn't need it).
 66. **A stopped Tailscale node asks for a new auth key** (minor). The `tailscale` role treats `Stopped` like `NeedsLogin`; `tailscale up` with no key would do.
+
+Found in the eighth pass (not verifiable offline, or a design choice):
+
+67. **`.lab.local` is inside `.local`, which multicast DNS reserves** (design). macOS and iOS ask mDNS first for `.local` names, so lookups from them can be slow or fail; Linux hosts with `libnss-mdns` (`mdns4_minimal [NOTFOUND=return]`) may never ask the Pi-hole. Pods are unaffected (CoreDNS forwards to the Pi-hole). Test sign-in from a phone and the Mac mini early. Moving to `home.arpa` would mean reissuing every certificate and changing the Keycloak redirects, so decide before the first deploy if at all.
+68. **The PAMv2 chart's NetworkPolicy** (check). If its default-deny policy doesn't admit Prometheus from `monitoring` and the CloudNativePG operator from `cnpg-system`, the ServiceMonitor scrape and the `pamv2-pg` status checks fail. Read it with `helm template` on `deploy/helm/pamv2` at v0.1.1, or check the targets on the first reconcile.
+69. **Values keys and tools nobody has run** (check). Whether kube-prometheus-stack 96.2.1 accepts `kubeEtcd.serviceMonitor.authorization: null`, and Loki 22.0.1 `deploymentMode: Monolithic` (CI's Helm render will say); and whether the distroless Alertmanager image ships `amtool`, which `make pam` runs inside it (if not, the script warns and silences nothing).

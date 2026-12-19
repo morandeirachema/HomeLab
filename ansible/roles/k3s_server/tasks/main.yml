@@ -50,7 +50,7 @@
       or put the old value back in SOPS.
     quiet: true
   when: k3s_server_token_current.content is defined
-  no_log: true
+  # No no_log here: it would hide fail_msg too. The failure prints the expression, not the values.
 
 - name: Write the cluster token (read by k3s with --token-file, not on the command line)
   ansible.builtin.copy:

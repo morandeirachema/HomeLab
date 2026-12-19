@@ -51,7 +51,7 @@ flowchart TB
   end
   subgraph cluster["Proxmox VE cluster: pve01 · pve02 · pve03"]
     platform["Platform, always on<br/>k3s on 3 VMs, Flux, Traefik,<br/>Keycloak, monitoring, PAM v2"]
-    labs["Labs, on demand<br/>labgw · DevOps lab · cyber range"]
+    labs["labgw, always on<br/>Labs, on demand:<br/>DevOps lab · cyber range"]
     pam["PAM lab, in turns<br/>2 Bastions · 2 Access Managers · AD DC"]
   end
   subgraph home["Home network"]
@@ -267,7 +267,7 @@ flowchart LR
   class pve cPve
 ```
 
-Certificates come from the lab CA in cert-manager: the apps' through Ingress annotations, the nodes' and the Pi-hole's as host certificates that Ansible and you install ([Bootstrap and deploy](Bootstrap-and-deploy.md)).
+Certificates come from the lab CA in cert-manager: Grafana's and Uptime Kuma's through Ingress annotations, Keycloak's from a `Certificate` (`gitops/apps/keycloak/certificate.yaml`), the nodes' and the Pi-hole's as host certificates that Ansible and you install ([Bootstrap and deploy](Bootstrap-and-deploy.md)).
 
 ### Metrics, logs and alerts
 
@@ -340,9 +340,9 @@ sequenceDiagram
   You->>S: CMD=start
   S->>P: PAM lab built? (tag pam)
   S->>K: k3s-1 and k3s-2 Ready?
-  S->>AM: silence k3s-3's alerts (24 h)
   S->>P: stop the DevOps lab, the range, CISSP
   S->>K: drain k3s-3
+  S->>AM: once Ready again, silence k3s-3's alerts (24 h)
   S->>P: stop k3s-3, start ad-dc, bastions, AMs (VMID order)
   You->>S: CMD=stop
   S->>P: stop the PAM lab, start k3s-3

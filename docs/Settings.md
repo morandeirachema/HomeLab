@@ -47,7 +47,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | k3s VMs | VMIDs 201–203, 2 vCPU, 6144 MB RAM, 150 GB disk, full clone of the template on the same node | `tofu/variables.tf`, `tofu/main.tf` |
 | k3s VM DNS | `dns_servers` (set it to the Pi-hole); empty uses the Proxmox host's DNS | `tofu/terraform.tfvars` |
 | k3s VM login | user `debian`, SSH key from `ssh_public_key` | `tofu/main.tf` |
-| PAM lab VMs | VMIDs 301–305, 10.10.40.41–45, VLAN 40 (off until `pam_lab_enabled`) | `tofu/variables.tf` |
+| PAM lab VMs | VMIDs 300–304, 10.10.40.41–45, VLAN 40 (off until `pam_lab_enabled`) | `tofu/variables.tf` |
 | Proxmox API | `pve_endpoint` `https://10.10.10.11:8006/`, `pve_insecure = false` (needs the lab CA on the nodes) | `tofu/terraform.tfvars` (git-ignored), `tofu/variables.tf` |
 | Proxmox token | `tofu@pve!tofu` (`--privsep 1`; role `TofuProvisioner` on `/` for the user and the token), created by Ansible | `ansible/roles/proxmox_access/defaults/main.yml`, `tofu/terraform.tfvars` |
 
@@ -121,7 +121,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Uptime Kuma | — | 2 GB PVC | `uptime-kuma.yaml` |
 | Scraping | every ServiceMonitor, PodMonitor, Probe and rule in the cluster (`*SelectorNilUsesHelmValues: false`) | — | `kube-prometheus-stack.yaml` |
 | Proxmox exporter user | `monitoring@pve`, token name `exporter`, role PVEAuditor (created by hand; inside the `pve-exporter-credentials` secret); trusts the lab CA through `REQUESTS_CA_BUNDLE` | — | `secrets.example.yaml` (template), `pve-exporter.yaml` |
-| Blackbox exporter | chart `prometheus-blackbox-exporter` 12.1.1 (v0.30.0); module `https_lab_ca`; probes pve01–03:8006, Pi-hole, Keycloak, Grafana every 5 minutes | — | `gitops/monitoring/blackbox-exporter.yaml` |
+| Blackbox exporter | chart `prometheus-blackbox-exporter` 12.1.1 (v0.30.0); module `https_lab_ca`; probes pve01–03:8006, Pi-hole, Keycloak, Grafana every minute | — | `gitops/monitoring/blackbox-exporter.yaml` |
 | Host certificates | `pve01–03`, `pihole` in `cert-manager`; 1 year, reissued 30 days before expiry, RSA 2048 | — | `gitops/infrastructure/configs/host-certificates.yaml` |
 
 ## Identity (Keycloak)
