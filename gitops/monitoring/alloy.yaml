@@ -25,6 +25,8 @@ spec:
       type: deployment
       replicas: 1
     alloy:
+      resources:
+        requests: { cpu: 50m, memory: 192Mi }
       # The syslog listener's port on the pod and the chart's Service (alloy-syslog.yaml
       # publishes it on the MetalLB address).
       extraPorts:

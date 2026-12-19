@@ -30,6 +30,10 @@ spec:
         probeSelectorNilUsesHelmValues: false
         ruleSelectorNilUsesHelmValues: false
         retention: 15d
+        # Memory requests (no limits until real use is measured): they spread the big pods over
+        # the three 6 GB VMs and keep them from being evicted first.
+        resources:
+          requests: { cpu: 200m, memory: 1Gi }
         # The Proxmox hosts run prometheus-node-exporter (ansible/roles/proxmox_base). The job is
         # named node-exporter so the chart's node alerts (disk, memory, filesystem) cover them too.
         additionalScrapeConfigs:
@@ -47,6 +51,8 @@ spec:
                 requests:
                   storage: 30Gi
     grafana:
+      resources:
+        requests: { cpu: 50m, memory: 256Mi }
       admin:
         existingSecret: grafana-admin # SOPS-encrypted, see monitoring/secrets.example.yaml
       persistence:
@@ -114,6 +120,8 @@ spec:
         # (monitoring/secrets.example.yaml), mounted at /etc/alertmanager/secrets/alertmanager-telegram/.
         secrets:
           - alertmanager-telegram
+        resources:
+          requests: { cpu: 10m, memory: 64Mi }
       config:
         # The chart's default inhibit_rules are kept (Helm merges maps; lists set here replace).
         route:

@@ -165,6 +165,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks reads the commits, not just the final files
       - name: shellcheck
         run: shellcheck mac-mini/bootstrap.sh mac-mini/macos.sh scripts/*.sh
       - name: Pi-hole compose file (dummy values for the required .env variables)
@@ -197,10 +199,25 @@ jobs:
           "$RUNNER_TEMP/yq" '.spec' "$GITHUB_WORKSPACE/gitops/monitoring/alert-rules.yaml" > lab-alerts.rules.yaml
           "$RUNNER_TEMP/promtool" check rules lab-alerts.rules.yaml
           "$RUNNER_TEMP/promtool" test rules alert-rules.test.yaml
-      - name: gitleaks (committed secrets in the working tree)
+      - name: gitleaks (committed secrets in the working tree and in every new commit)
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           cd "$RUNNER_TEMP"
           curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | sha256sum -c -
           tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
           "$RUNNER_TEMP/gitleaks" dir "$GITHUB_WORKSPACE" --redact --no-banner
+          # A secret added and removed again inside a pull request still lands in the public
+          # history, so scan each new commit: the PR's, or the push's. With no usable base
+          # (a first push, a force push), scan the whole history.
+          cd "$GITHUB_WORKSPACE"
+          base=${PR_BASE:-$PUSH_BEFORE}
+          if [ -n "$base" ] && git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            range="$base..HEAD"
+          else
+            range=HEAD
+          fi
+          echo "gitleaks git: $range"
+          "$RUNNER_TEMP/gitleaks" git . --log-opts="$range" --redact --no-banner

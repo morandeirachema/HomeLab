@@ -7,6 +7,9 @@ metadata:
   namespace: pamv2
 spec:
   instances: 2
+  # Per instance; a request only, until real use is measured.
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
   storage:
     size: 10Gi
     storageClass: local-path

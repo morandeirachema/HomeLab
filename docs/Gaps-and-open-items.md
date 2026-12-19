@@ -251,6 +251,17 @@ Open items 36, 37, 39, 40, 49 and 50.
 | `make unpack OVA=~/…` passed a literal `~` in zsh and printed only the usage text (49) | The script expands a leading `~/` and names a missing file |
 | The labs stack's `proxmox_insecure` defaulted to `true`, which beat `PROXMOX_VE_INSECURE` (50) | It defaults to unset, so the provider reads the variable (the Makefile still exports `true` until part 8) |
 
+### Medium items (December 2026, after the eighth pass)
+
+Open items 34, 45, 46 and 55. Nothing here could be run against a cluster; the sizes are first guesses until memory use is measured.
+
+| Gap | What changed |
+|---|---|
+| keepalived's `/ping` check passed before the API server was ready, so a restarted k3s-1 took the VIP back early (34, *likely*) | The check asks `/readyz` with k3s's admin client certificate |
+| The syslog listener takes logs from the labs, and a flood could fill the disk etcd shares (45) | Loki caps the intake (1 MB/s, 512 KB/s per stream); `SECURITY.md` lists the listener as an accepted risk |
+| Prometheus, Grafana, Alertmanager, Loki, Alloy and the four Postgres instances had no memory requests (46) | Requests, no limits: Prometheus 1 GiB, Loki 512 MiB, Grafana and each Postgres 256 MiB, Alloy 192 MiB, Alertmanager 64 MiB. Compare with real use after the first week |
+| gitleaks scanned only the final files (55) | It also scans each new commit (the pull request's or the push's; the whole history when there's no base), on a full checkout |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -315,7 +326,7 @@ Alerts:
 Platform:
 
 33. **Rebuilding k3s-1 starts a new cluster** (design). `k3s.service.j2` gives the first inventory host `--cluster-init` every time, and keepalived gives it the top priority with preemption. A rebuilt k3s-1 would form an empty one-member cluster and take the API VIP. Write down how to replace a server (join the rebuilt node with `--server`) before it's needed.
-34. **The keepalived check doesn't test the API** (likely). k3s answers `/ping` as soon as it listens, before the API server is ready. After every rolling restart, k3s-1 takes the VIP back about 6 seconds later and refuses requests until its API server is up. Consider `preempt_delay`, or a check that authenticates.
+34. **The keepalived check doesn't test the API.** Fixed after the eighth pass (above).
 35. **`proxmox_base` trusts `lan_nic`.** Fixed after the eighth pass (above).
 36. **The Proxmox nodes don't use the Pi-hole.** Fixed after the eighth pass (above).
 37. **A lost OpenTofu token file is a dead end.** Fixed after the eighth pass (above).
@@ -329,8 +340,8 @@ Platform:
 
 Logs and capacity:
 
-45. **The syslog listener takes logs from anyone the gateway lets through** (security). Alloy's `10.10.20.31:1514` takes plain TCP from the DevOps net, where CI jobs run, and a sender can set any `host`. Loki's retention is by time only, and local-path doesn't cap volumes. A flood can fill the VM disk that also holds etcd. List it in `SECURITY.md`, and cap Loki's ingestion rate.
-46. **The big pods have no memory requests** (capacity). Prometheus, Grafana, Alertmanager, Loki, Alloy and the four Postgres instances set none. The scheduler can stack them on one 6 GB VM, and they are the first evicted.
+45. **The syslog listener takes logs from anyone the gateway lets through.** Fixed after the eighth pass (above).
+46. **The big pods have no memory requests.** Fixed after the eighth pass (above).
 47. **The disk plan undercounted the volumes.** Fixed; see "Capacity check" above.
 
 Labs:
@@ -355,7 +366,7 @@ Mac mini:
 
 CI, GitHub and versions:
 
-55. **gitleaks scans only the final files** (security). `gitleaks dir` misses a secret added and then removed inside one pull request, which still lands in the public history. Scan the commits (`gitleaks git`, with a full checkout).
+55. **gitleaks scans only the final files.** Fixed after the eighth pass (above).
 56. **Nothing checks that `*.sops.yaml` files are encrypted.** Fixed in the eighth pass (above).
 57. **Unpinned and missing checks** (CI). shellcheck and the Compose plugin still come from the runner image (kustomize and yq are pinned since the seventh pass), and shellcheck 0.12 already flags `bootstrap.sh`, so CI will fail when the image updates; shellcheck publishes no checksums, so pinning it means hashing a release yourself. Nothing checks the links in `docs/`; they all pass today.
 58. **Dependabot** (needs you). Security updates are off; alerts are on. The OpenTofu provider has had no update PR, although 0.126.0 came out on 13 December. Check Dependabot's log on GitHub: it may not read OpenTofu lock files.

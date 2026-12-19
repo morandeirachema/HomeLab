@@ -21,7 +21,7 @@ Each node has a 500 GB disk, about 466 GiB. Proxmox and OpenTofu size disks in G
 | Debian template (9001–9003) | a few GB | Its disk is copied by each full clone |
 | Free | about 195 GiB | Room for the lab guests (`labgw` 2 GB on pve01; DevOps VMs 20 GB on pve02, 20 + 40 GB on pve03; Kali 81 GB when imported) and snapshots, or the PAM lab's appliances ([Labs](Labs.md#two-labs-one-at-a-time)) |
 
-Inside a k3s VM, local-path doesn't enforce PVC sizes and places each volume on the node where its pod first runs. The worst case is one VM holding every volume: Prometheus 30 GiB (capped at 20 GB of data by `retentionSize`), Loki 30 GiB, Postgres 4 × 10 GiB (two instances each for Keycloak and PAMv2), Grafana 5 GiB, PAMv2 5 GiB and Uptime Kuma 2 GiB, 112 GiB in all. With the OS, container images and etcd, that's about 132 GiB, under the 150 GiB disk but with little margin. Loki has no size cap (7 days by time only), so a log flood eats that margin first (open item 45). Kubernetes' node disk alerts fire well before the disk fills.
+Inside a k3s VM, local-path doesn't enforce PVC sizes and places each volume on the node where its pod first runs. The worst case is one VM holding every volume: Prometheus 30 GiB (capped at 20 GB of data by `retentionSize`), Loki 30 GiB, Postgres 4 × 10 GiB (two instances each for Keycloak and PAMv2), Grafana 5 GiB, PAMv2 5 GiB and Uptime Kuma 2 GiB, 112 GiB in all. With the OS, container images and etcd, that's about 132 GiB, under the 150 GiB disk but with little margin. Loki has no size cap (7 days by time only), but its intake is capped at 1 MB/s, so a log flood fills that margin slowly. Kubernetes' node disk alerts fire well before the disk fills.
 
 ## Layers
 

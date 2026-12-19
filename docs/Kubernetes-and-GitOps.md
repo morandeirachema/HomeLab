@@ -88,7 +88,7 @@ The Prometheus Operator CRDs (ServiceMonitor and others) come from `prometheus-o
 - Names: `*.lab.local`, resolved by Pi-hole (see [DNS (Pi-hole)](DNS-Pi-hole.md)).
 - TLS: cert-manager annotation `cert-manager.io/cluster-issuer: lab-ca`.
 - Not HTTP: the log collector, Alloy's syslog listener on `10.10.20.31:1514` (TCP), a LoadBalancer Service of its own ([Applications](Applications.md)).
-- Kubernetes API VIP `10.10.20.20`: held by keepalived on the three k3s servers (VRRP on VLAN 20). A health check on `/ping` (k3s's unauthenticated endpoint; `/healthz` needs credentials because k3s turns anonymous auth off) moves the VIP when an API server fails. See [Infrastructure](Infrastructure-tofu-ansible.md).
+- Kubernetes API VIP `10.10.20.20`: held by keepalived on the three k3s servers (VRRP on VLAN 20). A health check on `/readyz` (with k3s's admin client certificate, since k3s turns anonymous auth off) moves the VIP when an API server isn't ready. See [Infrastructure](Infrastructure-tofu-ansible.md).
 
 ## Upgrading
 

@@ -16,7 +16,7 @@ Every configuration value the repo sets, in one place. Values come from the file
 | k3s-3 | 10.10.20.23 | k3s server VM on pve03 | same |
 | Kubernetes API VIP | 10.10.20.20 | `k3s_vip` (TLS SAN) | `ansible/inventory.yml` |
 | Ingress VIP | 10.10.20.30 | MetalLB pool (Traefik), on VLAN 20 | `gitops/infrastructure/configs/metallb-pool.yaml` |
-| API VIP holder | keepalived, VRRP id 20, interface `k3s_nic: eth0`, priority 100/90/80, health check `https://127.0.0.1:6443/ping` | keepalived on the k3s servers | `ansible/roles/keepalived/`, `ansible/group_vars/k3s_servers/main.yml` |
+| API VIP holder | keepalived, VRRP id 20, interface `k3s_nic: eth0`, priority 100/90/80, health check `https://127.0.0.1:6443/readyz` with k3s's admin client certificate | keepalived on the k3s servers | `ansible/roles/keepalived/`, `ansible/group_vars/k3s_servers/main.yml` |
 | Mac mini | 10.10.30.50 (DHCP reservation, not set in code) | Second brain host, lab control node. Ollama binds `127.0.0.1`, not this address | `dns/docker-compose.yml` (`macmini` record) |
 | Lab gateway | 10.10.30.10 | `labgw`, uplink on VLAN 30 | `ansible/inventory.yml`, `config/labs.yml` |
 | Log collector | 10.10.20.31 | Alloy syslog (MetalLB pool `collector`) | `gitops/infrastructure/configs/metallb-pool.yaml`, `config/labs.yml` |

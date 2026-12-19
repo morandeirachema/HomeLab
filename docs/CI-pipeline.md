@@ -49,7 +49,7 @@ flowchart LR
 | `manifests` | `kustomize build` (pinned, SHA-256 checked) on the kustomizations; every `*.sops.yaml` must hold a `sops:` block (a plaintext one fails); `kubeconform -strict` on all of `gitops/`, with CRD schemas from the community catalog (datreeio/CRDs-catalog). Only kustomize files, CRD definitions and the encrypted `*.sops.yaml` files (their `secrets.example.yaml` twins are checked) are skipped; a missing schema fails. Also the DevOps lab's stack (`kustomize build labs/devops/monitoring-stack`) |
 | `tui` | Installs uv 0.13.10 and runs the console UI's tests from `tui/uv.lock` (`uv run --project tui --locked pytest -q tui`), against a fake Proxmox API |
 | `helm` | `.github/scripts/render-helmreleases.py` renders every HelmRelease with its own values (`helm template`, chart from its HelmRepository or GitRepository), then `kubeconform -strict` checks the output |
-| `checks` | `shellcheck` on `mac-mini/bootstrap.sh`, `mac-mini/macos.sh` and `scripts/*.sh`; `docker compose config` on the Pi-hole file (dummy `.env` values); `actionlint` on both workflows; `promtool check rules` and `promtool test rules` on the alert rules (`.github/tests/alert-rules.test.yaml`); `gitleaks` for committed secrets |
+| `checks` | `shellcheck` on `mac-mini/bootstrap.sh`, `mac-mini/macos.sh` and `scripts/*.sh`; `docker compose config` on the Pi-hole file (dummy `.env` values); `actionlint` on both workflows; `promtool check rules` and `promtool test rules` on the alert rules (`.github/tests/alert-rules.test.yaml`); `gitleaks` for committed secrets, on the files and on each new commit (full checkout), since a secret removed again inside a pull request still lands in the history |
 
 ## `brain`
 
