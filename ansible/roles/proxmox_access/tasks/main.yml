@@ -73,6 +73,55 @@
              (proxmox_access_new_token.stdout | from_json)['value'] }}
       no_log: true
 
+# --- Prometheus PVE exporter: read-only user and token -------------------------------
+- name: Create the exporter user
+  ansible.builtin.command: >-
+    pveum user add {{ proxmox_access_exporter_user }} --comment "Prometheus PVE exporter (managed by Ansible proxmox_access)"
+  when: proxmox_access_exporter_user not in (proxmox_access_users.stdout | from_json | map(attribute='userid') | list)
+  changed_when: true
+
+- name: List the exporter's tokens
+  ansible.builtin.command: pveum user token list {{ proxmox_access_exporter_user }} --output-format json
+  register: proxmox_access_exporter_tokens
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode or proxmox_access_exporter_user in (proxmox_access_users.stdout | from_json | map(attribute='userid') | list)
+
+- name: Create the exporter's token
+  ansible.builtin.command: >-
+    pveum user token add {{ proxmox_access_exporter_user }} {{ proxmox_access_exporter_token }}
+    --privsep 1 --output-format json
+  register: proxmox_access_exporter_new_token
+  when: proxmox_access_exporter_token not in (proxmox_access_exporter_tokens.stdout | default('[]') | from_json | map(attribute='tokenid') | list)
+  changed_when: true
+  no_log: true
+
+# Only the secret: it goes in pve-exporter-credentials (token_value), then this file can go.
+- name: Save the exporter's token secret on this machine # noqa: no-handler
+  when: proxmox_access_exporter_new_token is changed
+  delegate_to: localhost
+  become: false
+  block:
+    - name: Create the token folder
+      ansible.builtin.file:
+        path: "{{ proxmox_access_exporter_token_file | dirname }}"
+        state: directory
+        mode: "0700"
+
+    - name: Write the exporter's token secret
+      ansible.builtin.copy:
+        dest: "{{ proxmox_access_exporter_token_file }}"
+        mode: "0600"
+        content: "{{ (proxmox_access_exporter_new_token.stdout | from_json)['value'] }}\n"
+      no_log: true
+
+    - name: Say where the exporter's secret is
+      ansible.builtin.debug:
+        msg: >-
+          New token {{ proxmox_access_exporter_user }}!{{ proxmox_access_exporter_token }}: its secret is in
+          {{ proxmox_access_exporter_token_file }}. Put it in pve-exporter-credentials (token_value) in
+          gitops/monitoring/secrets.sops.yaml, then delete the file.
+
 # The secret exists only in the run that created the token. On another machine, or after the
 # file is lost, say how to get one instead of leaving the Makefile's "run make access" loop.
 - name: Check for the token file on this machine
@@ -112,6 +161,20 @@
     | selectattr('path', 'equalto', '/')
     | selectattr('ugid', 'equalto', item.id)
     | selectattr('roleid', 'equalto', proxmox_access_tofu_role)
+    | list | length == 0
+  changed_when: true
+
+- name: Grant PVEAuditor on / to the exporter user and to its token
+  ansible.builtin.command: >-
+    pveum acl modify / --{{ item.kind }} {{ item.id | quote }} --roles {{ proxmox_access_exporter_role }}
+  loop:
+    - { kind: users, id: "{{ proxmox_access_exporter_user }}" }
+    - { kind: tokens, id: "{{ proxmox_access_exporter_user }}!{{ proxmox_access_exporter_token }}" }
+  when: >-
+    proxmox_access_acls.stdout | from_json
+    | selectattr('path', 'equalto', '/')
+    | selectattr('ugid', 'equalto', item.id)
+    | selectattr('roleid', 'equalto', proxmox_access_exporter_role)
     | list | length == 0
   changed_when: true
 

@@ -83,7 +83,7 @@ if [[ -z $MF ]]; then
   warn "no manifest (.mf) in the OVA: disk integrity NOT verified"
 else
   re='^(SHA1|SHA256|SHA512) ?\(([^)]+)\) ?= ?([0-9A-Fa-f]+)'
-  checked=0
+  checked=0 verified="|"
   while IFS= read -r line || [[ -n $line ]]; do
     line=${line%$'\r'}
     [[ $line =~ $re ]] || continue
@@ -92,9 +92,15 @@ else
     [[ -f $OUT/$file ]] || die "the manifest lists $file but the OVA does not contain it"
     got=$(digest "$algo" "$OUT/$file")
     [[ $(lower "$got") == "$(lower "$want")" ]] || die "$algo mismatch for $file: the OVA is corrupt or was modified"
-    checked=$((checked + 1))
+    checked=$((checked + 1)) verified="$verified$file|"
   done < "$MF"
   (( checked > 0 )) || die "the manifest $(basename "$MF") has no lines this script understands"
+  # A manifest that leaves a file out (a disk, say) would let that file through unchecked.
+  for f in "$OUT"/*; do
+    f=${f##*/}
+    [[ $f == "$(basename "$MF")" || $verified == *"|$f|"* ]] \
+      || die "the manifest doesn't cover $f: it would be imported unchecked; refusing this OVA"
+  done
   log "Manifest verified: $checked file(s)"
 fi
 

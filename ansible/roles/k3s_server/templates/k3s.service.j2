@@ -10,8 +10,8 @@ After=network-online.target
 [Service]
 Type=notify
 ExecStart=/usr/local/bin/k3s server \
-{% if inventory_hostname != groups['k3s_servers'][0] %}
-  --server https://{{ hostvars[groups['k3s_servers'][0]].ansible_host }}:6443 \
+{% if inventory_hostname != k3s_server_init_host %}
+  --server https://{{ hostvars[k3s_server_init_host].ansible_host }}:6443 \
 {% else %}
   --cluster-init \
 {% endif %}

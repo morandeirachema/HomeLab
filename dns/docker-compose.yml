@@ -19,6 +19,8 @@ services:
       TZ: Europe/Madrid
       FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD:?set PIHOLE_PASSWORD in .env}
       FTLCONF_dns_listeningMode: ALL
+      # Upstream resolvers, ';'-separated. Quad9 (filtering, DNSSEC) unless the .env sets others.
+      FTLCONF_dns_upstreams: ${PIHOLE_UPSTREAMS:-9.9.9.9;149.112.112.112}
       # Admin UI over HTTPS only: port 80 just redirects to 443. Needs the PEM file in ./tls (see dns/README.md).
       FTLCONF_webserver_port: "80r,443s"
       FTLCONF_webserver_tls_cert: /etc/pihole/tls/pihole.pem

@@ -43,7 +43,7 @@ flowchart TB
 |---|---|---|
 | Declaration | `config/labs.yml` | The uplink, storage, segments, gateway, pools, every lab's VMs, the log collector |
 | Addresses | `ansible/inventory.yml` | `lab_gateway` and `devops` groups; OpenTofu reads them too |
-| Proxmox objects | `tofu/labs/` (its own state) | SDN zone and vnets, pools, `labgw`, lab VMs from cloud-init or imported disk images. Plan-time checks refuse duplicate VMIDs, bad names, addresses outside their net, and vnet tags 10, 20, 30 and 40 (the platform's) |
+| Proxmox objects | `tofu/labs/` (its own state) | SDN zone and vnets, pools, `labgw`, lab VMs from cloud-init or imported disk images. Plan-time checks refuse duplicate VMIDs, bad names, addresses outside their net, and vnet tags 1 (the untagged default) and 10, 20, 30 and 40 (the platform's) |
 | Configuration | `ansible/playbooks/` | `lab-gateway.yml`, `devops.yml`, `log-forward.yml`, `remote-access.yml`, `control-node.yml` |
 | Operation | `Makefile`, `scripts/`, `tui/` | `make lab`, `make tui`, `make unpack`, `make kali` ([Remote access](Remote-access.md)) |
 
