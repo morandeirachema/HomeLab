@@ -358,9 +358,19 @@ sequenceDiagram
 - **Local-path storage, no Ceph.** Ceph needs faster networking and more RAM than these nodes have. The trade-off is that PVCs stay on one node, so a node loss loses its local data unless the app replicates it (Postgres does, through CloudNativePG).
 - **Lab CA for TLS.** The `*.lab.local` names aren't public, so cert-manager issues certificates from a lab CA. Clients must trust that CA.
 - **No Proxmox HA.** The cluster gives one management plane and quorum, not failover: k3s is already redundant across the three nodes, and this hardware can't give HA what it needs. The reasoning, what a node failure does, and what would change the decision: [below](#proxmox-ha-why-it-is-off).
+- **No UPS** (decided December 2026). A power cut stops the three nodes, the switch, the NAS and the Mac mini together, so there is no split quorum to resolve: everything comes back at once when the power does. What it costs and what helps: [Power cuts](#power-cuts).
 - **Pi-hole on the NAS.** It's the lab DNS and ad blocker. It's a single point of failure for DNS, and DHCP gives out no fallback (a fallback would miss `lab.local`): if the NAS is down for long, point DHCP back at the router ([DNS (Pi-hole)](DNS-Pi-hole.md)).
 - **Labs behind their own gateway.** The practice labs sit on SDN vnets (VLANs 120 and 130) behind `labgw`, off the platform's VLANs, so a lab guest can't reach the platform and the cyber range reaches nothing ([Labs](Labs.md)).
 - **The second brain's notes stay off GitHub.** This repository is public and holds only the engine (`brain/`). The notes are a separate git repository on the Mac mini with no remote; the NAS backup is their only copy off that Mac.
+
+## Power cuts
+
+There is no UPS. What a power cut does, and what brings the lab back:
+
+- **Starting again.** Set each node's BIOS to power on when power returns (on these Beelinks the setting is usually *State After G3*, set to *S0*; check the BIOS), and the NAS's *Restart automatically when power supply issue is fixed*. Proxmox forms quorum once two nodes are up, the k3s VMs start (`on_boot = true`), and etcd elects a leader once two members are back. The Mac mini runs nothing until someone logs in ([Mac mini and second brain](Mac-mini-and-second-brain.md)).
+- **What can break.** Writes in flight are lost: etcd and the PostgreSQL clusters recover from their logs, but a cut during a write can still corrupt a file system or a volume on `local-path`. Disks are consumer SSDs without power-loss protection. Check `flux get kustomizations`, `kubectl get nodes` and the CloudNativePG clusters after a cut.
+- **The PAM lab.** Its VMs don't start at boot (`on_boot = false`), but k3s-3 does: after a cut during the lab, the cluster comes back whole and the lab is off.
+- **No warning.** Nothing alerts during the cut itself: the alert pipeline is in the cluster. `Watchdog` and an outside heartbeat (gap 22) would tell you afterwards.
 
 ## Proxmox HA: why it is off
 

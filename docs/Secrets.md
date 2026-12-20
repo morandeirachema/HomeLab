@@ -7,8 +7,8 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 | Secret | Created by | Stored in | Read by |
 |---|---|---|---|
 | k3s token, keepalived password | you | `ansible/group_vars/k3s_servers/secrets.sops.yaml` (encrypted; template `secrets.sops.yaml.example`) | Ansible, through the `community.sops` vars plugin |
-| `lan_nic` per Proxmox host | you | `ansible/host_vars/<node>.yml` (plain; not secret) | `proxmox_base` |
-| age private key | `age-keygen` | `~/.config/sops/age/keys.txt` on the laptop; copied to the cluster as `sops-age` | SOPS, Flux |
+| `lan_nic` (`nic0`, overridable per host) | the naming convention | `ansible/group_vars/proxmox/main.yml`, `ansible/host_vars/<node>.yml` (plain; not secret) | `proxmox_base` |
+| age private key | `age-keygen` | `~/.config/sops/age/keys.txt` on the Mac mini (the control node; for now the only machine with the key); copied to the cluster as `sops-age` | SOPS, Flux |
 | `grafana-admin`, `grafana-oauth`, `pve-exporter-credentials`, `alertmanager-telegram` (bot token, chat ID) | you (the bot token from @BotFather) | `gitops/monitoring/secrets.sops.yaml` (encrypted) | Grafana, PVE exporter, Alertmanager |
 | Proxmox exporter token `monitoring@pve!exporter` (PVEAuditor) | Ansible `proxmox_access` (`make access`), which writes the secret once to `~/.config/proxmox-cluster/pve-exporter-token`; Proxmox shows it only then | inside `pve-exporter-credentials` (`token_value`) in `gitops/monitoring/secrets.sops.yaml` | PVE exporter |
 | `pam-secrets` (PAMv2 keys and DB URL) | you; the database password is the one CloudNativePG generates (`pamv2-pg-app`) | `gitops/apps/pam-v2/secrets.sops.yaml` (encrypted) | PAMv2 chart |

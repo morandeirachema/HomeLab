@@ -58,7 +58,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 |---|---|---|
 | Proxmox login | `root` | `ansible/inventory.yml` |
 | k3s login | `debian`, become | `ansible/inventory.yml` |
-| NIC name | `CHANGE_ME` per host | `ansible/host_vars/<node>.yml` |
+| NIC name | `nic0` on every node (names pinned by Proxmox VE 9); override per host | `ansible/group_vars/proxmox/main.yml`, `ansible/host_vars/<node>.yml` |
 | Gateway | 10.10.10.1 | `ansible/group_vars/proxmox/main.yml` |
 | k3s version | `v1.36.7+k3s1`, binary SHA-256 pinned, checked on download; no install script | `ansible/roles/k3s_server/defaults/main.yml` |
 | k3s token | `CHANGE_ME` (min 32 chars) | default in `ansible/roles/k3s_server/defaults/main.yml`; real value in `ansible/group_vars/k3s_servers/secrets.sops.yaml` |

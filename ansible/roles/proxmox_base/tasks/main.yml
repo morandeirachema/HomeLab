@@ -7,11 +7,14 @@
     fail_msg: Set lan_nic and lan_gateway for this host in ansible/host_vars before running proxmox_base.
 
 # A wrong name would bridge nothing and cut the node off; only a console fixes that.
-# (pve03 is an S13, not an S12: its NIC name may differ.)
+# Names are pinned to nic0, nic1, ... (group_vars/proxmox/main.yml), so a kernel or systemd
+# update can't rename the port under the bridge.
 - name: Refuse a NIC name this host doesn't have
   ansible.builtin.assert:
     that: lan_nic in ansible_facts.interfaces
-    fail_msg: "lan_nic is {{ lan_nic }}, but {{ inventory_hostname }} has only {{ ansible_facts.interfaces | sort | join(', ') }} (ip link)."
+    fail_msg: >-
+      lan_nic is {{ lan_nic }}, but {{ inventory_hostname }} has only {{ ansible_facts.interfaces | sort | join(', ') }} (ip -br link).
+      Pin the names (pve-network-interface-pinning generate, reboot) or set lan_nic in host_vars.
 
 - name: Use the no-subscription apt repository (lab use)
   ansible.builtin.copy:

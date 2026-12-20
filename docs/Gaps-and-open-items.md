@@ -298,11 +298,11 @@ Open items 4 (in part), 9, 58 (in part), 59 and 68.
 ## Open
 
 Needs you:
-1. **Hardware facts:** the NIC name on each node (`host_vars/<node>.yml`).
-2. **Age key:** generate it, put the public key in `.sops.yaml`, create the `sops-age` secret in `flux-system`. Keep a copy of the private key outside the lab: without it no encrypted file can be read again.
+1. **NIC names** (decided: the `nic0` convention, December 2026). Proxmox VE 9 pins interface names to `nic0`, `nic1`, …; `lan_nic: nic0` is set for every node. Still to do: turn on the installer's pinning (or run `pve-network-interface-pinning generate` and reboot) and check the cabled port is `nic0` on each node, pve03 too; override in `host_vars/<node>.yml` only if it isn't.
+2. **Age key:** on the Mac mini (the control node, for now the only machine with the key), generate it, put the public key in `.sops.yaml`, create the `sops-age` secret in `flux-system`. Keep a copy of the private key outside the lab: without it no encrypted file can be read again.
 3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `ansible/group_vars/proxmox/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. The Keycloak client secrets go in the Keycloak file and again in `grafana-oauth` and the Proxmox file.
 4. **Pi-hole:** `PIHOLE_IP` is `192.168.1.211` and is set in the repo. Check it is outside the router's DHCP range, fill in the NAS `.env`, start the Pi-hole before the Proxmox play (the nodes use it for DNS), and give it out as the router's DHCP DNS server.
-5. **UPS:** losing two Proxmox nodes loses quorum.
+5. **UPS** (decided: none, December 2026). A power cut stops everything at once; [Architecture: Power cuts](Architecture.md#power-cuts) has what comes back by itself and what to check. Still to do: the BIOS power-on setting on each node and the NAS's restart setting.
 6. **Telegram bot:** create the bot and put its token and chat ID in the monitoring secrets. See [Applications: Alerts](Applications.md#alerts).
 7. **Second brain backup:** the NAS share isn't set up (`backup.destination` is empty), and the notes are in no git remote, so they exist only on the Mac mini's disk. Follow the brain's [backup guide](../brain/_brain/docs/backup.md), steps 0 to 4, then an offsite copy (step 6).
 8. **Second brain service and Obsidian:** `./brain service install` in `~/Notes` (nothing sorts the inbox or makes backups until then), install Obsidian, and write the Claude Code deny rules for `99-Private/` ([setup checklist](../brain/_brain/docs/setup.md#checklist)).

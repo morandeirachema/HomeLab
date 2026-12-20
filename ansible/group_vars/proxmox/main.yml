@@ -1,5 +1,8 @@
-# Set per host in ansible/host_vars/<node>.yml. Check the NIC name with `ip link` on each node.
-lan_nic: CHANGE_ME
+# NIC naming convention: Proxmox VE 9 pins interface names to nic0, nic1, ... (the installer's
+# "pin network interface names", or `pve-network-interface-pinning generate` and a reboot).
+# The cabled LAN port is nic0 on every node. If a node's cabled port came out as another
+# name, override it in ansible/host_vars/<node>.yml. Check with `ip -br link`.
+lan_nic: nic0
 lan_gateway: 10.10.10.1
 
 # The nodes' DNS servers, in order (at most three): the Pi-hole first, so the Keycloak realm can
