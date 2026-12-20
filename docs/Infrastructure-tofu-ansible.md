@@ -7,8 +7,8 @@ This page covers the platform: the k3s VMs and the hosts under them. The labs ha
 | File | Purpose |
 |---|---|
 | `versions.tf` | Required versions and the `bpg/proxmox` provider (`~> 0.110`) |
-| `variables.tf` | API endpoint and token, datastore, one template VMID per node (`template_vmids`), VM DNS servers, the k3s node map, the PAM lab (`pam_lab_enabled`, off; `pam_lab_vms`; `pam_lab_media`) |
-| `main.tf` | `proxmox_virtual_environment_vm.k3s` (full clone of the template on the same node, 2 vCPU, 6 GB, 150 GB disk, VLAN 20, user `debian`), and `pam_lab` (five VMs on VLAN 40, created only with `pam_lab_enabled`; [PAM lab](PAM-lab.md)) |
+| `variables.tf` | API endpoint and token, datastore, the k3s VMs' cloud image (`k3s_image`, `image_datastore`), VM DNS servers, the k3s node map, the PAM lab (`pam_lab_enabled`, off; `pam_lab_vms`; `pam_lab_media`) |
+| `main.tf` | `proxmox_download_file.k3s_image` and `proxmox_virtual_environment_file.k3s_vendor_data` (one each per node), `proxmox_virtual_environment_vm.k3s` (disk imported from its node's image, 2 vCPU, 6 GB, 150 GB disk, VLAN 20, user `debian`), and `pam_lab` (five VMs on VLAN 40, created only with `pam_lab_enabled`; [PAM lab](PAM-lab.md)) |
 | `outputs.tf` | k3s IPs and PAM lab VMIDs |
 | `terraform.tfvars.example` | Copy to `terraform.tfvars` (git-ignored) |
 | `tests/k3s.tftest.hcl` | `tofu test`: plan-only checks with a mocked provider (no Proxmox needed) |
@@ -18,7 +18,7 @@ Notes:
 - State is local and git-ignored. A remote backend is a gap (see [Gaps](Gaps-and-open-items.md)).
 - The API token comes from Ansible (`proxmox_access`, below), not from `pveum` by hand.
 - `pve_insecure` defaults to `false`, but `terraform.tfvars.example` sets it to `true`, because the nodes start with self-signed certificates. Set it back to `false` once they serve lab-CA ones (see [Bootstrap and deploy](Bootstrap-and-deploy.md#8-host-certificates)).
-- Each node needs its own template (VMIDs are unique across the cluster, and a local disk can't be cloned to another node). A plan fails with a clear message if a node has no entry in `template_vmids`.
+- No hand-made templates. The first apply downloads the pinned Debian 13 cloud image to `local` on each node (a file there is seen by its own node only) and uploads a cloud-init vendor-data snippet that installs `qemu-guest-agent`, which OpenTofu waits for. The `import` and `snippets` content types come from `make access`. A newer `k3s_image` only affects VMs created afterwards (`ignore_changes`), so it never replaces a running server.
 - The PAM lab's VMs exist only with `pam_lab_enabled = true`. See [PAM lab](PAM-lab.md).
 
 Commands:
@@ -49,7 +49,7 @@ tofu apply
 | `group_vars/k3s_servers/secrets.sops.yaml` | The k3s token and keepalived password, SOPS-encrypted (you create it from `secrets.sops.yaml.example`) |
 | `host_vars/` | Per-host overrides, such as a NIC name other than `nic0` (`pve01.yml.example` is the template) |
 | `roles/proxmox_base` | Proxmox no-subscription repo, base packages (node-exporter included), VLAN-aware bridge `vmbr0`, the lab CA and the node's certificate |
-| `roles/proxmox_access` | The OpenTofu user, role and API token; the Proxmox exporter's read-only user and token; the Keycloak sign-in realm and its groups |
+| `roles/proxmox_access` | The `import` and `snippets` content types on `local`; the OpenTofu user, role and API token; the Proxmox exporter's read-only user and token; the Keycloak sign-in realm and its groups |
 | `roles/debian_autoupdates` | Unattended security updates on the k3s VMs (and, from the lab playbooks, on `labgw` and the DevOps VMs) |
 | `roles/keepalived` | Holds the API VIP; VRRP firewall applied at boot by `vrrp-firewall.service` |
 | `roles/k3s_server` | Installs k3s with `--cluster-init` on the first server (`k3s_server_init_host`), then joins the others ([replacing a server](Kubernetes-and-GitOps.md#replacing-a-k3s-server)) |

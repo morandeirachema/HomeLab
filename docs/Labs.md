@@ -90,7 +90,7 @@ flowchart LR
 5. `make logs`: the nodes', `labgw`'s and the running DevOps VMs' journals go to Loki through the collector in k3s. Query `{job="syslog"}` in Grafana.
 6. Per lab: the [DevOps lab](DevOps-lab.md) and the [Cyber range](Cyber-range.md).
 
-The Proxmox storage `local` needs the `import` content type for disk images: `pvesm set local --content iso,vztmpl,backup,import` (keep the types it already has).
+The Proxmox storage `local` needs the `import` content type for disk images. `make access` adds it (with `snippets`), keeping the types it already has.
 
 ## Memory budget
 

@@ -11,6 +11,7 @@ The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane,
 | Page | What it covers |
 |---|---|
 | [Setup](Setup.md) | Everything from bare hardware to the whole lab, in order, with the steps only you can do |
+| [Manual setup](Manual-setup.md) | Everything the code can't do (hardware, router and switch, NAS, accounts, web UIs), in build order, with how to do each |
 | [Settings](Settings.md) | Every configuration value, with the file that sets it |
 | [Architecture](Architecture.md) | Components, layers, network plan, hardware |
 | [Bootstrap and deploy](Bootstrap-and-deploy.md) | The one-time steps and the order to apply everything |

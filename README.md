@@ -100,12 +100,13 @@ Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/S
 | Versions | [Versions](docs/Versions.md) |
 | Open items | [Roadmap](docs/Roadmap.md) · [Gaps and open items](docs/Gaps-and-open-items.md) |
 | PAM lab | [PAM lab](docs/PAM-lab.md) |
+| What only you can do | [Manual setup](docs/Manual-setup.md): the hardware, router, NAS, accounts and web-UI steps, in build order, with how to do each |
 | Subscriptions and TV | [Not managed as code](docs/Not-managed-as-code.md) |
 | Other folders | [`ansible/`](ansible) · [`tofu/`](tofu) · [`gitops/`](gitops) · [`mac-mini/`](mac-mini/README.md) · [`brain/`](brain/README.md) · [`dns/`](dns/README.md) · [`gitops/apps/pam-v2/`](gitops/apps/pam-v2/README.md) |
 
 ## Deploy
 
-Setting it all up for the first time? Follow [Setup](docs/Setup.md): every step in one order, from the router and the nodes to the labs and the second brain's backups, with the steps only you can do marked and the workaround wherever a known gap gets in the way.
+Setting it all up for the first time? Follow [Setup](docs/Setup.md): every step in one order, from the router and the nodes to the labs and the second brain's backups, with the steps only you can do marked and the workaround wherever a known gap gets in the way. Those manual steps, with how to do each, are also on one page: [Manual setup](docs/Manual-setup.md).
 
 Prerequisites: OpenTofu, Ansible, the Flux CLI, SOPS and age (the Mac mini's Brewfile installs them all). In short, with the details and the one-time steps in [the bootstrap notes](#bootstrap):
 
@@ -138,12 +139,12 @@ make brain-vault          # create or update the notes folder on its own
 
 ### Bootstrap
 
-1. Install Proxmox VE on each node, give each a static IP on VLAN 10, form the cluster, and create one cloud-init Debian 12 template per node (VMIDs 9001–9003).
+1. Install Proxmox VE on each node, give each a static IP on VLAN 10, and form the cluster. No VM templates: OpenTofu downloads the pinned Debian 13 cloud image to each node.
 2. Run `ansible-playbook site.yml --limit proxmox`. The `proxmox_access` role creates the OpenTofu user `tofu@pve`, a limited role and the API token, and writes the token to `~/.config/proxmox-cluster/tofu-api-token`. Put it in `tofu/terraform.tfvars` (git-ignored). Don't create the token by hand: a `--privsep 1` token with no ACL can do nothing.
 3. Generate an age key and put its public key in `.sops.yaml`.
 4. Put the k3s token and keepalived password in `ansible/group_vars/k3s_servers/secrets.sops.yaml`, and the app secrets in the `secrets.sops.yaml` files next to each template, all SOPS-encrypted.
 
-The full order (templates per node, DNS, secrets) is in [Bootstrap and deploy](docs/Bootstrap-and-deploy.md).
+The full order (DNS, secrets, the manual steps) is in [Bootstrap and deploy](docs/Bootstrap-and-deploy.md).
 
 ## CI
 

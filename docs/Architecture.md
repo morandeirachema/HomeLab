@@ -18,7 +18,7 @@ Each node has a 500 GB disk, about 466 GiB. Proxmox and OpenTofu size disks in G
 |---|---|---|
 | Proxmox root, swap and free space | about 120 GiB | Installer defaults for a 500 GB disk: root 96 GiB (its cap), swap 8 GiB, 16 GiB left unallocated |
 | k3s VM disk | 150 GB | Thin-provisioned on `local-lvm`, the installer's default (ext4 and LVM-thin). ZFS isn't needed: [Proxmox HA](#proxmox-ha-why-it-is-off) |
-| Debian template (9001–9003) | a few GB | Its disk is copied by each full clone |
+| Debian 13 cloud image | under 1 GB | Downloaded to `local` (the root filesystem) by each stack: `tofu/` and `tofu/labs` keep separate copies |
 | Free | about 195 GiB | Room for the lab guests (`labgw` 2 GB on pve01; DevOps VMs 20 GB on pve02, 20 + 40 GB on pve03; Kali 81 GB when imported) and snapshots, or the PAM lab's appliances ([Labs](Labs.md#two-labs-one-at-a-time)) |
 
 Inside a k3s VM, local-path doesn't enforce PVC sizes and places each volume on the node where its pod first runs. The worst case is one VM holding every volume: Prometheus 30 GiB (capped at 20 GB of data by `retentionSize`), Loki 30 GiB, Postgres 4 × 10 GiB (two instances each for Keycloak and PAMv2), Grafana 5 GiB, PAMv2 5 GiB and Uptime Kuma 2 GiB, 112 GiB in all. With the OS, container images and etcd, that's about 132 GiB, under the 150 GiB disk but with little margin. Loki has no size cap (7 days by time only), but its intake is capped at 1 MB/s, so a log flood fills that margin slowly. Kubernetes' node disk alerts fire well before the disk fills.
@@ -146,7 +146,7 @@ flowchart LR
 | 120 | 10.20.20.0/24 | DevOps lab | SDN vnet `devops`, behind `labgw` ([Labs](Labs.md)) |
 | 130 | 10.20.30.0/24 | Cyber range | SDN vnet `cyber`, isolated |
 
-The switch or router must trunk VLANs 10, 20, 30, 40, 120 and 130 to the nodes (120 and 130 with no IP interface on the router), and route 10.20.20.0/24 via the lab gateway (10.10.30.10). Keep the MetalLB address outside the DHCP range. It sits on VLAN 20 because MetalLB's Layer 2 mode only answers on a network the nodes are on. Pi-hole has its own LAN address on the NAS network (`PIHOLE_IP`, `192.168.1.211`).
+The switch or router must trunk VLANs 10, 20, 30, 40, 120 and 130 to the nodes, with VLAN 10 untagged (native) because each node's address sits untagged on `vmbr0`, and the rest tagged (120 and 130 with no IP interface on the router), and route 10.20.20.0/24 via the lab gateway (10.10.30.10). Keep the MetalLB address outside the DHCP range. It sits on VLAN 20 because MetalLB's Layer 2 mode only answers on a network the nodes are on. Pi-hole has its own LAN address on the NAS network (`PIHOLE_IP`, `192.168.1.211`).
 
 ## Low-level views
 

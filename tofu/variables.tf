@@ -15,14 +15,22 @@ variable "pve_insecure" {
   default     = false
 }
 
-variable "template_vmids" {
-  description = "VMID of the cloud-init Debian 12 template on each Proxmox node. VMIDs are unique across the cluster and local disks can't be cloned to another node, so each node has its own template."
-  type        = map(number)
+variable "k3s_image" {
+  description = "Debian 13 genericcloud image for the k3s VMs, pinned to a dated build in https://cloud.debian.org/images/cloud/trixie/ (sha512 from that build's SHA512SUMS). The same build as debian_cloud_image in tofu/labs/variables.tf: change both together. A new pin only affects VMs created afterwards."
+  type = object({
+    url    = string
+    sha512 = string
+  })
   default = {
-    pve01 = 9001
-    pve02 = 9002
-    pve03 = 9003
+    url    = "https://cloud.debian.org/images/cloud/trixie/20261017-2634/debian-13-genericcloud-amd64-20261017-2634.qcow2"
+    sha512 = "ec584ccabfef7120b4c4f7482adf0e615894d9292cedec446b64194b951ebe5dd97c336b5dcbae458333764b0edd516334506017f33c4f2020ef8d38b569ffe3"
   }
+}
+
+variable "image_datastore" {
+  description = "File storage on each node for the downloaded image and the cloud-init vendor data. It needs the import and snippets content types, which make access adds (ansible/roles/proxmox_access)."
+  type        = string
+  default     = "local"
 }
 
 variable "datastore" {
