@@ -40,7 +40,7 @@ How to read it:
 
 - [ ] **You:** a Telegram bot now: steps 1 and 2 of [Applications: Alerts](Applications.md#alerts) give you a token and a chat ID. Alertmanager won't start without them (gap 6).
 - [ ] **You:** a GitHub personal access token that can administer this repository, for `flux bootstrap` in [part 7](#7-gitops) (it adds a deploy key and pushes to `main`).
-- [ ] **You:** in the repository's GitHub settings (gaps 9 and 58): private vulnerability reporting, secret scanning with push protection, and Dependabot security updates. Add branch protection for `main` after part 7, or let administrators bypass it, because bootstrap and the secret steps push to `main` directly.
+- [x] The repository's GitHub settings (done in December 2026): private vulnerability reporting, secret scanning with push protection, Dependabot security updates, and branch protection on `main` that requires the six `validate` jobs (`tofu`, `ansible`, `manifests`, `helm`, `checks`, `tui`). Administrators can bypass it, which `flux bootstrap` in part 7 and the secret steps need, because they push to `main` directly.
 
 ## 2. Mac mini
 
@@ -78,7 +78,7 @@ Until [part 13](#13-second-brain-backups), every copy of the notes is on this on
 
 Do this before the VMs, so they get the Pi-hole from their first boot. Details: [DNS (Pi-hole)](DNS-Pi-hole.md#setup-on-the-nas) and [`dns/README.md`](../dns/README.md#secrets-and-setup).
 
-- [ ] **You:** choose `PIHOLE_IP`, a free LAN address outside the DHCP range.
+- [ ] **You:** `PIHOLE_IP` is `192.168.1.211`: check it is a free LAN address outside the router's DHCP range.
 - [ ] **You:** on the NAS, create a Container Manager project from `dns/docker-compose.yml`, with an `.env` holding `PIHOLE_PASSWORD`, `PIHOLE_IP`, `LAN_SUBNET`, `LAN_GATEWAY` and `NAS_PARENT_IF` (`eth0`, or `ovs_eth0` when Open vSwitch is on). Start it.
 - [ ] Check: `dig @<PIHOLE_IP> keycloak.lab.local` answers. The admin UI may not answer on HTTPS until its certificate arrives in [part 8](#8-host-certificates) (gap 64); DNS doesn't need it.
 - [ ] **You:** on the router, give out `PIHOLE_IP` as the DHCP DNS server and allow port 53 to it from VLANs 10 to 40 ([network rules](DNS-Pi-hole.md#network-rules)). Gap 54: a fallback DNS server keeps working when the NAS is down, but clients that use it don't resolve `lab.local`.
@@ -94,7 +94,7 @@ Details: [Bootstrap and deploy, step 1](Bootstrap-and-deploy.md#1-proxmox-nodes)
   for ip in 10.10.10.11 10.10.10.12 10.10.10.13; do ssh-copy-id root@$ip; done
   ssh-add -L   # must list that key
   ```
-- [ ] Set `pve_dns_servers: [<PIHOLE_IP>]` in `ansible/group_vars/proxmox/main.yml`: the nodes' Keycloak sign-in needs `keycloak.lab.local` to resolve, and `proxmox_base` (the next steps) sets each node's DNS from it.
+- [ ] `pve_dns_servers: [192.168.1.211]` is set in `ansible/group_vars/proxmox/main.yml`, so start the Pi-hole ([part 3](#3-dns-pi-hole-on-the-nas)) before this part: the nodes' Keycloak sign-in needs `keycloak.lab.local` to resolve, and `proxmox_base` (the next steps) sets each node's DNS from it.
 - [ ] Find each node's NIC with `ip link` and write it down per node. pve03 is a different model, so don't copy pve01's name. `proxmox_base` refuses a name the node doesn't have and changes one node at a time, but a real interface that isn't the cabled one would still cut that node off, and only a console fixes it:
   ```bash
   cp ansible/host_vars/pve01.yml.example ansible/host_vars/pve01.yml   # set lan_nic; the same for pve02, pve03
@@ -118,7 +118,7 @@ Every secret is created now, before Flux, so that nothing starts without one. De
 - [ ] `cp tofu/terraform.tfvars.example tofu/terraform.tfvars` (git-ignored), then set:
   - `pve_api_token`: the contents of `~/.config/proxmox-cluster/tofu-api-token`
   - `ssh_public_key`: your public key
-  - `dns_servers = ["<PIHOLE_IP>"]`: now; a later change needs the k3s VMs rebooted one at a time
+  - `dns_servers = ["192.168.1.211"]` (the Pi-hole, as the example has it): a later change needs the k3s VMs rebooted one at a time
   - `pve_insecure = true` (as the example has it) until [part 8](#8-host-certificates): the nodes start with self-signed certificates.
 - [ ] The k3s secrets ([Secrets: Setup, once](Secrets.md#setup-once)): the k3s token (`openssl rand -hex 32`) and the keepalived password (exactly 8 characters):
   ```bash
@@ -245,7 +245,7 @@ Details: [Labs: Build order](Labs.md#build-order), [DevOps lab](DevOps-lab.md#bu
   ```bash
   pvesm set local --content iso,vztmpl,backup,import
   ```
-- [ ] In `config/labs.yml`: `uplink.dns: [<PIHOLE_IP>]`, a list (the lab guests can't resolve `lab.local` through the router, gap 4), and `storage.vm: local-zfs` if the nodes run ZFS.
+- [ ] In `config/labs.yml`: `uplink.dns: [192.168.1.211]` is set (a list; the lab guests can't resolve `lab.local` through the router), and set `storage.vm: local-zfs` if the nodes run ZFS.
 - [ ] Build the labs (`make access` already ran in part 4). Check the memory per node with `tofu output guest_memory_mb` in `tofu/labs` ([Memory budget](Labs.md#memory-budget)):
   ```bash
   make labs-init labs-apply
@@ -314,7 +314,7 @@ Details: [backup](../brain/_brain/docs/backup.md#set-it-up), steps 0 to 7. Decid
 ## 14. Afterwards
 
 - [ ] Everything reconciled: `flux get kustomizations` and `flux get helmreleases -A` are all Ready. On the Mac mini, `./brain doctor` and `./brain status` show no problems.
-- [ ] Turn on branch protection for `main`, requiring the `validate` checks (part 1).
+- [ ] Optional, once nothing pushes to `main` directly: make branch protection apply to administrators too (part 1).
 - Once a year, when `TLSCertificateExpiringSoon` fires: install the renewed host certificates (part 8).
 - Every 90 days, when `./brain doctor` reminds you: `./brain restore --drill`.
 - After `git pull` on the Mac mini: `make brain-vault` (it adds anything new, and checks the notes folder's `.gitignore`), then `./brain service install` in `~/Notes` to restart the engine.

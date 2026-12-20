@@ -27,7 +27,7 @@ The ingress names only answer once MetalLB and Traefik are running. Prometheus, 
 
 ## Network rules
 
-- Choose Pi-hole's own address (`PIHOLE_IP`, not yet decided), outside the DHCP range. The NAS itself can't reach it (a macvlan limit); every other device can.
+- Pi-hole's own address is `PIHOLE_IP` = `192.168.1.211`; keep it outside the router's DHCP range. The NAS itself can't reach it (a macvlan limit); every other device can.
 - In the router's DHCP settings, set the Pi-hole as the only LAN DNS server, with no second one: clients may send a query to any server they get, so one that goes to a fallback misses `lab.local` and the blocking. If the NAS is down for long, point the router's DHCP back at the router itself until it returns.
 - Allow TCP and UDP 53 from VLANs 10, 20, 30 and 40 to the Pi-hole only, and from the Pi-hole to its upstream resolvers (`PIHOLE_UPSTREAMS` in the `.env`, Quad9 by default). Block other DNS. Lab guests ask `labgw`, which asks from its VLAN 30 address.
 

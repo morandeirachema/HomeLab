@@ -2,7 +2,7 @@
 
 Where the lab stands and what comes next, in order. Each item names its number in [Gaps and open items](Gaps-and-open-items.md#open), which keeps the details; [Setup](Setup.md) is the step-by-step path for the build. Update this page in the same pull request as any change that adds, closes or moves an item.
 
-> **Status (20 December 2026):** designed, and validated only in CI and by reading. Nothing has run on the hardware yet. Eight audit passes found and fixed every gap that could be fixed without hardware: 34 open items were closed in the eighth pass and the work that followed (pull requests #20 to #26). **Goal: the cluster built on the hardware (Proxmox nodes, k3s, Flux) before 31 December 2026.**
+> **Status (20 December 2026):** designed, and validated only in CI and by reading. Nothing has run on the hardware yet. Eight audit passes found and fixed every gap that could be fixed without hardware: 34 open items were closed in the eighth pass and the work that followed (pull requests #20 to #26), and four more from the phase 1 answers that followed. **Goal: the cluster built on the hardware (Proxmox nodes, k3s, Flux) before 31 December 2026.**
 
 ```mermaid
 flowchart LR
@@ -27,12 +27,12 @@ Decisions and accounts that no code can make. Setup [part 1](Setup.md#1-before-y
 | Hardware facts: the NIC name on each node | 1 | `ansible/host_vars/<node>.yml`; pve03 is a different model. `proxmox_base` refuses a name the node doesn't have |
 | Age key, and its public key in `.sops.yaml` | 2 | Keep a copy of the private key outside the lab |
 | The secrets files, encrypted | 3 | Five files; the Keycloak client secrets go in two places each ([Secrets](Secrets.md)) |
-| Pi-hole address and the NAS `.env` | 4 | Then `dns_servers`, `pve_dns_servers` and `uplink.dns: [<PIHOLE_IP>]` |
+| Pi-hole address and the NAS `.env` | 4 | **Address chosen: `192.168.1.211`**, already in `pve_dns_servers`, `uplink.dns` and the tfvars example. Still to do: check it is outside the DHCP range, the NAS `.env`, the router's DHCP DNS |
 | UPS | 5 | Losing two nodes loses quorum |
 | Telegram bot: token and chat ID | 6 | [Applications: Alerts](Applications.md#alerts) |
-| GitHub settings: private vulnerability reporting, secret scanning with push protection, branch protection requiring `validate` | 9 | |
-| Dependabot security updates on; check whether it reads OpenTofu lock files | 58 | |
-| PAMv2 v0.1.1 or v0.4.0 | 59 | v0.4.0 came out on 17 December; [Versions](Versions.md) |
+| GitHub settings: private vulnerability reporting, secret scanning with push protection, branch protection requiring `validate` | 9 | **Done.** Administrators can bypass it, for `flux bootstrap` |
+| Dependabot: check whether it reads OpenTofu lock files | 58 | Security updates are on. No provider PR yet for bpg/proxmox 0.126.0: read Dependabot's log |
+| PAMv2 version | 59 | **Done: v0.4.0**, pinned by digest. v0.4.2 is out; [Versions](Versions.md) |
 | `.lab.local` | 67 | **Decided: kept.** [DNS (Pi-hole)](DNS-Pi-hole.md#limits) has the macOS and Linux client settings |
 
 ## 2. Build (Setup parts 1 to 11)
@@ -60,7 +60,6 @@ What CI can't see. Check each one on the first run; the item says what to look f
 | Alertmanager accepts `chat_id_file` and a test alert reaches Telegram | 63 |
 | The Pi-hole's admin UI before its certificate exists | 64 |
 | `keepalived -t` and the `script_security` warning; `imjournal` loaded twice; trixie's `vlan` package | 65 |
-| The PAMv2 chart's NetworkPolicy lets Prometheus and the CloudNativePG operator in | 68 |
 | Chart values keys nobody has run; `amtool` in the Alertmanager image | 69 |
 | Changes marked *likely* in the gaps page: the keepalived `/readyz` check, `--auth-key=file:` for Tailscale, cert-manager's `honorLabels`, the labgw forwarding drop-in | see [Gaps](Gaps-and-open-items.md) |
 

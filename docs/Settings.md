@@ -20,7 +20,7 @@ Every configuration value the repo sets, in one place. Values come from the file
 | Mac mini | 10.10.30.50 (DHCP reservation, not set in code) | Second brain host, lab control node. Ollama binds `127.0.0.1`, not this address | `dns/docker-compose.yml` (`macmini` record) |
 | Lab gateway | 10.10.30.10 | `labgw`, uplink on VLAN 30 | `ansible/inventory.yml`, `config/labs.yml` |
 | Log collector | 10.10.20.31 | Alloy syslog (MetalLB pool `collector`) | `gitops/infrastructure/configs/metallb-pool.yaml`, `config/labs.yml` |
-| Pi-hole | `PIHOLE_IP` (not set; its own LAN address via macvlan) | DNS server | NAS project `.env`, `dns/docker-compose.yml` |
+| Pi-hole | `PIHOLE_IP` = `192.168.1.211` (its own LAN address via macvlan) | DNS server | NAS project `.env`, `dns/docker-compose.yml` |
 | Pi-hole upstreams | `PIHOLE_UPSTREAMS`, default Quad9 (`9.9.9.9;149.112.112.112`) | resolvers the Pi-hole forwards to | NAS project `.env`, `dns/docker-compose.yml` |
 | Gateway, VLAN 10 | 10.10.10.1 | Management gateway | `ansible/group_vars/proxmox/main.yml` |
 | Gateway, VLAN 20 | 10.10.20.1 | Kubernetes gateway | `tofu/main.tf` |
@@ -95,7 +95,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Alloy | chart `1.16.1` from `grafana` (Alloy v1.22.1), 1 replica | `gitops/monitoring/alloy.yaml` |
 | PVE exporter | image `ghcr.io/prometheus-pve/prometheus-pve-exporter:3.12.0`, Deployment | `gitops/monitoring/pve-exporter.yaml` |
 | Uptime Kuma | `louislam/uptime-kuma:2.5.13` | `gitops/monitoring/uptime-kuma.yaml` |
-| PAMv2 | Git tag `v0.1.1`, image digest `sha256:dbed3b77…fd3d2f` | `gitops/apps/pam-v2/source.yaml`, `release.yaml` |
+| PAMv2 | Git tag `v0.4.0`, image digest `sha256:224911e6…6589c3` | `gitops/apps/pam-v2/source.yaml`, `release.yaml` |
 | Keycloak | `k8s.keycloak.org/v2alpha1`, 2 instances | `gitops/apps/keycloak/keycloak.yaml` |
 | Postgres (Keycloak) | CNPG `keycloak-db`, 2 instances, 10 GB | `gitops/apps/keycloak/postgres.yaml` |
 | Postgres (PAMv2) | CNPG `pamv2-pg`, 2 instances, 10 GB | `gitops/apps/pam-v2/postgres.yaml` |
@@ -193,7 +193,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | SDN zone | `labs`, type `vlan` on `vmbr0` | `config/labs.yml` |
 | Vnet `devops` | VLAN 120, `10.20.20.0/24`, DHCP .100–.199, internet allowed, gateway `10.20.20.1` | `config/labs.yml` |
 | Vnet `cyber` | VLAN 130, `10.20.30.0/24`, DHCP .100–.199, isolated (DHCP only) | `config/labs.yml` |
-| Lab gateway | LXC `labgw`, VMID 110 on pve01, 1 core, 256 MB, 2 GB; uplink `10.10.30.10/24` on VLAN 30; upstream DNS `10.10.30.1` (`uplink.dns`: set it to `PIHOLE_IP`); domain `labs.home.arpa`; management from `10.10.0.0/16` | `config/labs.yml`, `ansible/inventory.yml` |
+| Lab gateway | LXC `labgw`, VMID 110 on pve01, 1 core, 256 MB, 2 GB; uplink `10.10.30.10/24` on VLAN 30; upstream DNS `192.168.1.211`, the Pi-hole (`uplink.dns`); domain `labs.home.arpa`; management from `10.10.0.0/16` | `config/labs.yml`, `ansible/inventory.yml` |
 | Pools | `infra`, `devops`, `cyber`, `cissp` | `config/labs.yml` |
 | DevOps VMs | `devk3s1` 2001 (pve02, .11), `devk3s2` 2002 (pve03, .12), `forge` 2003 (pve03, .20); 2 cores, 2 GB; 20/20/40 GB | `config/labs.yml`, `ansible/inventory.yml` |
 | DevOps lab versions | practice k3s `v1.36.7+k3s1`; Forgejo `15.0.10`, runner `13.2.0`; stack: Prometheus 3.13.6, Grafana 13.3.2 (by digest), kubectl `v1.36.5` in its workflow | `ansible/roles/devops_k3s/defaults/main.yml`, `ansible/roles/forgejo/defaults/main.yml`, `labs/devops/monitoring-stack/` |

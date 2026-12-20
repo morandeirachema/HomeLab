@@ -111,7 +111,7 @@ Namespace `pamv2`. [PAMv2](https://github.com/morandeirachema/PAMv2) is your pub
 
 | File | Purpose |
 |---|---|
-| `source.yaml` | Flux `GitRepository` for `morandeirachema/PAMv2` at tag `v0.1.1` |
+| `source.yaml` | Flux `GitRepository` for `morandeirachema/PAMv2` at tag `v0.4.0` |
 | `postgres.yaml` | CloudNativePG cluster `pamv2-pg`. The name matters: the chart's NetworkPolicy selects it |
 | `release.yaml` | HelmRelease from `deploy/helm/pamv2`: image pinned by digest, 5 GB persistence, ServiceMonitor, NetworkPolicy on (egress to the lab subnets), recording required |
 | `namespace.yaml` | The namespace |

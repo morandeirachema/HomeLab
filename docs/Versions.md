@@ -27,7 +27,7 @@ Research done in December 2026. Sources conflicted in places, so confirm each pi
 | kustomize | `v5.8.3` (CI) | v5.8.3 | Current (December 2026) |
 | yq | `v4.55.1` (CI) | v4.55.1 | Current (December 2026) |
 | helm | `v3.22.2` (CI) | v3.22.2 (v4.3.3 is the next major) | Current in the v3 line |
-| PAMv2 | `v0.1.1` and its digest | latest release v0.1.1 | Pinned by digest |
+| PAMv2 | `v0.4.0` and its digest (checked against ghcr.io) | v0.4.2 (18 December 2026) | Pinned by digest. The chart is the same as v0.1.1 apart from its version; v0.4.1 and v0.4.2 add features and dependency updates, not yet taken |
 | Practice k3s (DevOps lab) | `v1.36.7+k3s1`, same SHA-256 as the platform | — | Moves with the platform's pin |
 | Forgejo and its runner | `15.0.10` and `13.2.0`, SHA-256 checked (`ansible/roles/forgejo/defaults/main.yml`) | pinned in October 2026, not re-checked since | Check the release page before `make devops` |
 | DevOps lab stack | Prometheus `3.13.6` (distroless) and Grafana `13.3.2`, both by digest (`labs/devops/monitoring-stack/kustomization.yaml`); kubectl `v1.36.5`, SHA-256 checked, in its workflow | pinned in October 2026, not re-checked since | Dependabot doesn't watch them; kubectl is within one minor of k3s |

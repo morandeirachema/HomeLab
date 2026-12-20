@@ -1,6 +1,6 @@
 # PAM v2 (lab deployment)
 
-Deploys [PAMv2](https://github.com/morandeirachema/PAMv2) with Flux, using the chart in its repo at tag `v0.1.1`.
+Deploys [PAMv2](https://github.com/morandeirachema/PAMv2) with Flux, using the chart in its repo at tag `v0.4.0`.
 
 > PAMv2 is an alpha, educational project. It has not been audited and is not production-ready. Use it in the lab only, and not with real privileged credentials.
 
@@ -22,7 +22,7 @@ The password in `PAM_DATABASE_URL` is the one CloudNativePG generates in the `pa
 | File | Purpose |
 |---|---|
 | `namespace.yaml` | Namespace `pamv2` |
-| `source.yaml` | Flux GitRepository, pinned to tag `v0.1.1` |
+| `source.yaml` | Flux GitRepository, pinned to tag `v0.4.0` |
 | `postgres.yaml` | CloudNativePG cluster `pamv2-pg` (2 instances, 10 GB). The name matters: the chart's NetworkPolicy selects it |
 | `release.yaml` | HelmRelease: image digest, 5 GB persistence, ServiceMonitor, NetworkPolicy |
 | `secrets.example.yaml` | Template for `secrets.sops.yaml`; never applied |

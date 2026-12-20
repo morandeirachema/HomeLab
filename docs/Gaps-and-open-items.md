@@ -277,6 +277,17 @@ Open items 20, 33, 44, 51, 52, 53, 54 and 66.
 | Pi-hole advice both said "only DNS server" and "keep a fallback"; upstreams were the image's defaults (54) | No fallback, and what to do when the NAS is down; `FTLCONF_dns_upstreams` from `PIHOLE_UPSTREAMS` (Quad9 by default) |
 | A stopped Tailscale node asked for a new auth key (66) | `tailscale up` with no key brings it back |
 
+### Phase 1 answers (December 2026, after the eighth pass)
+
+Open items 4 (in part), 9, 58 (in part), 59 and 68.
+
+| Item | What changed |
+|---|---|
+| The Pi-hole's address (4) | `PIHOLE_IP` is `192.168.1.211`: in `pve_dns_servers`, `uplink.dns` in `config/labs.yml`, and `dns_servers` in `terraform.tfvars.example`. The NAS `.env` and the router's DHCP DNS are still to do |
+| GitHub settings (9, 58) | Private vulnerability reporting, secret scanning with push protection and Dependabot security updates were already on; branch protection on `main` now requires `tofu`, `ansible`, `manifests`, `helm`, `checks` and `tui`, with administrators allowed to bypass it for `flux bootstrap` |
+| PAMv2 four releases behind (59) | Moved to v0.4.0: the Git tag and the image digest `sha256:224911e6…6589c3`, from the release notes and checked against ghcr.io. The chart differs from v0.1.1 only in its version. v0.4.1 and v0.4.2 are out and not taken |
+| The PAMv2 chart's NetworkPolicy (68) | Read at v0.4.0, no change needed: it selects only the PAMv2 pod and admits any source on port 8080, where the ServiceMonitor scrapes `/metrics`; it doesn't select the CloudNativePG pods, so the operator reaches them |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -290,12 +301,12 @@ Needs you:
 1. **Hardware facts:** the NIC name on each node (`host_vars/<node>.yml`).
 2. **Age key:** generate it, put the public key in `.sops.yaml`, create the `sops-age` secret in `flux-system`. Keep a copy of the private key outside the lab: without it no encrypted file can be read again.
 3. **Secrets:** create and encrypt `ansible/group_vars/k3s_servers/secrets.sops.yaml`, `ansible/group_vars/proxmox/secrets.sops.yaml`, `monitoring/secrets.sops.yaml`, `apps/pam-v2/secrets.sops.yaml` and `apps/keycloak/secrets.sops.yaml`, then list the gitops ones in their kustomizations. The Keycloak client secrets go in the Keycloak file and again in `grafana-oauth` and the Proxmox file.
-4. **Pi-hole:** choose `PIHOLE_IP`, fill in the NAS `.env`, then set `dns_servers` in `tofu/terraform.tfvars` and `uplink.dns` in `config/labs.yml` (until then the lab gateway forwards to the router, and lab guests can't resolve `lab.local`).
+4. **Pi-hole:** `PIHOLE_IP` is `192.168.1.211` and is set in the repo. Check it is outside the router's DHCP range, fill in the NAS `.env`, start the Pi-hole before the Proxmox play (the nodes use it for DNS), and give it out as the router's DHCP DNS server.
 5. **UPS:** losing two Proxmox nodes loses quorum.
 6. **Telegram bot:** create the bot and put its token and chat ID in the monitoring secrets. See [Applications: Alerts](Applications.md#alerts).
 7. **Second brain backup:** the NAS share isn't set up (`backup.destination` is empty), and the notes are in no git remote, so they exist only on the Mac mini's disk. Follow the brain's [backup guide](../brain/_brain/docs/backup.md), steps 0 to 4, then an offsite copy (step 6).
 8. **Second brain service and Obsidian:** `./brain service install` in `~/Notes` (nothing sorts the inbox or makes backups until then), install Obsidian, and write the Claude Code deny rules for `99-Private/` ([setup checklist](../brain/_brain/docs/setup.md#checklist)).
-9. **GitHub settings for a public repository:** enable private vulnerability reporting (the route `SECURITY.md` names), secret scanning with push protection, and branch protection on `main` that requires the `validate` checks.
+9. **GitHub settings for a public repository.** Done after the eighth pass (above).
 
 Needs a live cluster:
 10. **Flux not bootstrapped.** Nothing has reconciled yet; the order is now designed to work, but it's untested.
@@ -377,8 +388,8 @@ CI, GitHub and versions:
 55. **gitleaks scans only the final files.** Fixed after the eighth pass (above).
 56. **Nothing checks that `*.sops.yaml` files are encrypted.** Fixed in the eighth pass (above).
 57. **Unpinned and missing checks** (CI). shellcheck and the Compose plugin still come from the runner image (kustomize and yq are pinned since the seventh pass), and a newer shellcheck may flag code the runner's doesn't (0.12's SC2337 in `bootstrap.sh` is fixed); shellcheck publishes no checksums, so pinning it means hashing a release yourself. Nothing checks the links in `docs/`; they all pass today.
-58. **Dependabot** (needs you). Security updates are off; alerts are on. The OpenTofu provider has had no update PR, although 0.126.0 came out on 13 December. Check Dependabot's log on GitHub: it may not read OpenTofu lock files.
-59. **PAMv2 is four releases behind** (versions). [Versions](Versions.md) says v0.1.1 is the latest; v0.4.0 came out on 17 December.
+58. **Dependabot** (needs you). Security updates are on. The OpenTofu provider has had no update PR, although 0.126.0 came out on 13 December. Check Dependabot's log on GitHub (Insights, Dependency graph, Dependabot): it may not read OpenTofu lock files.
+59. **PAMv2 is four releases behind.** Fixed after the eighth pass (above): v0.4.0.
 
 Capacity (found by the capacity check):
 
@@ -396,5 +407,5 @@ First deploy checks (found by the seventh pass, not verifiable offline):
 Found in the eighth pass (not verifiable offline, or a design choice):
 
 67. **`.lab.local` is inside `.local`, which multicast DNS reserves** (decided: kept, December 2026). Renaming would mean reissuing every certificate and changing the Keycloak redirects. [DNS (Pi-hole)](DNS-Pi-hole.md#limits) says how to make macOS and Linux clients ask the Pi-hole. Check sign-in from a phone and the Mac mini on the first deploy.
-68. **The PAMv2 chart's NetworkPolicy** (check). If its default-deny policy doesn't admit Prometheus from `monitoring` and the CloudNativePG operator from `cnpg-system`, the ServiceMonitor scrape and the `pamv2-pg` status checks fail. Read it with `helm template` on `deploy/helm/pamv2` at v0.1.1, or check the targets on the first reconcile.
+68. **The PAMv2 chart's NetworkPolicy.** Checked after the eighth pass (above): no change needed.
 69. **Values keys and tools nobody has run** (check). Whether kube-prometheus-stack 96.2.1 accepts `kubeEtcd.serviceMonitor.authorization: null`, and Loki 22.0.1 `deploymentMode: Monolithic` (CI's Helm render will say); and whether the distroless Alertmanager image ships `amtool`, which `make pam` runs inside it (if not, the script warns and silences nothing).
