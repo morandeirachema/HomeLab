@@ -1,6 +1,6 @@
 # Gaps and open items
 
-Status after the December 2026 audits. **Fixed** means the repo now handles it. **Open** means it needs your input, a live cluster, or work that isn't built yet. The open items keep their numbers, because other pages refer to them. The second brain has its own list: [brain gaps](../brain/_brain/docs/gaps.md).
+Status after the December 2026 audits. **Fixed** means the repo now handles it. **Open** means it needs your input, a live cluster, or work that isn't built yet. The open items keep their numbers, because other pages refer to them. The second brain has its own list: [brain gaps](../brain/_brain/docs/gaps.md). What to do next, in order, is in the [Roadmap](Roadmap.md).
 
 ## Fixed in the repo
 

@@ -98,7 +98,7 @@ Start with [`docs/Home.md`](docs/Home.md). Every configured value is in [`docs/S
 | Secrets | [Secrets](docs/Secrets.md) |
 | CI | [CI pipeline](docs/CI-pipeline.md) |
 | Versions | [Versions](docs/Versions.md) |
-| Open items | [Gaps and open items](docs/Gaps-and-open-items.md) |
+| Open items | [Roadmap](docs/Roadmap.md) · [Gaps and open items](docs/Gaps-and-open-items.md) |
 | PAM lab | [PAM lab](docs/PAM-lab.md) |
 | Subscriptions and TV | [Not managed as code](docs/Not-managed-as-code.md) |
 | Other folders | [`ansible/`](ansible) · [`tofu/`](tofu) · [`gitops/`](gitops) · [`mac-mini/`](mac-mini/README.md) · [`brain/`](brain/README.md) · [`dns/`](dns/README.md) · [`gitops/apps/pam-v2/`](gitops/apps/pam-v2/README.md) |
@@ -169,27 +169,7 @@ Subscriptions (Claude, Antigravity, Obsidian Sync), the Wallix appliances' own c
 
 ## Open items
 
-Hardware and accounts (only you can do these):
-- The Mac mini's address `10.10.30.50` needs a DHCP reservation on VLAN 30.
-- Pi-hole's own address (`PIHOLE_IP`) and the rest of the NAS `.env` (see `dns/README.md`); then `dns_servers` in `tofu/terraform.tfvars` and `uplink.dns` in `config/labs.yml`.
-- The Proxmox exporter's user and token (`monitoring@pve!exporter`): no role creates them yet ([Bootstrap and deploy](docs/Bootstrap-and-deploy.md), step 1).
-- UPS: losing two Proxmox nodes loses quorum.
-- Second brain: the NAS backup isn't set up, so the notes exist only on the Mac mini's disk; the background service isn't installed; Obsidian isn't installed ([setup checklist](brain/_brain/docs/setup.md#checklist)).
-- GitHub: private vulnerability reporting (the route [SECURITY.md](SECURITY.md) names), secret scanning and branch protection for `main` are off.
-- Labs: a static route for `10.20.20.0/24` via `10.10.30.10` on the router, and VLANs 120 and 130 trunked to the nodes ([Labs](docs/Labs.md)).
-
-Secrets to create before the first reconcile (none are in Git):
-- `k3s_server_token` and `keepalived_auth_pass` in `ansible/group_vars/k3s_servers/secrets.sops.yaml` (from the `.example`), and `lan_nic` per Proxmox host (`ansible/host_vars`).
-- Encrypted app secrets (`monitoring/`, `apps/pam-v2/`, `apps/keycloak/` `secrets.sops.yaml`), from the `secrets.example.yaml` templates, including the Telegram bot token and chat ID for alerts. Flux decrypts them with the `sops-age` secret.
-- The age key for SOPS, and its public key in `.sops.yaml`.
-
-Not built yet:
-- Backups: Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole config.
-- OpenTofu state is local and git-ignored (it holds secrets, and this repository is public). A remote backend is needed before a second person or machine applies.
-- In-cluster testing: Flux isn't bootstrapped, and CI only validates manifests statically.
-- A heartbeat from outside the cluster: if k3s or Alertmanager is down, nothing tells you.
-
-The full list, numbered and ordered: [Gaps and open items](docs/Gaps-and-open-items.md#open).
+Designed and validated in CI, not yet applied to the hardware; the goal is the cluster built before 31 December 2026. [Roadmap](docs/Roadmap.md) has what comes next, in order: the decisions and secrets only you can provide, the build ([Setup](docs/Setup.md)), the checks for the first deploy, and what isn't built yet (backups, an outside heartbeat, remote OpenTofu state). The details of every item, numbered: [Gaps and open items](docs/Gaps-and-open-items.md#open).
 
 Decided: no Proxmox HA. VMs are on node-local storage and k3s already spreads its servers one per node (see [Architecture](docs/Architecture.md)). Alerts go to Telegram once the bot secret exists (see [Applications](docs/Applications.md#alerts)).
 

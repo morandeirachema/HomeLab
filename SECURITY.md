@@ -14,7 +14,7 @@ Open a private security advisory on GitHub (Security tab > Report a vulnerabilit
 - Container images are pinned by digest where the upstream provides one (PAMv2), and by full version tag otherwise. Helm charts are pinned to exact versions.
 - GitHub Actions are pinned to commit SHAs, and Dependabot proposes updates.
 - Prometheus, Alertmanager and Loki have no login, so they are not published on the LAN (no Ingress, no DNS name).
-- The Proxmox API is verified by default (`pve_insecure = false`). This needs the lab CA on each Proxmox node first, see docs/Bootstrap-and-deploy.md.
+- The Proxmox API is verified by default (`pve_insecure = false` in `tofu/variables.tf`). The templates ship `pve_insecure = true` and the exporter's `verify_ssl: false` only until the nodes serve lab-CA certificates (docs/Setup.md, part 8), then both are switched on.
 - The k3s binary is downloaded from its release and checked against the pinned SHA-256. No install script is run.
 - Ansible secrets are SOPS-encrypted and decrypted only at run time (`community.sops` vars plugin). `keepalived.conf`, which holds the VRRP password, is mode 0600.
 - CI scans the repo for committed secrets (gitleaks). The full history was scanned before the repository became public (December 2026).

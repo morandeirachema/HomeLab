@@ -49,7 +49,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | k3s VM DNS | `dns_servers` (set it to the Pi-hole); empty uses the Proxmox host's DNS | `tofu/terraform.tfvars` |
 | k3s VM login | user `debian`, SSH key from `ssh_public_key` | `tofu/main.tf` |
 | PAM lab VMs | VMIDs 300–304, 10.10.40.41–45, VLAN 40 (off until `pam_lab_enabled`) | `tofu/variables.tf` |
-| Proxmox API | `pve_endpoint` `https://10.10.10.11:8006/`, `pve_insecure = false` (needs the lab CA on the nodes) | `tofu/terraform.tfvars` (git-ignored), `tofu/variables.tf` |
+| Proxmox API | `pve_endpoint` `https://10.10.10.11:8006/`, `pve_insecure`: default `false`; the template sets `true` until the nodes serve lab-CA certificates (Setup part 8) | `tofu/terraform.tfvars` (git-ignored), `tofu/variables.tf` |
 | Proxmox token | `tofu@pve!tofu` (`--privsep 1`; role `TofuProvisioner` on `/` for the user and the token), created by Ansible | `ansible/roles/proxmox_access/defaults/main.yml`, `tofu/terraform.tfvars` |
 
 ## Hosts configuration (Ansible)
@@ -65,7 +65,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | keepalived password | `CHANGE_ME` (exactly 8 chars) | default in `ansible/roles/keepalived/defaults/main.yml`; real value in the same SOPS file |
 | SOPS for Ansible | `community.sops` vars plugin, collection `2.5.2` | `ansible/ansible.cfg`, `ansible/requirements.yml` |
 | VRRP firewall | VRRP (protocol 112) only from the other k3s servers; `vrrp-firewall.service` reapplies it at boot | `ansible/roles/keepalived/` |
-| k3s unit (servers) | systemd unit from `ansible/roles/k3s_server/templates/k3s.service.j2`: `--cluster-init` (first), `--token-file`, `--tls-san 10.10.20.20` and `--tls-san k3s.lab.local`, `--disable servicelb`, `--flannel-iface {{ k3s_nic }}`, `--secrets-encryption`, `--etcd-expose-metrics` (etcd metrics on `<node IP>:2381`, scraped by Prometheus), `--write-kubeconfig-mode 0600` | `ansible/roles/k3s_server/tasks/main.yml` |
+| k3s unit (servers) | systemd unit from `ansible/roles/k3s_server/templates/k3s.service.j2`: `--cluster-init` (on `k3s_server_init_host`, the first server), `--token-file`, `--tls-san 10.10.20.20` and `--tls-san k3s.lab.local`, `--disable servicelb`, `--flannel-iface {{ k3s_nic }}`, `--secrets-encryption`, `--etcd-expose-metrics` (etcd metrics on `<node IP>:2381`, scraped by Prometheus), `--write-kubeconfig-mode 0600` | `ansible/roles/k3s_server/tasks/main.yml` |
 | Packages on Proxmox | `vlan`, `ifupdown2`, `chrony`, `prometheus-node-exporter` | `ansible/roles/proxmox_base/tasks/main.yml` |
 | Proxmox repo | no-subscription; PVE and Ceph enterprise repos removed | `ansible/roles/proxmox_base/tasks/main.yml` |
 

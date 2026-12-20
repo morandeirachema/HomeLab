@@ -1,8 +1,8 @@
 # Proxmox VE exporter, run as a plain Deployment (no official Helm chart was found).
 # Image tag from the upstream exporter release (3.12.0). The config path, port 9221 and the
 # ServiceMonitor params follow the exporter's defaults; the scrape itself is unconfirmed until
-# the first deploy. Its user and token (monitoring@pve!exporter, PVEAuditor) are created by
-# hand: docs/Bootstrap-and-deploy.md, step 1.
+# the first deploy. Its user and token (monitoring@pve!exporter, PVEAuditor) come from
+# Ansible proxmox_access (make access): docs/Bootstrap-and-deploy.md, step 1.8.
 # Config comes from the encrypted secret pve-exporter-credentials (key pve.yml, in monitoring/secrets.sops.yaml).
 # TLS: with verify_ssl: true the exporter (proxmoxer, through requests) checks the Proxmox certificate
 # against REQUESTS_CA_BUNDLE, which points at the lab CA. With verify_ssl: false requests ignores it.

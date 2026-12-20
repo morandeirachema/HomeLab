@@ -358,7 +358,7 @@ sequenceDiagram
 - **Local-path storage, no Ceph.** Ceph needs faster networking and more RAM than these nodes have. The trade-off is that PVCs stay on one node, so a node loss loses its local data unless the app replicates it (Postgres does, through CloudNativePG).
 - **Lab CA for TLS.** The `*.lab.local` names aren't public, so cert-manager issues certificates from a lab CA. Clients must trust that CA.
 - **No Proxmox HA.** The cluster gives one management plane and quorum, not failover: k3s is already redundant across the three nodes, and this hardware can't give HA what it needs. The reasoning, what a node failure does, and what would change the decision: [below](#proxmox-ha-why-it-is-off).
-- **Pi-hole on the NAS.** It's the lab DNS and ad blocker. It's a single point of failure for DNS, so keep a fallback DNS server in DHCP.
+- **Pi-hole on the NAS.** It's the lab DNS and ad blocker. It's a single point of failure for DNS, and DHCP gives out no fallback (a fallback would miss `lab.local`): if the NAS is down for long, point DHCP back at the router ([DNS (Pi-hole)](DNS-Pi-hole.md)).
 - **Labs behind their own gateway.** The practice labs sit on SDN vnets (VLANs 120 and 130) behind `labgw`, off the platform's VLANs, so a lab guest can't reach the platform and the cyber range reaches nothing ([Labs](Labs.md)).
 - **The second brain's notes stay off GitHub.** This repository is public and holds only the engine (`brain/`). The notes are a separate git repository on the Mac mini with no remote; the NAS backup is their only copy off that Mac.
 

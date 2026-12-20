@@ -10,7 +10,7 @@ Secrets are encrypted with SOPS and age, and committed as encrypted files. Flux 
 | `lan_nic` per Proxmox host | you | `ansible/host_vars/<node>.yml` (plain; not secret) | `proxmox_base` |
 | age private key | `age-keygen` | `~/.config/sops/age/keys.txt` on the laptop; copied to the cluster as `sops-age` | SOPS, Flux |
 | `grafana-admin`, `grafana-oauth`, `pve-exporter-credentials`, `alertmanager-telegram` (bot token, chat ID) | you (the bot token from @BotFather) | `gitops/monitoring/secrets.sops.yaml` (encrypted) | Grafana, PVE exporter, Alertmanager |
-| Proxmox exporter token `monitoring@pve!exporter` (PVEAuditor) | you, with `pveum` on a node ([Bootstrap and deploy](Bootstrap-and-deploy.md), step 1.8); Proxmox shows it once | inside `pve-exporter-credentials` (`token_value`) in `gitops/monitoring/secrets.sops.yaml` | PVE exporter |
+| Proxmox exporter token `monitoring@pve!exporter` (PVEAuditor) | Ansible `proxmox_access` (`make access`), which writes the secret once to `~/.config/proxmox-cluster/pve-exporter-token`; Proxmox shows it only then | inside `pve-exporter-credentials` (`token_value`) in `gitops/monitoring/secrets.sops.yaml` | PVE exporter |
 | `pam-secrets` (PAMv2 keys and DB URL) | you; the database password is the one CloudNativePG generates (`pamv2-pg-app`) | `gitops/apps/pam-v2/secrets.sops.yaml` (encrypted) | PAMv2 chart |
 | `keycloak-bootstrap-admin` (first Keycloak admin) | you | `gitops/apps/keycloak/secrets.sops.yaml` (encrypted) | Keycloak operator |
 | `keycloak-db-app`, `pamv2-pg-app` | CloudNativePG | cluster only (generated) | Keycloak, PAMv2 |
