@@ -1,32 +1,70 @@
-# k3s server VMs: one per node, cloned from a cloud-init template.
+# k3s server VMs: one per node, each built from the Debian 13 cloud image downloaded to its
+# own node (a file on local storage is seen by that node only). No hand-made template: the
+# image is pinned by checksum in var.k3s_image, and cloud-init's vendor data installs the
+# guest agent OpenTofu waits for. The labs stack (tofu/labs) builds its cloud VMs the same way.
+locals {
+  k3s_image_nodes = toset([for vm in values(var.k3s_nodes) : vm.pve_node])
+}
+
+resource "proxmox_download_file" "k3s_image" {
+  for_each = local.k3s_image_nodes
+
+  node_name    = each.key
+  datastore_id = var.image_datastore
+  content_type = "import"
+  # Its own name, so this stack and tofu/labs never manage (or delete) the same file.
+  file_name          = "k3s-${basename(var.k3s_image.url)}"
+  url                = var.k3s_image.url
+  checksum           = var.k3s_image.sha512
+  checksum_algorithm = "sha512"
+}
+
+# The cloud image has no qemu-guest-agent; OpenTofu reads the VMs' addresses through it
+# (outputs.tf) and waits for it after creating each VM.
+resource "proxmox_virtual_environment_file" "k3s_vendor_data" {
+  for_each = local.k3s_image_nodes
+
+  node_name    = each.key
+  datastore_id = var.image_datastore
+  content_type = "snippets"
+
+  source_raw {
+    file_name = "k3s-vendor-data.yaml"
+    data      = <<-EOT
+      #cloud-config
+      package_update: true
+      packages:
+        - qemu-guest-agent
+      runcmd:
+        - [systemctl, start, qemu-guest-agent]
+    EOT
+  }
+}
+
 resource "proxmox_virtual_environment_vm" "k3s" {
   for_each = var.k3s_nodes
 
-  name      = each.key
-  node_name = each.value.pve_node
-  vm_id     = each.value.vmid
-  tags      = ["k3s", each.key, "terraform"] # each.key lets scripts/lab-ctl.sh stop k3s-3 alone
-  on_boot   = true
+  name        = each.key
+  node_name   = each.value.pve_node
+  vm_id       = each.value.vmid
+  description = "k3s server, ${each.value.ip} on VLAN 20. Debian 13 cloud image with cloud-init. Managed by tofu/main.tf."
+  tags        = ["k3s", each.key, "terraform"] # each.key lets scripts/lab-ctl.sh stop k3s-3 alone
+  on_boot     = true
   # A changed setting that needs a reboot (cloud-init DNS, for one) would otherwise reboot all
   # three servers in the same apply and lose etcd quorum. Reboot them one at a time yourself
   # (lab-ctl or the Proxmox UI, waiting for each node to be Ready).
   reboot_after_update = false
 
-  clone {
-    vm_id     = var.template_vmids[each.value.pve_node]
-    node_name = each.value.pve_node
-    full      = true
-  }
-
   lifecycle {
     # Power is not OpenTofu's after creation: make pam stops k3s-3 for the PAM lab, and an
     # apply meanwhile must not start it next to the lab (on_boot still starts it at boot).
-    ignore_changes = [started]
+    # The image only seeds the disk at creation: a newer k3s_image must not replace a running
+    # server (and all three at once would lose etcd). It applies to VMs created afterwards.
+    ignore_changes = [started, disk[0].import_from]
+  }
 
-    precondition {
-      condition     = contains(keys(var.template_vmids), each.value.pve_node)
-      error_message = "No template VMID for ${each.value.pve_node}: add it to template_vmids (one template per node)."
-    }
+  operating_system {
+    type = "l26"
   }
 
   cpu {
@@ -41,6 +79,7 @@ resource "proxmox_virtual_environment_vm" "k3s" {
   disk {
     datastore_id = var.datastore
     interface    = "scsi0"
+    import_from  = proxmox_download_file.k3s_image[each.value.pve_node].id
     size         = each.value.disk_gb
     discard      = "on"
     ssd          = true
@@ -56,7 +95,8 @@ resource "proxmox_virtual_environment_vm" "k3s" {
   }
 
   initialization {
-    datastore_id = var.datastore
+    datastore_id        = var.datastore
+    vendor_data_file_id = proxmox_virtual_environment_file.k3s_vendor_data[each.value.pve_node].id
     dynamic "dns" {
       for_each = length(var.dns_servers) > 0 ? [1] : []
       content {

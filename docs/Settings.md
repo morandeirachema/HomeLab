@@ -43,9 +43,9 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Setting | Value | Set in |
 |---|---|---|
 | Provider | `bpg/proxmox` `~> 0.110` (platform) and `~> 0.124` (labs), both locked to `0.125.2` | `tofu/versions.tf`, `tofu/labs/versions.tf`, the two `.terraform.lock.hcl` |
-| Template VMIDs | 9001 (pve01), 9002 (pve02), 9003 (pve03): one Debian 12 cloud-init template per node, created after the cluster forms | `tofu/variables.tf` (`template_vmids`) |
+| k3s VM image | Debian 13 genericcloud, build `20261017-2634`, sha512 checked, downloaded to `local` on each node as `k3s-debian-13-genericcloud-…qcow2`; cloud-init vendor data (`local:snippets/k3s-vendor-data.yaml`) installs the guest agent | `tofu/variables.tf` (`k3s_image`, `image_datastore`), `tofu/main.tf` |
 | Datastore | `local-lvm` (or `local-zfs`) | `tofu/variables.tf` |
-| k3s VMs | VMIDs 201–203, 2 vCPU, 6144 MB RAM, 150 GB disk, full clone of the template on the same node | `tofu/variables.tf`, `tofu/main.tf` |
+| k3s VMs | VMIDs 201–203, 2 vCPU, 6144 MB RAM, 150 GB disk, imported from the image on the same node | `tofu/variables.tf`, `tofu/main.tf` |
 | k3s VM DNS | `dns_servers` (set it to the Pi-hole); empty uses the Proxmox host's DNS | `tofu/terraform.tfvars` |
 | k3s VM login | user `debian`, SSH key from `ssh_public_key` | `tofu/main.tf` |
 | PAM lab VMs | VMIDs 300–304, 10.10.40.41–45, VLAN 40 (off until `pam_lab_enabled`) | `tofu/variables.tf` |

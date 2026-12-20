@@ -7,13 +7,14 @@ How to read it:
 - **You:** only you can do it: hardware, an account, a router or NAS screen, a password you choose.
 - **Gap N:** a known problem at this step, open item N in [Gaps and open items](Gaps-and-open-items.md#open), and what to do about it today.
 - Commands run from the repository root unless a step says otherwise.
+- [Manual setup](Manual-setup.md) has every **You:** step on one page, with how to do it (installer screens, router settings, DSM and web-UI clicks).
 
 | Part | You end up with | Needs |
 |---|---|---|
 | [1. Before you start](#1-before-you-start) | accounts, network, addresses | — |
 | [2. Mac mini](#2-mac-mini) | the control node's tools, Ollama, the notes folder | 1 |
 | [3. DNS](#3-dns-pi-hole-on-the-nas) | Pi-hole on the NAS | 1 |
-| [4. Proxmox nodes](#4-proxmox-nodes) | the cluster, templates, the OpenTofu token | 1 |
+| [4. Proxmox nodes](#4-proxmox-nodes) | the cluster, the OpenTofu token | 1 |
 | [5. Secrets](#5-secrets) | age key, `terraform.tfvars`, every encrypted secret file | 3, 4 |
 | [6. VMs and k3s](#6-vms-and-k3s) | three k3s servers behind the API address | 5 |
 | [7. GitOps](#7-gitops) | Flux, the infrastructure, monitoring and the apps | 6 |
@@ -28,7 +29,7 @@ How to read it:
 ## 1. Before you start
 
 - [ ] **You:** the hardware in [Architecture](Architecture.md#hardware): three nodes, the Mac mini, the Synology NAS, a switch that carries VLANs. No UPS (gap 5, decided): set each node's BIOS to power on when power returns, and the NAS to restart after a power failure ([Architecture: Power cuts](Architecture.md#power-cuts)).
-- [ ] **You:** the VLANs in [Architecture: Network](Architecture.md#network) on the router and switch: 10, 20, 30 and 40, trunked to the three nodes. The labs add 120 and 130 later ([part 12](#12-labs)).
+- [ ] **You:** the VLANs in [Architecture: Network](Architecture.md#network) on the router and switch: 10, 20, 30 and 40, trunked to the three nodes, with VLAN 10 untagged (native) on those ports: each node's address sits untagged on `vmbr0` ([Manual setup: B](Manual-setup.md#b-router-and-switch)). The labs add 120 and 130 later ([part 12](#12-labs)).
 - [ ] **You:** reserve these addresses outside the DHCP ranges:
 
   | VLAN | Addresses |
@@ -100,8 +101,7 @@ Details: [Bootstrap and deploy, step 1](Bootstrap-and-deploy.md#1-proxmox-nodes)
   cp ansible/host_vars/pve01.yml.example ansible/host_vars/pve03.yml   # only if needed: set lan_nic
   ```
 - [ ] **You:** form the cluster: `pvecm create` on pve01, then `pvecm add` on pve02 and pve03, while they have no VMs.
-- [ ] **You:** one cloud-init Debian 12 template per node, after the cluster exists: VMID 9001 on pve01, 9002 on pve02, 9003 on pve03, each with `qemu-guest-agent` installed.
-- [ ] Configure the hosts and create the OpenTofu user, role and token. Run it on the control node: the token's secret is written only on the machine that creates it, to `~/.config/proxmox-cluster/tofu-api-token` ([Secrets](Secrets.md#rotating-the-platform-secrets) if it goes missing):
+- [ ] Configure the hosts, add the `import` and `snippets` content types to `local` (no VM templates are needed: OpenTofu downloads the Debian 13 cloud image in part 6), and create the OpenTofu user, role and token. Run it on the control node: the token's secret is written only on the machine that creates it, to `~/.config/proxmox-cluster/tofu-api-token` ([Secrets](Secrets.md#rotating-the-platform-secrets) if it goes missing):
   ```bash
   (cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml --limit proxmox)
   ```
@@ -141,7 +141,7 @@ Every secret is created now, before Flux, so that nothing starts without one. De
 
 Details: [Bootstrap and deploy, steps 3 and 4](Bootstrap-and-deploy.md#3-vms) and [Infrastructure](Infrastructure-tofu-ansible.md).
 
-- [ ] The three k3s VMs (k3s-1 to k3s-3, VMIDs 201 to 203, each on its own node):
+- [ ] The three k3s VMs (k3s-1 to k3s-3, VMIDs 201 to 203, each on its own node). The apply first downloads the pinned Debian 13 cloud image to each node, then waits for each VM's guest agent, which cloud-init installs from the internet on first boot (a few minutes; if it times out, check VLAN 20 reaches the internet and the Pi-hole):
   ```bash
   (cd tofu && tofu init && tofu plan && tofu apply)
   ```
@@ -241,12 +241,8 @@ Details: [Remote access: Tailscale](Remote-access.md#2-away-from-home-tailscale)
 Details: [Labs: Build order](Labs.md#build-order), [DevOps lab](DevOps-lab.md#build-it), [Cyber range](Cyber-range.md#build-it). Run everything from the control node, with your key loaded (`ssh-add -L` lists it): the labs put that key on their guests.
 
 - [ ] **You:** on the router, a static route `10.20.20.0/24` via `10.10.30.10`. On the switch, trunk VLANs 120 and 130 to all three nodes, with no IP interface on either ([Reaching the labs](Labs.md#reaching-the-labs)).
-- [ ] **You:** on any node, add the `import` content type to `local`, keeping the types it has. The first `make labs-apply` needs it:
-  ```bash
-  pvesm set local --content iso,vztmpl,backup,import
-  ```
 - [ ] In `config/labs.yml`: `uplink.dns: [192.168.1.211]` is set (a list; the lab guests can't resolve `lab.local` through the router), and set `storage.vm: local-zfs` if the nodes run ZFS.
-- [ ] Build the labs (`make access` already ran in part 4). Check the memory per node with `tofu output guest_memory_mb` in `tofu/labs` ([Memory budget](Labs.md#memory-budget)):
+- [ ] Build the labs (`make access` already ran in part 4, and gave `local` the `import` content type they need). Check the memory per node with `tofu output guest_memory_mb` in `tofu/labs` ([Memory budget](Labs.md#memory-budget)):
   ```bash
   make labs-init labs-apply
   ssh root@10.10.30.10 true   # accept labgw's host key

@@ -4,7 +4,7 @@ Run these in order. Each step depends on the one before it. For the whole setup 
 
 ```mermaid
 flowchart TB
-  s0["0 · Tools on the laptop"] --> s1["1 · Proxmox nodes<br/>install, cluster, templates,<br/>ansible --limit proxmox (API token),<br/>exporter token"]
+  s0["0 · Tools on the laptop"] --> s1["1 · Proxmox nodes<br/>install, cluster,<br/>ansible --limit proxmox (API token),<br/>exporter token"]
   s1 --> s2["2 · Secrets setup<br/>age key, tfvars, k3s secrets"]
   s2 --> s3["3 · VMs<br/>tofu apply"]
   s3 --> s4["4 · Hosts and k3s<br/>ansible-playbook site.yml"]
@@ -43,8 +43,8 @@ OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. On the Mac mini, `
 3. The nodes start with Proxmox's self-signed certificates. Until they get lab-CA certificates (see "Host certificates" at the end, once the cluster runs), `pve_insecure` must be `true` in `tofu/terraform.tfvars` and the exporter's `verify_ssl` must be `false`.
 4. Reserve the addresses on VLAN 20 outside the DHCP range: .20 (API VIP), .21–.23 (k3s VMs), .30 (ingress VIP) and .31 (log collector). On VLAN 30, reserve .10 (lab gateway) and .50 (Mac mini). On VLAN 40, reserve .41–.45 (the PAM lab).
 5. Form the cluster on pve01 (`pvecm create`), then join pve02 and pve03 (`pvecm add`). A node must have no VMs or templates when it joins.
-6. Create one cloud-init Debian 12 template per node, after the cluster exists: VMID 9001 on pve01, 9002 on pve02, 9003 on pve03. VMIDs are unique across the cluster, and a template on local storage can only be cloned on its own node. Install `qemu-guest-agent` in the template: OpenTofu reads the VM addresses through it.
-7. Configure the hosts and the API access: `cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml --limit proxmox`. `proxmox_base` sets up each node. `proxmox_access` creates the OpenTofu user `tofu@pve`, the role `TofuProvisioner` (the privileges in `ansible/roles/proxmox_access/defaults/main.yml`), and the token `tofu@pve!tofu` with `--privsep 1`. The user and the token both get the role on `/`, because a privsep token can only do what both its own ACL and its user's allow. Proxmox shows the token secret only once: Ansible writes `tofu@pve!tofu=<secret>` to `~/.config/proxmox-cluster/tofu-api-token` (mode 0600) for `pve_api_token`. The Keycloak realm is skipped until its client secret exists (see [Keycloak lab](Keycloak-lab.md)). `make access` runs the same playbook.
+6. No VM templates to make: OpenTofu downloads the pinned Debian 13 cloud image to each node in step 3, and cloud-init installs `qemu-guest-agent` (OpenTofu reads the VM addresses through it).
+7. Configure the hosts and the API access: `cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml --limit proxmox`. `proxmox_base` sets up each node. `proxmox_access` adds the `import` and `snippets` content types to the `local` storage (the image and the vendor data go there), creates the OpenTofu user `tofu@pve`, the role `TofuProvisioner` (the privileges in `ansible/roles/proxmox_access/defaults/main.yml`), and the token `tofu@pve!tofu` with `--privsep 1`. The user and the token both get the role on `/`, because a privsep token can only do what both its own ACL and its user's allow. Proxmox shows the token secret only once: Ansible writes `tofu@pve!tofu=<secret>` to `~/.config/proxmox-cluster/tofu-api-token` (mode 0600) for `pve_api_token`. The Keycloak realm is skipped until its client secret exists (see [Keycloak lab](Keycloak-lab.md)). `make access` runs the same playbook.
 8. The Proxmox exporter's read-only user `monitoring@pve` and its token `exporter` (PVEAuditor on `/` for both) come from the same playbook run. Proxmox shows the secret once: Ansible writes it to `~/.config/proxmox-cluster/pve-exporter-token`. It goes in `pve-exporter-credentials` (`token_value`) in the monitoring secrets, step 6; then delete the file.
 
 ## 2. Secrets setup
@@ -63,7 +63,7 @@ tofu plan
 tofu apply
 ```
 
-`tofu/variables.tf` creates `k3s-1`, `k3s-2` and `k3s-3` (VMIDs 201–203, 6 GB each), each cloned from the template on its own node. The PAM lab's VMs are off (`pam_lab_enabled = false`): [PAM lab](PAM-lab.md).
+`tofu/variables.tf` creates `k3s-1`, `k3s-2` and `k3s-3` (VMIDs 201–203, 6 GB each), each built from the Debian 13 cloud image that the same apply downloads to its node. The VMs need the internet on their first boot: cloud-init installs the guest agent, and the apply waits for it. The PAM lab's VMs are off (`pam_lab_enabled = false`): [PAM lab](PAM-lab.md).
 
 ## 4. Hosts and k3s
 

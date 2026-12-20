@@ -1,6 +1,26 @@
 # Runs once for the cluster (run_once in site.yml): users, roles, realms and ACLs live in
 # /etc/pve, which every node shares.
 
+# --- File storage for the OpenTofu stacks ----------------------------------------------
+# Storage settings live in /etc/pve/storage.cfg, shared by every node. tofu/ downloads the k3s
+# VMs' cloud image (content type import) and their cloud-init vendor data (snippets) to it;
+# tofu/labs and the PAM lab import disk images from it too. Only adds types, never removes one.
+- name: Read the file storage's content types
+  ansible.builtin.command: pvesh get /storage/{{ proxmox_access_files_storage }} --output-format json
+  register: proxmox_access_files
+  changed_when: false
+  check_mode: false # read-only
+
+- name: Add the import and snippets content types to the file storage
+  vars:
+    proxmox_access_files_current: >-
+      {{ (proxmox_access_files.stdout | from_json).content.split(',') | map('trim') | select | list }}
+  ansible.builtin.command: >-
+    pvesm set {{ proxmox_access_files_storage }}
+    --content {{ (proxmox_access_files_current + proxmox_access_files_content) | unique | join(',') }}
+  when: proxmox_access_files_content | difference(proxmox_access_files_current) | length > 0
+  changed_when: true
+
 # --- OpenTofu API user, role and token ---------------------------------------------
 - name: List roles
   ansible.builtin.command: pveum role list --output-format json

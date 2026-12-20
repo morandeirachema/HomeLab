@@ -288,6 +288,17 @@ Open items 4 (in part), 9, 58 (in part), 59 and 68.
 | PAMv2 four releases behind (59) | Moved to v0.4.0: the Git tag and the image digest `sha256:224911e6…6589c3`, from the release notes and checked against ghcr.io. The chart differs from v0.1.1 only in its version. v0.4.1 and v0.4.2 are out and not taken |
 | The PAMv2 chart's NetworkPolicy (68) | Read at v0.4.0, no change needed: it selects only the PAMv2 pod and admits any source on port 8080, where the ServiceMonitor scrapes `/metrics`; it doesn't select the CloudNativePG pods, so the operator reaches them |
 
+### k3s VMs from the cloud image, and the manual steps (December 2026, after the eighth pass)
+
+Open items 70 to 73, found and fixed together.
+
+| Gap | Fix |
+|---|---|
+| The k3s VMs cloned hand-made templates (9001–9003) that no page said how to build, and Debian's genericcloud image has no `qemu-guest-agent`. With `agent { enabled = true }`, the first `tofu apply` would wait for an agent that wasn't there, then fail (70) | `tofu/main.tf` downloads the pinned Debian 13 cloud image to each node (`proxmox_download_file.k3s_image`, sha512 checked, under a `k3s-` name of its own so `tofu/labs` never manages the same file) and imports it as each VM's disk. A cloud-init vendor-data snippet per node installs and starts the guest agent. A newer `k3s_image` only affects VMs created afterwards (`ignore_changes` on `import_from`), so it never replaces a running server. `template_vmids` and its precondition are gone; the tests check each VM, image and snippet sits on its own node |
+| The k3s VMs were the only Debian 12 machines: the nodes, the lab VMs, labgw and the Tailscale role are on Debian 13 (71) | Debian 13, the same build as the lab VMs (`k3s_image` in `tofu/variables.tf`, `debian_cloud_image` in `tofu/labs/variables.tf`: change both together) |
+| The `import` content type on `local` was a manual `pvesm set` in Setup part 12, and the vendor data needs `snippets` too (72) | `proxmox_access` (`make access`, Setup part 4) adds `import` and `snippets` to `local`, keeping the types it has |
+| No page said VLAN 10 must be untagged on the nodes' switch ports, though each node's address sits untagged on `vmbr0`; with it tagged, a node can't be reached after install. And the manual steps were spread over Setup, DNS, the brain's backup guide and others (73) | Architecture and Setup part 1 say so. [Manual setup](Manual-setup.md) lists everything the code can't do, in build order, with how to do each |
+
 ### Checked against upstream (no change needed)
 
 - Loki repo URL `https://grafana-community.github.io/helm-charts` serves chart 22.0.1.
@@ -315,7 +326,7 @@ Needs a live cluster:
 13. **Alerts:** the rules pass unit tests, but confirm the metric labels on the live cluster (Prometheus → Alerts), especially `gotk_resource_info` and the etcd scrape.
 14. **OpenTofu role privileges:** `TofuProvisioner` is a trimmed version of the bpg provider's list. Confirm `tofu apply` needs nothing more (a missing privilege shows as a 403).
 15. **Keycloak:** the realm import with placeholders, the operator's ServiceMonitor, and the Grafana and Proxmox sign-ins need a first run (see [Keycloak lab](Keycloak-lab.md)).
-16. **Labs:** add the router's static route (`10.20.20.0/24` via `10.10.30.10`), trunk VLANs 120 and 130, and give the `local` storage the `import` content type ([Labs](Labs.md)). None of the lab playbooks has run on this cluster yet.
+16. **Labs:** add the router's static route (`10.20.20.0/24` via `10.10.30.10`), trunk VLANs 120 and 130, and (`make access` gives `local` the `import` content type; [Labs](Labs.md)). None of the lab playbooks has run on this cluster yet.
 
 Not built:
 17. **Backups of the cluster:** Proxmox Backup Server, CloudNativePG backup target, and the Pi-hole data. (The second brain has its own backup, item 7.)
@@ -409,3 +420,10 @@ Found in the eighth pass (not verifiable offline, or a design choice):
 67. **`.lab.local` is inside `.local`, which multicast DNS reserves** (decided: kept, December 2026). Renaming would mean reissuing every certificate and changing the Keycloak redirects. [DNS (Pi-hole)](DNS-Pi-hole.md#limits) says how to make macOS and Linux clients ask the Pi-hole. Check sign-in from a phone and the Mac mini on the first deploy.
 68. **The PAMv2 chart's NetworkPolicy.** Checked after the eighth pass (above): no change needed.
 69. **Values keys and tools nobody has run** (check). Whether kube-prometheus-stack 96.2.1 accepts `kubeEtcd.serviceMonitor.authorization: null`, and Loki 22.0.1 `deploymentMode: Monolithic` (CI's Helm render will say); and whether the distroless Alertmanager image ships `amtool`, which `make pam` runs inside it (if not, the script warns and silences nothing).
+
+Found after the eighth pass:
+
+70. **The k3s templates had no recipe and no guest agent.** Fixed (above): the VMs are built from the cloud image.
+71. **The k3s VMs ran Debian 12.** Fixed (above): Debian 13. The first-run checks in item 65 now apply to the k3s VMs too.
+72. **`local` lacked the `import` and `snippets` content types.** Fixed (above): `make access` adds them.
+73. **The untagged VLAN 10, and the manual steps spread over many pages.** Fixed (above): [Manual setup](Manual-setup.md).

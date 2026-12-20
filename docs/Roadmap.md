@@ -8,10 +8,10 @@ Where the lab stands and what comes next, in order. Each item names its number i
 
 | | |
 |---|---|
-| **Done in the repo** | Eight audit passes and the work after them (pull requests #20 to #28): every gap that could be fixed without hardware. PAMv2 is on v0.4.0. The GitHub settings are on, branch protection included |
+| **Done in the repo** | Eight audit passes and the work after them (pull requests #20 to #29, and the k3s VMs built from the Debian 13 cloud image, items 70 to 73): every gap that could be fixed without hardware. No VM templates to make by hand. PAMv2 is on v0.4.0. The GitHub settings are on, branch protection included |
 | **Decided** | NIC names: `nic0` on every node (item 1). Pi-hole at `192.168.1.211` (item 4). No UPS (item 5). `.lab.local` kept (item 67). The age key and the secrets are made on the Mac mini (items 2, 3) |
 | **Waiting on you** | The Telegram bot, not created yet (6). The Pi-hole's NAS `.env` and the router's DHCP DNS (4). The age key and the five secrets files, on the Mac mini (2, 3). Dependabot's log for the OpenTofu provider (58) |
-| **Next step** | Set up the Mac mini ([Setup part 2](Setup.md#2-mac-mini)), then the Pi-hole (part 3), then the Proxmox nodes (part 4): install with interface-name pinning on, set the BIOS to power on after a power cut |
+| **Next step** | The router and switch, with VLAN 10 untagged on the nodes' ports ([Manual setup: B](Manual-setup.md#b-router-and-switch)). Then set up the Mac mini ([Setup part 2](Setup.md#2-mac-mini)), the Pi-hole (part 3) and the Proxmox nodes (part 4): install with interface-name pinning on, set the BIOS to power on after a power cut |
 | **Can't be checked yet** | Everything in phase 3: it needs the running cluster |
 
 ```mermaid
@@ -30,7 +30,7 @@ flowchart LR
 
 ## 1. Before the build (needs you)
 
-Decisions and accounts that no code can make. Setup [part 1](Setup.md#1-before-you-start) lists them as a checklist.
+Decisions and accounts that no code can make. Setup [part 1](Setup.md#1-before-you-start) lists them as a checklist; [Manual setup](Manual-setup.md) has every manual step of the build, with how to do each.
 
 | What | Item | Notes |
 |---|---|---|
@@ -54,6 +54,7 @@ Done in code for this phase, so no manual workaround is needed any more:
 - The bootstrap TLS settings in the templates (`pve_insecure = true`, `verify_ssl: false` until part 8).
 - Releases that retry their install until the secrets exist, the Keycloak admin Secret's name, and the realm's built-in scopes.
 - `site.yml` runs the Proxmox play one node at a time and checks each node still answers after the network change.
+- No VM templates: `tofu apply` downloads the pinned Debian 13 cloud image to each node and installs the guest agent through cloud-init vendor data; `make access` gives `local` the `import` and `snippets` content types (items 70 to 72).
 
 ## 3. First-deploy checks (needs the cluster)
 
@@ -61,6 +62,7 @@ What CI can't see. Check each one on the first run; the item says what to look f
 
 | Check | Item |
 |---|---|
+| The first `tofu apply`: the image download to each node, the vendor-data upload over SSH, and the guest agent answering within the provider's wait (the VMs need the internet on first boot) | 70 |
 | Flux reconciles every layer (`flux get kustomizations`, `flux get helmreleases -A`) | 10 |
 | The Proxmox exporter's scrape works | 11 |
 | Alert labels on the live cluster, especially `gotk_resource_info`, the etcd scrape and cert-manager's `namespace` | 13 |

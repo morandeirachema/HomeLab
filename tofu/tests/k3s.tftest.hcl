@@ -8,28 +8,38 @@ variables {
   ssh_public_key = "ssh-ed25519 AAAA test"
 }
 
-run "each_vm_clones_the_template_on_its_own_node" {
+run "each_vm_builds_from_the_image_on_its_own_node" {
   command = plan
 
   # Fixed expectations, not values derived from the same variables as the code: each VM runs
-  # on its own node and clones that node's template (local disks can't be cloned across nodes).
+  # on its own node, and each node gets its own copy of the image and of the vendor data
+  # (a file on local storage is seen by its own node only).
   assert {
     condition = alltrue([
-      for name, want in {
-        "k3s-1" = { node = "pve01", template = 9001 }
-        "k3s-2" = { node = "pve02", template = 9002 }
-        "k3s-3" = { node = "pve03", template = 9003 }
-      } :
-      proxmox_virtual_environment_vm.k3s[name].node_name == want.node &&
-      proxmox_virtual_environment_vm.k3s[name].clone[0].node_name == want.node &&
-      proxmox_virtual_environment_vm.k3s[name].clone[0].vm_id == want.template
+      for name, node in { "k3s-1" = "pve01", "k3s-2" = "pve02", "k3s-3" = "pve03" } :
+      proxmox_virtual_environment_vm.k3s[name].node_name == node &&
+      proxmox_download_file.k3s_image[node].node_name == node &&
+      proxmox_virtual_environment_file.k3s_vendor_data[node].node_name == node
     ])
-    error_message = "Every k3s VM must run on its own node and clone the template on that node (k3s-1/pve01/9001, k3s-2/pve02/9002, k3s-3/pve03/9003)."
+    error_message = "Every k3s VM must run on its own node, with the image and the vendor data on that node (k3s-1/pve01, k3s-2/pve02, k3s-3/pve03)."
   }
 
   assert {
-    condition     = proxmox_virtual_environment_vm.k3s["k3s-2"].clone[0].vm_id == 9002
-    error_message = "k3s-2 (pve02) should clone template 9002."
+    condition = alltrue([for f in proxmox_download_file.k3s_image : (
+      f.content_type == "import" && f.checksum_algorithm == "sha512" && f.checksum != "" &&
+      startswith(f.file_name, "k3s-") && strcontains(f.url, "debian-13-genericcloud")
+    )])
+    error_message = "The image must be Debian 13 genericcloud, checked by sha512, under a k3s- name of its own (tofu/labs manages its own copy)."
+  }
+
+  assert {
+    condition     = alltrue([for f in proxmox_virtual_environment_file.k3s_vendor_data : strcontains(f.source_raw[0].data, "qemu-guest-agent")])
+    error_message = "The vendor data must install qemu-guest-agent: OpenTofu waits for it."
+  }
+
+  assert {
+    condition     = alltrue([for vm in proxmox_virtual_environment_vm.k3s : vm.agent[0].enabled])
+    error_message = "The k3s VMs keep the guest agent on (outputs.tf reads their addresses through it)."
   }
 
   assert {
@@ -54,19 +64,6 @@ run "dns_servers_are_passed_to_cloud_init" {
     condition     = proxmox_virtual_environment_vm.k3s["k3s-1"].initialization[0].dns[0].servers == tolist(["192.0.2.53"])
     error_message = "dns_servers should reach the VM's cloud-init."
   }
-}
-
-run "a_node_without_a_template_is_refused" {
-  command = plan
-
-  variables {
-    template_vmids = {
-      pve01 = 9001
-      pve02 = 9002
-    }
-  }
-
-  expect_failures = [proxmox_virtual_environment_vm.k3s]
 }
 
 run "the_pam_lab_is_off_by_default" {

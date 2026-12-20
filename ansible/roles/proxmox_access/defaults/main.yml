@@ -2,6 +2,12 @@
 # token, and the Keycloak sign-in realm with its group permissions.
 # Adapted from the pve_iac role in the former Lab repository (merged into this one).
 
+# --- File storage --------------------------------------------------------------------
+# The storage tofu/ (image_datastore) and tofu/labs (storage.files) download to, and the
+# content types they need on it, added to whatever it already holds.
+proxmox_access_files_storage: local
+proxmox_access_files_content: [import, snippets]
+
 # --- Prometheus PVE exporter identity -----------------------------------------------
 # Read-only (PVEAuditor). Its secret goes in pve-exporter-credentials (token_value) in
 # gitops/monitoring/secrets.sops.yaml; Ansible writes it once to the file below for that.

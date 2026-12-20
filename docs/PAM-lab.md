@@ -16,7 +16,7 @@ The code: `pam_lab_enabled`, `pam_lab_vms` and `pam_lab_media` in `tofu/variable
 
 1. **Get the media.** From the WALLIX support portal: the Bastion KVM image and the Access Manager image, with their signature files, and the licence process. From Microsoft: the Windows Server evaluation ISO (180 days). Verify each download.
 2. **Read the sizing article** on the WALLIX support portal (`support.wallix.com/s/article/Wallix-Bastion-sizing`): the Bastion 12 deployment guide gives no figures and points there. The 4 GB, 50 GB and 2 CPU above come from Bastion 10.0's quick start and Access Manager 5.2's release notes ([Gaps](Gaps-and-open-items.md), open item 61).
-3. **Upload each file to the node of each VM that uses it**, as `local` storage is per node: the Bastion image to pve01 and pve03 (content type `import`), the Access Manager image to pve02 and pve03, the ISO to pve02 (content type `iso`). If `local` doesn't offer `import` yet, add it on any node, keeping the types it has: `pvesm set local --content iso,vztmpl,backup,import`.
+3. **Upload each file to the node of each VM that uses it**, as `local` storage is per node: the Bastion image to pve01 and pve03 (content type `import`), the Access Manager image to pve02 and pve03, the ISO to pve02 (content type `iso`). `make access` gives `local` the `import` content type.
 4. **Turn the lab on in `tofu/terraform.tfvars`** (the example file shows the form):
 
    ```hcl
