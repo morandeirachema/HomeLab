@@ -2,3 +2,8 @@ k3s_server_version: v1.36.7+k3s1 # pinned; checksum below comes from the release
 k3s_server_binary_sha256: 4fb5ac92de0e3a374e84120d2b4b593aa70e2b48a15a5f75fe5b609bf056122f
 # Put the real token in ansible/group_vars/k3s_servers/secrets.sops.yaml (SOPS-encrypted, decrypted by the community.sops vars plugin).
 k3s_server_token: CHANGE_ME
+# The server that starts the cluster (--cluster-init); the others join it. Once a server has
+# etcd data, both flags are ignored. To rebuild k3s-1 with an empty disk, join it to a running
+# server instead, or it starts a new one-member cluster: -e k3s_server_init_host=k3s-2 --limit k3s-1
+# (docs/Kubernetes-and-GitOps.md, "Replacing a k3s server").
+k3s_server_init_host: "{{ groups['k3s_servers'][0] }}"

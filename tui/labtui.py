@@ -61,6 +61,9 @@ LAB_CTL = REPO / "scripts" / "lab-ctl.sh"
 SNAPSHOT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,39}$")
 # Targets with their own tab, or that make no sense from inside the UI.
 HIDDEN_TARGETS = {"help", "lab", "tui"}
+# Targets that only read or test: they run straight away. Every other target changes the
+# cluster, the labs or this machine, so it asks for a second, explicit yes.
+READ_ONLY_TARGETS = {"brain-test", "tui-test", "labs-check", "labs-plan-offline", "labs-plan"}
 
 
 # --- Settings -------------------------------------------------------------------
@@ -505,7 +508,7 @@ class LabTUI(App):
                              "o opens a web UI, h opens SSH (names from make control).", classes="help")
                 yield DataTable(id="apptable", cursor_type="row", zebra_stripes=True)
             with TabPane("Workflows", id="workflows"):
-                yield Static("make targets, from the Makefile. Enter runs one in this terminal; "
+                yield Static("make targets, from the Makefile. Enter runs one in this terminal (one that changes something asks first); "
                              "the UI comes back when it finishes.", classes="help")
                 yield DataTable(id="maketable", cursor_type="row", zebra_stripes=True)
         yield RichLog(id="activity", wrap=True, markup=False, max_lines=500)
@@ -704,7 +707,12 @@ class LabTUI(App):
             if extra is None:
                 return
             argv = ["make", target, *extra.split()]
-            self.run_in_terminal(argv, " ".join(argv))
+            label = " ".join(argv)
+            if target in READ_ONLY_TARGETS:
+                self.run_in_terminal(argv, label)
+                return
+            self.push_screen(Confirm(f"Run {label}?\nIt changes the cluster, a lab or this machine.", danger=True),
+                             lambda yes: self.run_in_terminal(argv, label) if yes else None)
 
         self.push_screen(Ask(
             f"make {target}\n{description}",

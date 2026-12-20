@@ -8,7 +8,7 @@
 | `models.txt` | the brain's two models: `qwen3.5:9b-q4_K_M` (chat) and `qwen3-embedding:0.6b` (embeddings) |
 | `launchd/com.lab.ollama.plist` | Keeps `ollama serve` running, bound to `127.0.0.1:11434` (localhost only) |
 | `bootstrap.sh` | Applies the Brewfile, loads the agent (stopping Homebrew's own `ollama` service if it runs), pulls the models, then runs `make brain-vault`. Asks before each download |
-| `macos.sh` | Settings for an always-on server: firewall with stealth mode, automatic security updates, no sleep, restart after power loss, key-only SSH, Touch ID for sudo. `--dry-run` shows the changes first |
+| `macos.sh` | Settings for an always-on server: firewall with stealth mode, security responses and XProtect installed automatically (macOS updates are downloaded and wait for you), no sleep, restart after power loss, key-only SSH, Touch ID for sudo. `--dry-run` shows the changes first |
 
 Setup:
 
@@ -23,6 +23,7 @@ Notes:
 - Ollama has no authentication, so it listens on localhost only. Nothing on the LAN can reach it. Remote use goes through an SSH tunnel (see `mac-mini/README.md`).
 - Qwen 3.5 9B at Q4_K_M is about 6.6 GB and fits in 16 GB; the embedding model adds 639 MB. Why these two, with measurements: [Local model for a 16 GB Mac mini](../brain/reports/Local%20model%20for%20a%2016%20GB%20Mac%20mini.md).
 - `OLLAMA_KEEP_ALIVE=10m` unloads a model after 10 minutes idle. The brain asks for `2m` on each call (`keep_alive` in its config), so the Mac gets its memory back sooner.
+- After a power cut the Mac restarts by itself (`macos.sh`), but Ollama and the brain's service are login agents: nothing runs, no triage and no backup, until someone logs in. With FileVault on, which the brain's privacy page recommends, macOS can't log in automatically, so this needs you to unlock it. Nothing alerts on it yet; an outside heartbeat (open item 22) would. After an outage, log in and check `./brain status` in `~/Notes`.
 - If `ollama pull qwen3-embedding:0.6b` stalls, the brain's [setup](../brain/_brain/docs/setup.md#2-ollama-and-the-two-models) has the Hugging Face route.
 
 ## Second brain (`brain/`)

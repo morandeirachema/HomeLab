@@ -21,6 +21,7 @@ Every configuration value the repo sets, in one place. Values come from the file
 | Lab gateway | 10.10.30.10 | `labgw`, uplink on VLAN 30 | `ansible/inventory.yml`, `config/labs.yml` |
 | Log collector | 10.10.20.31 | Alloy syslog (MetalLB pool `collector`) | `gitops/infrastructure/configs/metallb-pool.yaml`, `config/labs.yml` |
 | Pi-hole | `PIHOLE_IP` (not set; its own LAN address via macvlan) | DNS server | NAS project `.env`, `dns/docker-compose.yml` |
+| Pi-hole upstreams | `PIHOLE_UPSTREAMS`, default Quad9 (`9.9.9.9;149.112.112.112`) | resolvers the Pi-hole forwards to | NAS project `.env`, `dns/docker-compose.yml` |
 | Gateway, VLAN 10 | 10.10.10.1 | Management gateway | `ansible/group_vars/proxmox/main.yml` |
 | Gateway, VLAN 20 | 10.10.20.1 | Kubernetes gateway | `tofu/main.tf` |
 
@@ -120,7 +121,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Loki | 168 h (7 days) | 30 GB PVC, filesystem | `loki.yaml` |
 | Uptime Kuma | — | 2 GB PVC | `uptime-kuma.yaml` |
 | Scraping | every ServiceMonitor, PodMonitor, Probe and rule in the cluster (`*SelectorNilUsesHelmValues: false`) | — | `kube-prometheus-stack.yaml` |
-| Proxmox exporter user | `monitoring@pve`, token name `exporter`, role PVEAuditor (created by hand; inside the `pve-exporter-credentials` secret); trusts the lab CA through `REQUESTS_CA_BUNDLE` | — | `secrets.example.yaml` (template), `pve-exporter.yaml` |
+| Proxmox exporter user | `monitoring@pve`, token name `exporter`, role PVEAuditor (created by Ansible `proxmox_access`; the secret goes in the `pve-exporter-credentials` secret); trusts the lab CA through `REQUESTS_CA_BUNDLE` | — | `secrets.example.yaml` (template), `pve-exporter.yaml` |
 | Blackbox exporter | chart `prometheus-blackbox-exporter` 12.1.1 (v0.30.0); module `https_lab_ca`; probes pve01–03:8006, Pi-hole, Keycloak, Grafana every minute | — | `gitops/monitoring/blackbox-exporter.yaml` |
 | Host certificates | `pve01–03`, `pihole` in `cert-manager`; 1 year, reissued 30 days before expiry, RSA 2048 | — | `gitops/infrastructure/configs/host-certificates.yaml` |
 
@@ -173,7 +174,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | Second brain packages | formulae `ollama`, `llama.cpp`; casks `obsidian`, `claude`, `antigravity-ide`, `lm-studio` | `mac-mini/Brewfile` |
 | Control-node packages | `git`, `age`, `sops`, `opentofu`, `ansible`, `kubectl`, `helm`, `flux`, `k9s`, `jq`, `shellcheck`, `uv`, `gnupg`, `sevenzip`; cask `tailscale-app` | `mac-mini/Brewfile` |
 | Other packages | casks `utm`, `orbstack`, `monitorcontrol`; formulae `openbao`, `step` | `mac-mini/Brewfile` |
-| System settings | firewall with stealth mode, automatic security updates, no sleep, restart after power loss, key-only SSH, Touch ID for sudo | `mac-mini/macos.sh` |
+| System settings | firewall with stealth mode, security responses and XProtect installed automatically (macOS updates wait for you), no sleep, restart after power loss, key-only SSH, Touch ID for sudo | `mac-mini/macos.sh` |
 
 ## Second brain
 
@@ -211,7 +212,7 @@ Bridge: `vmbr0`, VLAN-aware, VLAN IDs 2–4094 (`ansible/roles/proxmox_base/temp
 | SOPS rule 2 | every other `*.sops.yaml` (the Ansible group vars) → same recipient, every value encrypted | `.sops.yaml` |
 | age key location | `~/.config/sops/age/keys.txt` (laptop, not in repo) | — |
 | Git-ignored | both stacks' `terraform.tfvars`, `.terraform/` and `*.tfstate*`; `*.decrypted.yaml`; age keys (`age-key*.txt`, `*.agekey`, `keys.txt`); `.env*`; kubeconfigs; `*.pem`, `*.key`, `dns/tls/`, `ansible/lab-tls/`; `artifacts/` (lab disk images); `brain/.brain/` | `.gitignore` |
-| Credentials Ansible writes on this machine | `~/.config/proxmox-cluster/`: `tofu-api-token`, `forgejo-admin-password`, `devops-kubeconfig`, `devops-grafana-admin-password` (all 0600) | roles `proxmox_access`, `forgejo`, `devops_k3s` |
+| Credentials Ansible writes on this machine | `~/.config/proxmox-cluster/`: `tofu-api-token`, `pve-exporter-token` (delete it once it is in SOPS), `forgejo-admin-password`, `devops-kubeconfig`, `devops-grafana-admin-password` (all 0600) | roles `proxmox_access`, `forgejo`, `devops_k3s` |
 
 ## CI
 

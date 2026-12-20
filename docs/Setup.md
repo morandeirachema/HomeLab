@@ -46,7 +46,7 @@ How to read it:
 
 The Mac mini is the control node: its Brewfile installs every tool the later parts use (OpenTofu, Ansible, Flux, SOPS, age, kubectl, Helm, jq, uv and the rest). Details: [Mac mini and second brain](Mac-mini-and-second-brain.md) and [`mac-mini/`](../mac-mini/README.md). To use another machine as the control node, install the same tools there yourself, and keep to that one machine: the OpenTofu state and the token file stay on it (gaps 18 and 37).
 
-- [ ] **You:** decide on FileVault. The brain's privacy page recommends it; with it on, nothing runs after a power cut until someone logs in (gap 52).
+- [ ] **You:** decide on FileVault. The brain's privacy page recommends it; with it on, nothing runs after a power cut until someone logs in ([Mac mini](Mac-mini-and-second-brain.md#mac-mini-mac-mini)).
 - [ ] **You:** install Homebrew from [brew.sh](https://brew.sh). `bootstrap.sh` stops without it.
 - [ ] Get the repository and run the bootstrap. It asks before installing the Brewfile and before pulling the models. Without asking, it replaces Homebrew's Ollama service with the `com.lab.ollama` agent (localhost only) and runs `make brain-vault`, which creates `~/Notes` and links the brain's engine into it:
   ```bash
@@ -105,7 +105,7 @@ Details: [Bootstrap and deploy, step 1](Bootstrap-and-deploy.md#1-proxmox-nodes)
   ```bash
   (cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml --limit proxmox)
   ```
-- [ ] **You:** the Proxmox exporter's read-only user and token, the four `pveum` commands in [Bootstrap and deploy, step 1.8](Bootstrap-and-deploy.md#1-proxmox-nodes) (gap 20). Keep the secret it shows for [part 5](#5-secrets).
+- [ ] The same run creates the Proxmox exporter's read-only user and token and writes the secret to `~/.config/proxmox-cluster/pve-exporter-token`. Keep it for [part 5](#5-secrets), then delete the file.
 
 ## 5. Secrets
 

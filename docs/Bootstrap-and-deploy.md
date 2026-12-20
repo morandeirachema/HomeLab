@@ -45,16 +45,7 @@ OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. On the Mac mini, `
 5. Form the cluster on pve01 (`pvecm create`), then join pve02 and pve03 (`pvecm add`). A node must have no VMs or templates when it joins.
 6. Create one cloud-init Debian 12 template per node, after the cluster exists: VMID 9001 on pve01, 9002 on pve02, 9003 on pve03. VMIDs are unique across the cluster, and a template on local storage can only be cloned on its own node. Install `qemu-guest-agent` in the template: OpenTofu reads the VM addresses through it.
 7. Configure the hosts and the API access: `cd ansible && ansible-galaxy collection install -r requirements.yml && ansible-playbook site.yml --limit proxmox`. `proxmox_base` sets up each node. `proxmox_access` creates the OpenTofu user `tofu@pve`, the role `TofuProvisioner` (the privileges in `ansible/roles/proxmox_access/defaults/main.yml`), and the token `tofu@pve!tofu` with `--privsep 1`. The user and the token both get the role on `/`, because a privsep token can only do what both its own ACL and its user's allow. Proxmox shows the token secret only once: Ansible writes `tofu@pve!tofu=<secret>` to `~/.config/proxmox-cluster/tofu-api-token` (mode 0600) for `pve_api_token`. The Keycloak realm is skipped until its client secret exists (see [Keycloak lab](Keycloak-lab.md)). `make access` runs the same playbook.
-8. Create the Proxmox exporter's read-only user and token. No role does this yet ([Gaps](Gaps-and-open-items.md), open item 20), so run it once on any node. As with the OpenTofu token, the user and the token both need the role:
-
-   ```bash
-   pveum user add monitoring@pve --comment "Prometheus PVE exporter"
-   pveum acl modify / --users monitoring@pve --roles PVEAuditor
-   pveum user token add monitoring@pve exporter --privsep 1   # shows the secret once
-   pveum acl modify / --tokens 'monitoring@pve!exporter' --roles PVEAuditor
-   ```
-
-   The secret goes in `pve-exporter-credentials` (`token_value`) in the monitoring secrets, step 6.
+8. The Proxmox exporter's read-only user `monitoring@pve` and its token `exporter` (PVEAuditor on `/` for both) come from the same playbook run. Proxmox shows the secret once: Ansible writes it to `~/.config/proxmox-cluster/pve-exporter-token`. It goes in `pve-exporter-credentials` (`token_value`) in the monitoring secrets, step 6; then delete the file.
 
 ## 2. Secrets setup
 

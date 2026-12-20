@@ -2,6 +2,14 @@
 # token, and the Keycloak sign-in realm with its group permissions.
 # Adapted from the pve_iac role in the former Lab repository (merged into this one).
 
+# --- Prometheus PVE exporter identity -----------------------------------------------
+# Read-only (PVEAuditor). Its secret goes in pve-exporter-credentials (token_value) in
+# gitops/monitoring/secrets.sops.yaml; Ansible writes it once to the file below for that.
+proxmox_access_exporter_user: monitoring@pve
+proxmox_access_exporter_token: exporter
+proxmox_access_exporter_role: PVEAuditor
+proxmox_access_exporter_token_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/proxmox-cluster/pve-exporter-token"
+
 # --- OpenTofu API identity --------------------------------------------------------
 proxmox_access_tofu_user: tofu@pve
 proxmox_access_tofu_token: tofu

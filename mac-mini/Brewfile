@@ -24,6 +24,7 @@ brew "helm"
 brew "fluxcd/tap/flux"
 brew "k9s"
 brew "jq"              # Makefile (ssh-agent keys), scripts/lab-ctl.sh
+brew "pam-reattach"    # macos.sh: Touch ID for sudo inside tmux
 brew "shellcheck"      # make labs-check
 brew "uv"              # make tui, make tui-test
 brew "gnupg"           # scripts/kali-fetch.sh checks Kali's signed SHA256SUMS
