@@ -2,9 +2,9 @@
 lan_nic: CHANGE_ME
 lan_gateway: 10.10.10.1
 
-# The nodes' DNS servers, in order (at most three): PIHOLE_IP first, so the Keycloak realm can
-# resolve keycloak.lab.local. Empty leaves what the installer set.
-pve_dns_servers: []
+# The nodes' DNS servers, in order (at most three): the Pi-hole first, so the Keycloak realm can
+# resolve keycloak.lab.local. Empty leaves what the installer set. Start the Pi-hole first.
+pve_dns_servers: [192.168.1.211]   # the Pi-hole on the NAS (PIHOLE_IP)
 
 # Lab CA and node certificates, fetched from the cluster into this git-ignored folder (see
 # docs/Bootstrap-and-deploy.md, "Host certificates"). Tasks skip a file that isn't there.

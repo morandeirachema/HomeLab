@@ -38,7 +38,7 @@ OpenTofu, Ansible, the Flux CLI, SOPS, age, kubectl and Helm. On the Mac mini, `
 
 ## 1. Proxmox nodes
 
-1. Install Proxmox VE 9.x on pve01, pve02 and pve03. Give each a static address on VLAN 10 (.11, .12, .13). Put your SSH key on root of each (`ssh-copy-id root@10.10.10.11`, and .12, .13): Ansible and OpenTofu log in as root with it, through your ssh-agent. Once the Pi-hole runs ([step 7](#7-dns), which can come first), set `pve_dns_servers: [<PIHOLE_IP>]` in `ansible/group_vars/proxmox/main.yml` so `proxmox_base` points the nodes at it (their Keycloak realm needs `keycloak.lab.local`).
+1. Install Proxmox VE 9.x on pve01, pve02 and pve03. Give each a static address on VLAN 10 (.11, .12, .13). Put your SSH key on root of each (`ssh-copy-id root@10.10.10.11`, and .12, .13): Ansible and OpenTofu log in as root with it, through your ssh-agent. `pve_dns_servers: [192.168.1.211]` in `ansible/group_vars/proxmox/main.yml` points the nodes at the Pi-hole, so run [step 7](#7-dns) first (their Keycloak realm needs `keycloak.lab.local`).
 2. Find the NIC name on each node with `ip link`. Create `ansible/host_vars/<node>.yml` with `lan_nic: <name>`. The `proxmox_base` role refuses to run while `lan_nic` is `CHANGE_ME`.
 3. The nodes start with Proxmox's self-signed certificates. Until they get lab-CA certificates (see "Host certificates" at the end, once the cluster runs), `pve_insecure` must be `true` in `tofu/terraform.tfvars` and the exporter's `verify_ssl` must be `false`.
 4. Reserve the addresses on VLAN 20 outside the DHCP range: .20 (API VIP), .21–.23 (k3s VMs), .30 (ingress VIP) and .31 (log collector). On VLAN 30, reserve .10 (lab gateway) and .50 (Mac mini). On VLAN 40, reserve .41–.45 (the PAM lab).

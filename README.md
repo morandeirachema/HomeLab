@@ -18,7 +18,7 @@ A home lab described entirely as code: a 3-node Proxmox VE cluster, a high-avail
 | DNS | Pi-hole v6 on a Synology NAS (Docker, own LAN address): ad blocking, `lab.local` records (`dns/`) |
 | Ingress and TLS | Traefik (k3s) on a MetalLB VIP, lab CA via cert-manager for `*.lab.local` |
 | Identity | Keycloak 26.6 (vendored operator, Postgres via CloudNativePG), `lab` realm: Grafana and Proxmox sign-in by group ([Keycloak lab](docs/Keycloak-lab.md)) |
-| Apps | PAM v2 (v0.1.1, pinned by digest; alpha) |
+| Apps | PAM v2 (v0.4.0, pinned by digest; alpha) |
 | Second brain | Obsidian vault worked by a local engine (Qwen 3.5 9B on Ollama) plus Claude and Antigravity; engine and rules in `brain/`, notes only on the Mac mini ([brain](brain/README.md)) |
 | Labs | DevOps lab (practice k3s, Forgejo CI), cyber range (Kali, isolated), optional CISSP projects; a lab gateway, `make lab` and a console UI (`make tui`) ([Labs](docs/Labs.md)) |
 | Remote access | Tailscale subnet router on the nodes, no open ports ([Remote access](docs/Remote-access.md)) |

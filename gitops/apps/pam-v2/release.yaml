@@ -1,4 +1,4 @@
-# PAMv2 via its own Helm chart (deploy/helm/pamv2 at tag v0.1.1).
+# PAMv2 via its own Helm chart (deploy/helm/pamv2 at tag v0.4.0).
 # Secrets are NOT in this file. The pam-secrets Secret comes from secrets.sops.yaml,
 # SOPS-encrypted from secrets.example.yaml (see the README in this folder).
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -23,8 +23,8 @@ spec:
   values:
     replicaCount: 1
     image:
-      # Pinned by digest for v0.1.1 (from the upstream Deployment doc). A digest cannot be re-pushed.
-      digest: sha256:dbed3b77dc200f17c102a2da33d653a6a668ec2d0f076e1e3c293f71a2fd3d2f
+      # Pinned by digest for v0.4.0 (from the release notes, checked against ghcr.io). A digest cannot be re-pushed.
+      digest: sha256:224911e65d119a59e5ebd9f843bfb44cfd3211fdd8b592f94e6ba1bfcd6589c3
     secret:
       create: false
       existingSecret: pam-secrets

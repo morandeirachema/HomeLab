@@ -13,7 +13,7 @@ template_vmids = {
 }
 
 # Pi-hole on the NAS, so the VMs (and CoreDNS) resolve *.lab.local. Leave empty to use the host's DNS.
-dns_servers = [] # e.g. ["PIHOLE_IP"]
+dns_servers = ["192.168.1.211"] # PIHOLE_IP
 
 # The WALLIX PAM lab (docs/PAM-lab.md). Upload each file to the node of the VM that uses it
 # (a file on local storage is seen by its own node only), then turn the lab on.

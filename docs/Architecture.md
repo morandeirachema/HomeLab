@@ -122,7 +122,7 @@ flowchart LR
   subgraph labs["VLANs 120 and 130 · labs (SDN)"]
     lab["devops 10.20.20.0/24<br/>cyber 10.20.30.0/24 (isolated)"]
   end
-  nas["NAS LAN<br/>Pi-hole at PIHOLE_IP"]
+  nas["NAS LAN<br/>Pi-hole at 192.168.1.211"]
   router --- v10 & v20 & v30 & v40
   router --- nas
   labgw --- labs
@@ -146,7 +146,7 @@ flowchart LR
 | 120 | 10.20.20.0/24 | DevOps lab | SDN vnet `devops`, behind `labgw` ([Labs](Labs.md)) |
 | 130 | 10.20.30.0/24 | Cyber range | SDN vnet `cyber`, isolated |
 
-The switch or router must trunk VLANs 10, 20, 30, 40, 120 and 130 to the nodes (120 and 130 with no IP interface on the router), and route 10.20.20.0/24 via the lab gateway (10.10.30.10). Keep the MetalLB address outside the DHCP range. It sits on VLAN 20 because MetalLB's Layer 2 mode only answers on a network the nodes are on. Pi-hole has its own LAN address on the NAS network (`PIHOLE_IP`, not yet set).
+The switch or router must trunk VLANs 10, 20, 30, 40, 120 and 130 to the nodes (120 and 130 with no IP interface on the router), and route 10.20.20.0/24 via the lab gateway (10.10.30.10). Keep the MetalLB address outside the DHCP range. It sits on VLAN 20 because MetalLB's Layer 2 mode only answers on a network the nodes are on. Pi-hole has its own LAN address on the NAS network (`PIHOLE_IP`, `192.168.1.211`).
 
 ## Low-level views
 
