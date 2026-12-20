@@ -4,7 +4,7 @@ The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane,
 
 **The repository is the source of truth.** These pages explain the code in the repo. If a page and a file disagree, fix the page or the file in the same commit. Every configured value is listed in [Settings](Settings.md).
 
-> Status: the cluster is designed and statically validated in CI (`validate` workflow), not yet applied to hardware. The second brain runs on the Mac mini and is tested by the `brain` workflow.
+> Status: the cluster is designed and statically validated in CI (`validate` workflow), not yet applied to hardware ([Roadmap](Roadmap.md)). The second brain runs on the Mac mini and is tested by the `brain` workflow.
 
 ## Pages
 
@@ -28,7 +28,8 @@ The home lab as code: a 3-node Proxmox VE cluster, k3s with an HA control plane,
 | [Secrets](Secrets.md) | What's secret, where it lives, how it's created |
 | [CI pipeline](CI-pipeline.md) | What the two workflows and Dependabot check, and what they don't |
 | [Versions](Versions.md) | Pins, what was verified, and what isn't |
-| [Gaps and open items](Gaps-and-open-items.md) | What's missing, ordered by priority |
+| [Roadmap](Roadmap.md) | What comes next, in order: before the build, the build, first-deploy checks, what isn't built yet |
+| [Gaps and open items](Gaps-and-open-items.md) | Every gap found and fixed, and the details of each open item |
 | [PAM lab](PAM-lab.md) | WALLIX Bastions and Access Managers, Keycloak and an AD DC, in place of k3s-3 |
 | [Not managed as code](Not-managed-as-code.md) | Subscriptions, and YouTube ads on the LG TV (webOS) |
 

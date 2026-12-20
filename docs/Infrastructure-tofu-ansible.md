@@ -52,7 +52,7 @@ tofu apply
 | `roles/proxmox_access` | The OpenTofu user, role and API token; the Proxmox exporter's read-only user and token; the Keycloak sign-in realm and its groups |
 | `roles/debian_autoupdates` | Unattended security updates on the k3s VMs (and, from the lab playbooks, on `labgw` and the DevOps VMs) |
 | `roles/keepalived` | Holds the API VIP; VRRP firewall applied at boot by `vrrp-firewall.service` |
-| `roles/k3s_server` | Installs k3s with `--cluster-init` on the first server, then joins the others |
+| `roles/k3s_server` | Installs k3s with `--cluster-init` on the first server (`k3s_server_init_host`), then joins the others ([replacing a server](Kubernetes-and-GitOps.md#replacing-a-k3s-server)) |
 | `roles/lab_gateway`, `devops_k3s`, `forgejo`, `log_forward`, `tailscale`, `control_node` | The labs' roles, used by `playbooks/` ([Labs](Labs.md), [DevOps lab](DevOps-lab.md), [Remote access](Remote-access.md)) |
 
 ### `proxmox_base`
