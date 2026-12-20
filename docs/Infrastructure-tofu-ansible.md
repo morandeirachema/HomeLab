@@ -42,12 +42,12 @@ tofu apply
 | `requirements.yml` | The `community.sops` collection (install with `ansible-galaxy collection install -r requirements.yml`) |
 | `site.yml` | Three plays: `proxmox_base` on every Proxmox host, one at a time; `proxmox_access` on the first one (its objects are cluster-wide); then `debian_autoupdates`, `keepalived` and `k3s_server` on the k3s servers, one host at a time |
 | `playbooks/` | The labs and their tools: `lab-gateway.yml`, `devops.yml`, `log-forward.yml`, `remote-access.yml`, `control-node.yml`, each behind a `make` target ([Labs](Labs.md), [Remote access](Remote-access.md)) |
-| `group_vars/proxmox/main.yml` | Gateway, `lan_nic: CHANGE_ME` (must be set per host), and `lab_tls_dir` (where the host certificates are fetched to) |
+| `group_vars/proxmox/main.yml` | Gateway, `lan_nic: nic0` (the pinned-name convention), and `lab_tls_dir` (where the host certificates are fetched to) |
 | `group_vars/proxmox/secrets.sops.yaml` | `pve_oidc_client_secret` for the Keycloak realm, SOPS-encrypted (you create it from the `.example`; the realm is skipped until it exists) |
 | `group_vars/all/labs.yml` | Loads `config/labs.yml` as `lab` in every play, and derives the routed lab nets |
 | `group_vars/k3s_servers/main.yml` | Plain settings (`k3s_nic`) |
 | `group_vars/k3s_servers/secrets.sops.yaml` | The k3s token and keepalived password, SOPS-encrypted (you create it from `secrets.sops.yaml.example`) |
-| `host_vars/` | Per-host values, such as the NIC name (`pve01.yml.example` is the template) |
+| `host_vars/` | Per-host overrides, such as a NIC name other than `nic0` (`pve01.yml.example` is the template) |
 | `roles/proxmox_base` | Proxmox no-subscription repo, base packages (node-exporter included), VLAN-aware bridge `vmbr0`, the lab CA and the node's certificate |
 | `roles/proxmox_access` | The OpenTofu user, role and API token; the Proxmox exporter's read-only user and token; the Keycloak sign-in realm and its groups |
 | `roles/debian_autoupdates` | Unattended security updates on the k3s VMs (and, from the lab playbooks, on `labgw` and the DevOps VMs) |
@@ -57,7 +57,7 @@ tofu apply
 
 ### `proxmox_base`
 
-- Asserts that `lan_nic` and `lan_gateway` are set, and that the host really has an interface called `lan_nic`, so it can't overwrite networking with a placeholder or a wrong name.
+- Asserts that `lan_nic` and `lan_gateway` are set (`lan_nic` is `nic0`, the pinned name), and that the host really has an interface called `lan_nic`, so it can't overwrite networking with a placeholder or a wrong name.
 - Removes the PVE and Ceph enterprise repositories, which return 401 without a subscription.
 - Writes `/etc/network/interfaces` with `vmbr0` as VLAN-aware (VLANs 2–4094), keeping `source /etc/network/interfaces.d/*` for Proxmox SDN. Reloads with `ifreload -a` and checks the node still answers before the play moves on: it runs one node at a time (`serial: 1`), so a bad change stops at the first node.
 - Installs `vlan`, `ifupdown2`, `chrony` and `prometheus-node-exporter` (Prometheus scrapes the hosts on port 9100).

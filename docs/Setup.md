@@ -27,7 +27,7 @@ How to read it:
 
 ## 1. Before you start
 
-- [ ] **You:** the hardware in [Architecture](Architecture.md#hardware): three nodes, the Mac mini, the Synology NAS, a switch that carries VLANs. A UPS too: losing two nodes loses quorum (gap 5).
+- [ ] **You:** the hardware in [Architecture](Architecture.md#hardware): three nodes, the Mac mini, the Synology NAS, a switch that carries VLANs. No UPS (gap 5, decided): set each node's BIOS to power on when power returns, and the NAS to restart after a power failure ([Architecture: Power cuts](Architecture.md#power-cuts)).
 - [ ] **You:** the VLANs in [Architecture: Network](Architecture.md#network) on the router and switch: 10, 20, 30 and 40, trunked to the three nodes. The labs add 120 and 130 later ([part 12](#12-labs)).
 - [ ] **You:** reserve these addresses outside the DHCP ranges:
 
@@ -88,16 +88,16 @@ Do this before the VMs, so they get the Pi-hole from their first boot. Details: 
 
 Details: [Bootstrap and deploy, step 1](Bootstrap-and-deploy.md#1-proxmox-nodes).
 
-- [ ] **You:** install Proxmox VE 9.x on pve01, pve02 and pve03, at 10.10.10.11, .12 and .13 on VLAN 10.
+- [ ] **You:** install Proxmox VE 9.x on pve01, pve02 and pve03, at 10.10.10.11, .12 and .13 on VLAN 10. In the installer's network step, turn on pinning of the interface names, so the LAN port is `nic0` (the naming convention in `ansible/group_vars/proxmox/main.yml`).
 - [ ] **You:** put your SSH key on root of each node; Ansible and OpenTofu log in as root with it, through your ssh-agent:
   ```bash
   for ip in 10.10.10.11 10.10.10.12 10.10.10.13; do ssh-copy-id root@$ip; done
   ssh-add -L   # must list that key
   ```
 - [ ] `pve_dns_servers: [192.168.1.211]` is set in `ansible/group_vars/proxmox/main.yml`, so start the Pi-hole ([part 3](#3-dns-pi-hole-on-the-nas)) before this part: the nodes' Keycloak sign-in needs `keycloak.lab.local` to resolve, and `proxmox_base` (the next steps) sets each node's DNS from it.
-- [ ] Find each node's NIC with `ip link` and write it down per node. pve03 is a different model, so don't copy pve01's name. `proxmox_base` refuses a name the node doesn't have and changes one node at a time, but a real interface that isn't the cabled one would still cut that node off, and only a console fixes it:
+- [ ] On each node, check the cabled port is `nic0`: `ip -br link` shows `nic0` in the `UP` state, and `grep bridge-ports /etc/network/interfaces` names it. If the installer didn't pin the names, run `pve-network-interface-pinning generate` and reboot. `lan_nic: nic0` is the default for every node; only if a node's cabled port has another name, override it (pve03 is a different model, so check it too). `proxmox_base` refuses a name the node doesn't have and changes one node at a time, but a real interface that isn't the cabled one would still cut that node off, and only a console fixes it:
   ```bash
-  cp ansible/host_vars/pve01.yml.example ansible/host_vars/pve01.yml   # set lan_nic; the same for pve02, pve03
+  cp ansible/host_vars/pve01.yml.example ansible/host_vars/pve03.yml   # only if needed: set lan_nic
   ```
 - [ ] **You:** form the cluster: `pvecm create` on pve01, then `pvecm add` on pve02 and pve03, while they have no VMs.
 - [ ] **You:** one cloud-init Debian 12 template per node, after the cluster exists: VMID 9001 on pve01, 9002 on pve02, 9003 on pve03, each with `qemu-guest-agent` installed.

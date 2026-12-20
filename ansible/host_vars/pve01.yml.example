@@ -1,2 +1,3 @@
-# Copy to pve01.yml (the copy is what Ansible reads) and set the NIC name from `ip link` on the node.
-lan_nic: CHANGE_ME
+# Optional. Copy to <node>.yml (the copy is what Ansible reads) only when this node's cabled
+# LAN port isn't nic0, the convention in group_vars/proxmox/main.yml. Check with `ip -br link`.
+# lan_nic: nic1
