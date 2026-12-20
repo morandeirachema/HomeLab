@@ -1,6 +1,19 @@
 # Plan-only tests with a mocked Proxmox provider: no API calls, safe in CI.
 # Run with: cd tofu && tofu test
-mock_provider "proxmox" {}
+mock_provider "proxmox" {
+  # The VM checks that import_from and vendor_data_file_id look like Proxmox file IDs,
+  # so the mocks return IDs of that form instead of random strings.
+  mock_resource "proxmox_download_file" {
+    defaults = {
+      id = "local:import/k3s-debian-13-genericcloud-amd64.qcow2"
+    }
+  }
+  mock_resource "proxmox_virtual_environment_file" {
+    defaults = {
+      id = "local:snippets/k3s-vendor-data.yaml"
+    }
+  }
+}
 
 variables {
   pve_endpoint   = "https://10.10.10.11:8006/"
