@@ -43,4 +43,7 @@ The ingress names only answer once MetalLB and Traefik are running. Prometheus, 
 
 - YouTube ads: DNS blocking removes only some. Ads and video share YouTube's servers. See [Not managed as code](Not-managed-as-code.md).
 - Browsers with DNS over HTTPS bypass the Pi-hole. Turn that off on the devices that rely on it.
+- `lab.local` sits inside `.local`, which multicast DNS (mDNS) reserves. The name is kept (decided December 2026; changing it means reissuing every certificate), so some clients need a nudge to ask the Pi-hole:
+  - macOS and iOS ask mDNS first for `.local` names, so lookups can be slow or fail. On a Mac, send `lab.local` to the Pi-hole: `sudo mkdir -p /etc/resolver && echo "nameserver <PIHOLE_IP>" | sudo tee /etc/resolver/lab.local`. iOS has no such file: test the Grafana and Keycloak sign-ins from a phone on the first deploy.
+  - Linux with `libnss-mdns` (`hosts: ... mdns4_minimal [NOTFOUND=return] dns` in `/etc/nsswitch.conf`) never asks DNS for `.local`. Drop `[NOTFOUND=return]`, or put `dns` before `mdns4_minimal`. Debian servers without `libnss-mdns`, the k3s VMs and the Proxmox nodes included, aren't affected, and neither are pods (CoreDNS forwards to the Pi-hole).
 - The Pi-hole is a single point of failure for DNS: when the NAS is down, nothing resolves until it returns or you point DHCP elsewhere. Open item 22 (an outside heartbeat) would tell you.
