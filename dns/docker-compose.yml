@@ -11,7 +11,7 @@
 # With macvlan the NAS itself can't reach PIHOLE_IP (other devices can); see dns/README.md.
 services:
   pihole:
-    image: pihole/pihole:2026.11.0 # pinned; tag checked on Docker Hub
+    image: pihole/pihole:2026.12.0 # pinned; tag checked on Docker Hub
     container_name: pihole
     hostname: pihole
     restart: unless-stopped
